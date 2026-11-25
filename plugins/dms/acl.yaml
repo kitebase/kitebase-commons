@@ -1,0 +1,35 @@
+# Who uses the documents. The base role must be conditioned: a grant with no
+# `where` would take in every other, and no container could be reserved. An
+# installation reserves a container with a role of its own:
+#
+#   roles:
+#     board:
+#       implies: [dms.user]
+#       grants:
+#         - Container.read: { where: { id: board } }
+#         - Document.read: { where: { container_id: board } }
+#         - Document.create: { where: { container_id: board } }
+#         - Document.update: { where: { container_id: board } }
+#         - Document.delete: { where: { container_id: board } }
+
+permissions:
+  dms.reindex: { label: Rebuild the document index from the disk }
+
+roles:
+
+  dms.user:
+    label: Documents
+    grants:
+      - Container.label
+      - Container.read: { where: { restricted: false } }
+      - Document.read: { where: { container.restricted: false } }
+      - Document.create: { where: { container.restricted: false } }
+      - Document.update: { where: { container.restricted: false } }
+      - Document.delete: { where: { container.restricted: false } }
+
+  dms.manager:
+    label: Documents manager
+    implies: [dms.user]
+    grants:
+      - Container: [create, update]
+      - dms.reindex

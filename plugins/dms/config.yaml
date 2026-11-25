@@ -1,0 +1,17 @@
+# Documents across the filesystem: each document is a file with an envelope
+# beside it (or a note, or a link), under one media root named `dms`, one
+# folder per container. The tables are an index of the disk, rebuilt by
+# `dms_reindex`. The application declares the root:
+#
+#   media:
+#     roots:
+#       dms: { type: fs, path: media/dms }
+#
+# See README.md.
+name: dms
+version: 0.0.1
+description: Documents across the filesystem, with an index in the database
+license: MIT
+author: "Claudio Driussi"
+url: https://claudiodriussi.it
+depends_on: [common, users]

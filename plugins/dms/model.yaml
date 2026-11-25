@@ -1,0 +1,133 @@
+# The index of the disk. Every row here is rebuilt from the envelopes by
+# dms_reindex: the disk is the source, and these tables are written only by
+# the endpoints of the plugin, never by `db`.
+
+tables:
+
+  Container:
+    name: dms_containers
+    label: "Container"
+    help: |
+      Where a document lives, and who sees it: a container is open to whoever
+      uses the documents, or restricted to the roles named for it.
+    doc: |
+      A folder under the dms root, with its manifest (.container.yaml). The id
+      is the folder's name, never changed; the label is free. `restricted`
+      comes from the manifest, so a rebuild never opens a reserved container.
+    tags: [reference]
+    display_field: label
+    columns:
+      - name: id
+        type: ShortID
+        label: "Code"
+        editable: false
+
+      - name: label
+        type: Description
+        length: 120
+        label: "Label"
+        editable: false
+
+      - name: restricted
+        type: Boolean
+        default: false
+        nullable: False
+        label: "Restricted"
+        help: "Seen only by the roles the installation names for it."
+        editable: false
+
+  Document:
+    name: dms_documents
+    label: "Document"
+    help: |
+      A file, a note or a link, in one container. What it is stays in its
+      envelope on disk: title, type, tags, fields.
+    doc: |
+      `uuid` is the identity, written in the envelope: links to a document
+      name it, never the path. `path` is relative to the dms root, its first
+      segment the container: the content file for a file or a note, the
+      envelope without `.meta.yaml` for a link.
+    mixins: [TimeStamp]
+    display_field: title
+    columns:
+      - name: id
+        type: ID
+
+      - name: uuid
+        type: String
+        length: 36
+        nullable: False
+        unique: True
+        label: "UUID"
+        editable: false
+
+      - name: kind
+        type: String
+        length: 8
+        nullable: False
+        label: "Kind"
+        editable: false
+        choices:
+          - { value: file, label: File }
+          - { value: note, label: Note }
+          - { value: link, label: Link }
+
+      - name: title
+        type: String
+        length: 200
+        nullable: False
+        label: "Title"
+        editable: false
+
+      - name: type
+        type: String
+        length: 60
+        index: True
+        label: "Type"
+        editable: false
+
+      - name: container_id
+        label: "Container"
+        nullable: False
+        editable: false
+        foreign_key:
+          target: Container.id
+          relation: container
+          backref: documents
+
+      - name: path
+        type: String
+        length: 500
+        nullable: False
+        label: "Path"
+        editable: false
+
+      - name: url
+        type: String
+        length: 2000
+        label: "URL"
+        editable: false
+
+      - name: original_name
+        type: String
+        length: 255
+        label: "Original name"
+        editable: false
+
+      - name: mime
+        type: String
+        length: 100
+        label: "MIME type"
+        editable: false
+
+      - name: size
+        type: Integer
+        label: "Size"
+        editable: false
+
+      - name: sha256
+        type: String
+        length: 64
+        index: True
+        label: "SHA-256"
+        editable: false

@@ -1,0 +1,46 @@
+# The documents and their containers, as lists. Menu-silent like the rest of
+# the commons: the application puts them in its menu. The explorer, with the
+# tree of tags and views, comes with the tags.
+
+pages:
+
+  dms_documents:
+    title: Documents
+    help: Every document you can see, in every container, the latest first.
+    content:
+      type: table
+      source:
+        model: Document
+        order_by: [-updated_at]
+      # A document changes through its envelope on disk, never by editing a row
+      navigator:
+        mode: readonly
+        commands:
+          - id: reindex
+            label: Rebuild the index
+            help: Reads the containers on disk again and aligns the list with them. What does not add up is reported, not repaired.
+            scope: global
+            endpoint: dms_reindex
+      columns:
+        - { field: title, title: Title }
+        - { field: kind, title: Kind, width: 80 }
+        - { field: type, title: Type, width: 110 }
+        - { field: container_id, title: Container, width: 140 }
+        - { field: mime, title: MIME type, width: 150 }
+        - { field: size, title: Size, width: 90 }
+        - { field: updated_at, title: Changed, width: 140 }
+
+  dms_containers:
+    title: Containers
+    help: Where the documents live. A restricted container is seen only by the roles named for it.
+    content:
+      type: table
+      source:
+        model: Container
+        order_by: [label]
+      navigator:
+        mode: readonly
+      columns:
+        - { field: id, title: Code, width: 140 }
+        - { field: label, title: Label }
+        - { field: restricted, title: Restricted, width: 100 }
