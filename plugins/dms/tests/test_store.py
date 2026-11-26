@@ -328,3 +328,93 @@ def test_the_views_group_by_their_columns(app, tagged):
     assert [(n['id'], n['count']) for n in nodes(BOARD, source='views', view='notes')] == [
         ('accounts', 3), ('board', 1)]
     assert nodes(source='views', view='notes', path=['accounts']) == []
+
+
+def test_a_container_chosen_scopes_the_counts_and_the_filters(app, tagged):
+    top = {n['id']: n['count'] for n in nodes(BOARD, source='tags', container='board')}
+    assert top == {'Board': 1, 'to-pay': 0, 'Year': 0}
+    [notes] = [n for n in nodes(BOARD, source='views', container='accounts') if n['id'] == 'notes']
+    assert notes['count'] == 3
+    assert {'container_id': 'accounts'} in notes['filter']['conditions']
+
+
+# ── The screens: dialogs, the card, the classification ───────────────────────
+
+def by_title(app, title):
+    with app.get_session() as s:
+        d = s.query(app.models['Document']).filter_by(title=title).one()
+        return d.id, d.uuid
+
+
+def test_a_dialog_offers_the_containers_the_user_sees(app, containers):
+    step = ok('dms_new', {'kind': 'file'}, USER, is_admin=False)
+    assert step['action'] == 'form' and step['then']['action'] == 'upload'
+    assert '.pdf' in step['then']['accept']
+    [container] = [f for f in step['view']['layout'][0]['fields'] if f['name'] == 'container']
+    assert [c['value'] for c in container['choices']] == ['accounts']
+    assert step['values']['container'] == 'accounts'
+    note = ok('dms_new', {'kind': 'note', 'container': 'board'}, BOARD, is_admin=False)
+    assert note['values']['container'] == 'board' and note['then']['op'] == 'dms_note_create'
+    # What the dialog sends, beside the parameters
+    made = ok('dms_link_create', {'container': 'accounts', 'title': 'Site', 'type': 'web',
+                                  'url': 'https://example.com', 'tags': ['to-pay']})
+    assert made['envelope']['type'] == 'web' and made['envelope']['tags'] == ['to-pay']
+    assert 'Site' in made['message']
+
+
+def test_the_card_reads_and_saves_through_the_envelope(app, tagged):
+    rid, uuid = by_title(app, 'A')
+    card = ok('dms_card', {'id': rid}, USER, is_admin=False)
+    assert card['uuid'] == uuid and card['title'] == 'A'
+    assert all(isinstance(t, int) for t in card['tags'])
+    assert card['open']['how'] == 'download'            # a note: markdown is saved, not shown
+    assert 'uuid: ' + uuid in card['envelope']
+    to_pay = card['tags'][1]            # Customers/Riverside, to-pay: the envelope's order
+    saved = ok('dms_card_save', {'id': rid, 'data': dict(card, title='A2', type='memo',
+                                                          tags=[to_pay, 'Fresh/One'])},
+               USER, is_admin=False)
+    assert saved['title'] == 'A2' and saved['digest'] != card['digest']
+    from dms import store
+    env = store.disk_of(app).read(rows(app)[uuid][1])
+    assert env['title'] == 'A2' and env['type'] == 'memo' and env['tags'] == ['to-pay', 'Fresh/One']
+    # Saved again on the old reading: refused
+    stale = call('dms_card_save', {'data': dict(card, title='A3')}, USER)
+    assert stale['code'] == 409, stale
+
+
+def test_the_card_of_a_reserved_document_does_not_exist_for_the_base_role(app, tagged):
+    rid, uuid = by_title(app, 'D')
+    assert call('dms_card', {'id': rid}, USER)['code'] == 404
+    assert call('dms_card', {'uuid': uuid}, USER)['code'] == 404
+    board_tag = ok('dms_card', {'id': rid}, BOARD, is_admin=False)['tags'][0]
+    # Nor can its tag be set by key from outside
+    a, _ = by_title(app, 'A')
+    card = ok('dms_card', {'id': a}, USER, is_admin=False)
+    reply = call('dms_card_save', {'data': dict(card, tags=[board_tag])}, USER)
+    assert reply['code'] == 400, reply
+
+
+def test_opening_a_file_inline_only_when_the_browser_runs_nothing(app, containers):
+    pdf = upload('accounts', 'a.pdf', title='P')['data']
+    assert ok('dms_card', {'uuid': pdf['uuid']})['open']['how'] == 'inline'
+    link = ok('dms_link_create', {'container': 'accounts', 'title': 'L', 'url': 'https://example.com'})
+    assert ok('dms_card', {'uuid': link['uuid']})['open'] == {'url': 'https://example.com', 'how': 'link'}
+    assert call('dms_link_create', {'container': 'accounts', 'title': 'X',
+                                    'url': 'javascript:alert(1)'}, is_admin=True)['code'] == 400
+
+
+def test_classify_rewrites_each_envelope_it_reaches(app, tagged):
+    ids = [by_title(app, t)[0] for t in ('A', 'B', 'D')]
+    step = ok('dms_classify', {'ids': ids}, USER, is_admin=False)
+    assert step['then'] == {'action': 'endpoint', 'op': 'dms_classify_apply', 'params': {'ids': ids}}
+    done = ok('dms_classify_apply', {'ids': ids, 'type': 'invoice', 'add': ['Paid'],
+                                     'remove': ['to-pay']}, USER, is_admin=False)
+    assert sorted(done['touched']) == sorted(ids[:2])        # D is out of reach
+    from dms import store
+    disk = store.disk_of(app)
+    envs = {t: disk.read(next(p for c, p, title, k in rows(app).values() if title == t))
+            for t in ('A', 'B', 'D')}
+    assert envs['A']['tags'] == ['Customers/Riverside', 'Paid'] and envs['A']['type'] == 'invoice'
+    assert envs['B']['tags'] == ['customers/riverside/Contracts', 'Paid']
+    assert envs['D'].get('type') is None
+    assert call('dms_classify', {'ids': list(range(300))}, USER)['code'] == 400

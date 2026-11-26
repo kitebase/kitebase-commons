@@ -1,0 +1,215 @@
+"""What the screens of the documents ask and send: the dialogs that create,
+the card of one document, the classification of many.
+
+The card is a form with no model: it reads a document through its envelope
+and saves through `store.update`, never through `db`. Its tags travel as the
+widget of a RefSet keeps them, the keys of DocumentTag with the names typed
+new beside them; the envelope gets names only. Everything is read as the
+caller, so a tag outside what they see is not a tag they may set.
+"""
+from typing import Any, Dict, List, Tuple
+
+import yaml
+
+import kitebase.utils
+from kitebase import access, media
+from kitebase.errors import Conflict, Invalid, NotFound, Refusal
+from kitebase.flow import form_view
+from kitebase.i18n import _, _f
+from tags.model import name_key
+
+from dms import explore, store
+
+# The most documents one classification rewrites: each is an envelope on disk
+CLASSIFY_LIMIT = 200
+
+
+def containers() -> List[Dict[str, Any]]:
+    """The containers the caller reads, not only names: `Container.label`
+    shows every label, a reserved container included."""
+    if not access.can('Container.read'):
+        return []
+    query = {'table': 'Container', 'select': ['Container.id', 'Container.label'],
+             'order_by': ['Container.label']}
+    where = access.row_conditions('Container', 'read')
+    if where:
+        query['filters'] = {'conditions': where}
+    rows = explore._query(query)
+    return [{'value': r[0], 'label': r[1] or r[0]} for r in rows]
+
+
+def _with_choices(view: Dict[str, Any], name: str, choices: List[Dict[str, Any]]) -> None:
+    for section in view.get('layout') or []:
+        for field in section.get('fields') or []:
+            if field.get('name') == name:
+                field['choices'] = choices
+
+
+# ── Creating ──────────────────────────────────────────────────────────────────
+
+KINDS = {
+    'file': ('dms_file_form', 'Upload a file'),
+    'note': ('dms_note_form', 'New note'),
+    'link': ('dms_link_form', 'New link'),
+}
+
+
+def new(kind: str, container: Any = None) -> Dict[str, Any]:
+    """The dialog of a new document of `kind`, then its creation: a file is
+    asked for after the dialog, and sent with what it said."""
+    if kind not in KINDS:
+        raise Invalid("'kind' is file, note or link")
+    found = containers()
+    if not found:
+        raise Invalid(_('There is no container you can see: a manager creates one first'))
+    view_id, title = KINDS[kind]
+    view, values = form_view(view_id)
+    _with_choices(view, 'container', found)
+    known = {c['value'] for c in found}
+    values['container'] = container if container in known else found[0]['value']
+    if kind == 'file':
+        accept = store.options(kitebase.utils.get_app())['accept']
+        then = {'action': 'upload', 'op': 'dms_upload', 'accept': [f'.{e}' for e in accept]}
+    else:
+        then = {'action': 'endpoint', 'op': f'dms_{kind}_create'}
+    return {'action': 'form', 'title': _(title), 'view': view, 'values': values, 'then': then}
+
+
+def new_container() -> Dict[str, Any]:
+    view, values = form_view('dms_container_form')
+    return {'action': 'form', 'title': _('New container'), 'view': view, 'values': values,
+            'then': {'action': 'endpoint', 'op': 'dms_container_create'}}
+
+
+# ── Tags as the widget keeps them ─────────────────────────────────────────────
+
+def tag_names(values: Any) -> List[str]:
+    """Names for the envelope from a RefSet value: keys looked up, names kept."""
+    if values is None:
+        return []
+    if not isinstance(values, list):
+        raise Invalid("'tags' is a list")
+    keys = [v for v in values if not isinstance(v, str)]
+    found = {}
+    if keys:
+        rows = explore._query({'table': 'DocumentTag',
+                               'select': ['DocumentTag.id', 'DocumentTag.name'],
+                               'filters': {'conditions': [{'id': ['in', keys]}]}})
+        found = {r[0]: r[1] for r in rows}
+    out = []
+    for value in values:
+        if isinstance(value, str):
+            out.append(value)
+        elif value in found:
+            out.append(found[value])
+        else:
+            raise Invalid(_f('No tag {id}', id=value))
+    return store.clean_tags(out)
+
+
+def tag_keys(names: List[str]) -> List[Any]:
+    """The RefSet value of the names of an envelope: the key of each tag the
+    caller sees, the name itself for one not in the index yet."""
+    if not names:
+        return []
+    wanted = [name_key(n) for n in names]
+    rows = explore._query({'table': 'DocumentTag',
+                           'select': ['DocumentTag.id', 'DocumentTag.name_key'],
+                           'filters': {'conditions': [{'name_key': ['in', wanted]}]}})
+    found = {r[1]: r[0] for r in rows}
+    return [found.get(key, name) for key, name in zip(wanted, names)]
+
+
+# ── The card ──────────────────────────────────────────────────────────────────
+
+def _opening(doc: Dict[str, Any]) -> Tuple[str, str]:
+    """How the document opens: a link in its own tab, a file the browser shows
+    safely in a tab, any other file saved (media serves it as an attachment)."""
+    if doc['kind'] == 'link':
+        return doc['url'], 'link'
+    return doc['url'], 'inline' if doc.get('mime') in media.INLINE_TYPES else 'download'
+
+
+def uuid_of(row_id: Any) -> str:
+    """The uuid of the row the caller sees by `row_id`."""
+    rows = explore._query({'table': 'Document', 'select': ['Document.uuid'],
+                           'filters': {'conditions': [{'id': row_id}]}}) if row_id is not None else []
+    if not rows:
+        raise NotFound(_f('No document {id}', id=row_id))
+    return rows[0][0]
+
+
+def card(uuid: str) -> Dict[str, Any]:
+    doc = store.get(uuid)
+    env = doc['envelope']
+    url, how = _opening(doc)
+    return {
+        'uuid': doc['uuid'], 'kind': doc['kind'], 'container_id': doc['container_id'],
+        'title': env.get('title'), 'type': env.get('type'),
+        'tags': tag_keys(env.get('tags') or []),
+        'mime': doc.get('mime'), 'size': doc.get('size'),
+        'original_name': env.get('original_name'), 'link': env.get('url'),
+        'open': {'url': url, 'how': how},
+        'digest': doc['digest'],
+        'envelope': yaml.safe_dump(env, sort_keys=False, allow_unicode=True),
+    }
+
+
+def save(uuid: str, values: Dict[str, Any]) -> Dict[str, Any]:
+    """The card saved: title, type and tags, if the envelope is still the one
+    read (`digest`)."""
+    # A stale reading is said first: its tags may be gone since
+    if values.get('digest') and store.get(uuid)['digest'] != values['digest']:
+        raise Conflict(_('The document changed since it was read: open it again'))
+    changes = {'title': values.get('title'), 'type': values.get('type') or None,
+               'tags': tag_names(values.get('tags'))}
+    store.update(uuid, changes, values.get('digest'))
+    return card(uuid)
+
+
+# ── Classifying many ──────────────────────────────────────────────────────────
+
+def classify(ids: List[Any]) -> Dict[str, Any]:
+    if not ids:
+        raise Invalid(_('Tick the documents to classify first'))
+    if len(ids) > CLASSIFY_LIMIT:
+        raise Invalid(_f('At most {n} documents at a time', n=CLASSIFY_LIMIT))
+    view, values = form_view('dms_classify_form')
+    title = (_f('Classify {n} documents', n=len(ids)) if len(ids) > 1
+             else _('Classify the document'))
+    return {'action': 'form', 'title': title, 'view': view, 'values': values,
+            'then': {'action': 'endpoint', 'op': 'dms_classify_apply', 'params': {'ids': ids}}}
+
+
+def classify_apply(ids: List[Any], values: Dict[str, Any]) -> Dict[str, Any]:
+    """Rewrite each envelope: the type when one is given, tags added and taken
+    away. Each document is a write of its own: one that cannot be written is
+    reported, the others go ahead."""
+    if not ids or len(ids) > CLASSIFY_LIMIT:
+        raise Invalid(_f('Between 1 and {n} documents at a time', n=CLASSIFY_LIMIT))
+    add = tag_names(values.get('add'))
+    remove = {name_key(n) for n in tag_names(values.get('remove'))}
+    kind = values.get('type') or None
+    rows = explore._query({'table': 'Document', 'select': ['Document.id', 'Document.uuid'],
+                           'filters': {'conditions': [{'id': ['in', list(ids)]}]}})
+    done, failed = [], []
+    for row_id, uuid in rows:
+        name = uuid
+        try:
+            doc = store.get(uuid)
+            name = doc['envelope'].get('title') or uuid
+            current = doc['envelope'].get('tags') or []
+            tags = [t for t in current if name_key(t) not in remove] + add
+            changes: Dict[str, Any] = {'tags': tags}
+            if kind:
+                changes['type'] = kind
+            store.update(uuid, changes, doc['digest'])
+            done.append(row_id)
+        except Refusal as e:      # said per document, the others go ahead
+            failed.append(f'{name}: {e}')
+    message = _f('{n} documents classified.', n=len(done))
+    out: Dict[str, Any] = {'message': message, 'touched': done}
+    if failed:
+        out['message'] += ' ' + _f('{n} could not be:', n=len(failed))
+        out['detail'] = '\n'.join(failed)
+    return out

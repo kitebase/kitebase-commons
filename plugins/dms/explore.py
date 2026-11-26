@@ -23,6 +23,11 @@ def _query(query: Dict[str, Any]) -> List[List[Any]]:
     return reply['data'][1]
 
 
+def _scope(container: Optional[str]) -> List[Any]:
+    """The conditions of the container chosen above the tree, if any."""
+    return [{'container_id': container}] if container else []
+
+
 def _count(conditions: List[Any]) -> int:
     query = {'table': 'Document', 'select': ['count(Document.id) as n']}
     if conditions:
@@ -39,8 +44,9 @@ def _visible_tags() -> List[Dict[str, Any]]:
 
 # ── Tags ──────────────────────────────────────────────────────────────────────
 
-def tag_children(node: str = '') -> List[Dict[str, Any]]:
-    """The children of a node of the tags, `''` for the root: one level.
+def tag_children(node: str = '', container: Optional[str] = None) -> List[Dict[str, Any]]:
+    """The children of a node of the tags, `''` for the root: one level,
+    counted in `container` when one is chosen.
 
     A child is a piece of a path, written as the first tag under it spells
     it; its filter takes the tags of its whole subtree. A proposed tag shows
@@ -63,7 +69,7 @@ def tag_children(node: str = '') -> List[Dict[str, Any]]:
         child['proposed'] = child['proposed'] or tag['proposed']
     nodes = []
     for child in children.values():
-        conditions = [{'tags': ['any_of', child.pop('ids')]}]
+        conditions = _scope(container) + [{'tags': ['any_of', child.pop('ids')]}]
         count = _count(conditions)
         if count or child['proposed']:
             nodes.append({**child, 'count': count, 'filter': {'conditions': conditions}})
@@ -115,22 +121,23 @@ def views() -> List[Dict[str, Any]]:
     return out
 
 
-def view_children(view_id: Optional[str] = None, path: Optional[List[Any]] = None
-                  ) -> List[Dict[str, Any]]:
+def view_children(view_id: Optional[str] = None, path: Optional[List[Any]] = None,
+                  container: Optional[str] = None) -> List[Dict[str, Any]]:
     """The views, or the next level of one: a GROUP BY on its next column,
-    under the values `path` already chose."""
+    under the values `path` already chose, in `container` when one is chosen."""
     declared = views()
+    scope = _scope(container)
     if not view_id:
         return [{'id': v['id'], 'label': v['label'], 'leaf': not v['group_by'],
-                 'count': _count(v['conditions']),
-                 'filter': {'conditions': v['conditions']}} for v in declared]
+                 'count': _count(scope + v['conditions']),
+                 'filter': {'conditions': scope + v['conditions']}} for v in declared]
     view = next((v for v in declared if v['id'] == view_id), None)
     if view is None:
         raise Invalid(f'No view {view_id!r}')
     path = list(path or [])
     if len(path) >= len(view['group_by']):
         return []
-    conditions = view['conditions'] + [{c: v} for c, v in zip(view['group_by'], path)]
+    conditions = scope + view['conditions'] + [{c: v} for c, v in zip(view['group_by'], path)]
     column = view['group_by'][len(path)]
     query = {'table': 'Document',
              'select': [f'Document.{column}', 'count(Document.id) as n'],

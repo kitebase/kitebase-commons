@@ -4,8 +4,8 @@ Documents across the filesystem: files, notes and links, each with an
 envelope on disk that says what it is. The disk is the source; the tables are
 an index of it, rebuilt by `dms_reindex`.
 
-So far: containers, documents, the writes and the rebuild, tags and views.
-The explorer's interface comes next.
+So far: containers, documents, the writes and the rebuild, tags and views,
+and the explorer to work with them.
 
 ## Installing it
 
@@ -91,6 +91,22 @@ linked to come with the links.
 and the filter that lists its documents; `dms_tags` the tags offered while
 typing.
 
+## The explorer
+
+The page `dms_explorer` has the tree on the left (component `dms.tree`), the
+documents it chooses in the middle and the card of the one under the cursor on
+the right. The tree tells the page `filter` with the node's filter, which the
+list takes as `$trigger.filter`; the container chosen above the tree narrows
+both. The list creates files, notes and links through dialogs, and classifies
+the ticked documents: a type, tags added and taken away, at most 200 at a time.
+
+The card is a form with no model: it reads the envelope (`dms_card`) and saves
+it (`dms_card_save`) with the digest it read. Its tags use the widget of a
+RefSet, so they are the keys of `DocumentTag` with the new names beside them;
+the envelope gets names. A file opens in a tab only when the browser runs
+nothing in it (PDF, raster images), and is saved otherwise; a link only if it
+is http, https or mailto.
+
 ## Who sees what
 
 - `dms.user` sees, adds, changes and deletes the documents of the open
@@ -117,9 +133,14 @@ typing.
 | `dms_note_write` | the body of a note |
 | `dms_move`, `dms_trash` | to another container, to the trash |
 | `dms_reindex` | aligns the tables with the disk, and says what does not add up |
-| `dms_tree` | one level of the explorer: `source: tags` and a `node` (a path), or `source: views`, a `view` and the `path` of values chosen in it |
+| `dms_tree` | one level of the explorer: `source: tags` and a `node` (a path), or `source: views`, a `view` and the `path` of values chosen in it; `container` narrows it |
 | `dms_tags` | the tags offered while typing `text` |
+| `dms_containers` | the containers the user reads, for the choice above the tree |
+| `dms_new`, `dms_container_new` | the dialog of a new document (`kind`: file, note, link) or container, then its creation |
+| `dms_card`, `dms_card_save` | one document as its card shows it (`id` or `uuid`), and the card saved |
+| `dms_classify`, `dms_classify_apply` | the dialog that classifies the ticked documents (`ids`), and the classification |
 
 The lists are the `Document` and `Container` tables, read through `query`
-like any table, with the roles above. The pages `dms_documents` and
-`dms_containers` show them; the application puts them in its menu.
+like any table, with the roles above. The pages `dms_explorer`,
+`dms_documents` and `dms_containers` show them; the application puts them in
+its menu.

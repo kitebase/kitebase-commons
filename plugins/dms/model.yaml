@@ -68,7 +68,7 @@ tables:
         type: String
         length: 8
         nullable: False
-        label: "Kind"
+        label: "Format"
         editable: false
         choices:
           - { value: file, label: File }

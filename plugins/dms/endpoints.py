@@ -8,13 +8,23 @@ through the dispatcher. A document is named by its `uuid`.
 """
 from kitebase.endpoints import endpoint
 from kitebase.errors import Invalid
+from kitebase.i18n import _f
 from kitebase.media import UploadedFile
 
-from dms import store
+from dms import card, store
 
 
 def _ok(data):
     return {'status': 'success', 'code': 200, 'data': data}
+
+
+def _meta(data):
+    """What a creation says of the document besides its body: in `meta`, or
+    beside the other parameters as a dialog sends them."""
+    meta = data.get('meta')
+    if isinstance(meta, dict):
+        return meta
+    return {k: data[k] for k in ('type', 'tags') if data.get(k)}
 
 
 def _text(data, key, required=True):
@@ -24,6 +34,12 @@ def _text(data, key, required=True):
     if not isinstance(value, str) or not value:
         raise Invalid(f"'{key}' is required")
     return value
+
+
+def _created(doc):
+    """A new document as a dialog's answer: a word for the box beside the data."""
+    return dict(doc, message=_f('{title} is in {container}.', title=doc['envelope'].get('title'),
+                                container=doc['container_id']))
 
 
 @endpoint('dms_container_create', access='Container.create')
@@ -36,20 +52,20 @@ def dms_upload(data):
     upload = data.get('file')
     if not isinstance(upload, UploadedFile):
         raise Invalid('A file is uploaded through the upload route, not the dispatcher')
-    meta = {k: data[k] for k in ('title', 'type') if data.get(k)}
-    return _ok(store.add_file(_text(data, 'container'), upload, meta))
+    meta = dict(_meta(data), **({'title': data['title']} if data.get('title') else {}))
+    return _ok(_created(store.add_file(_text(data, 'container'), upload, meta)))
 
 
 @endpoint('dms_note_create', access='Document.create')
 def dms_note_create(data):
-    return _ok(store.add_note(_text(data, 'container'), _text(data, 'title'),
-                              data.get('body') or '', data.get('meta') or {}))
+    return _ok(_created(store.add_note(_text(data, 'container'), _text(data, 'title'),
+                                       data.get('body') or '', _meta(data))))
 
 
 @endpoint('dms_link_create', access='Document.create')
 def dms_link_create(data):
-    return _ok(store.add_link(_text(data, 'container'), _text(data, 'title'),
-                              _text(data, 'url'), data.get('meta') or {}))
+    return _ok(_created(store.add_link(_text(data, 'container'), _text(data, 'title'),
+                                       _text(data, 'url'), _meta(data))))
 
 
 @endpoint('dms_get', access='Document.read')
@@ -88,13 +104,15 @@ def dms_reindex(data):
 @endpoint('dms_tree', access='Document.read')
 def dms_tree(data):
     """One level of the explorer's tree: `source` tags (under `node`, a path)
-    or views (`view` and the `path` of values chosen in it)."""
+    or views (`view` and the `path` of values chosen in it), in `container`
+    when one is chosen."""
     from dms import explore
     source = data.get('source') or 'tags'
+    container = data.get('container') or None
     if source == 'tags':
-        return _ok(explore.tag_children(data.get('node') or ''))
+        return _ok(explore.tag_children(data.get('node') or '', container))
     if source == 'views':
-        return _ok(explore.view_children(data.get('view'), data.get('path')))
+        return _ok(explore.view_children(data.get('view'), data.get('path'), container))
     raise Invalid("'source' is tags or views")
 
 
@@ -103,3 +121,53 @@ def dms_tags(data):
     """The tags offered while typing `text`: the proposed first, then those in use."""
     from dms import explore
     return _ok(explore.suggest(data.get('text') or ''))
+
+
+# ── The screens: dialogs, the card, the classification ───────────────────────
+
+def _ids(data):
+    return data.get('ids') or ([data['id']] if data.get('id') is not None else [])
+
+
+@endpoint('dms_new', access='Document.create')
+def dms_new(data):
+    """The dialog of a new document: `kind` file, note or link."""
+    return _ok(card.new(data.get('kind'), data.get('container')))
+
+
+@endpoint('dms_container_new', access='Container.create')
+def dms_container_new(data):
+    return _ok(card.new_container())
+
+
+@endpoint('dms_card', access='Document.read')
+def dms_card(data):
+    """One document as its card shows it: by `uuid`, or by the `id` of its row."""
+    if data.get('uuid'):
+        return _ok(card.card(_text(data, 'uuid')))
+    return _ok(card.card(card.uuid_of(data.get('id'))))
+
+
+@endpoint('dms_card_save', access='Document.update')
+def dms_card_save(data):
+    values = data.get('data')
+    if not isinstance(values, dict):
+        raise Invalid("'data' is the card's values")
+    return _ok(card.save(_text(values, 'uuid'), values))
+
+
+@endpoint('dms_classify', access='Document.update')
+def dms_classify(data):
+    """The dialog that classifies the ticked documents (`ids`)."""
+    return _ok(card.classify(_ids(data)))
+
+
+@endpoint('dms_classify_apply', access='Document.update')
+def dms_classify_apply(data):
+    return _ok(card.classify_apply(_ids(data), data))
+
+
+@endpoint('dms_containers', access='Document.read')
+def dms_containers(data):
+    """The containers the caller reads, for the choice above the tree."""
+    return _ok(card.containers())

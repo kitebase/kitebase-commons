@@ -1,34 +1,53 @@
-# The documents and their containers, as lists. Menu-silent like the rest of
-# the commons: the application puts them in its menu. The explorer, with the
-# tree of tags and views, comes with the tags.
+# The documents and their containers. Menu-silent like the rest of the
+# commons: the application puts them in its menu, usually the explorer:
+#
+#   documents: { label: Documents, icon: folder-open, action: stack_push, panel: dms_explorer }
+#
+# A document changes through its envelope on disk, never by editing a row:
+# the lists are read only, and their commands and the card call the plugin's
+# endpoints (card.py).
 
 pages:
 
-  dms_documents:
+  # The tree of tags and views on the left, the documents it chooses in the
+  # middle, the card of the one under the cursor on the right
+  dms_explorer:
     title: Documents
-    help: Every document you can see, in every container, the latest first.
+    help: Choose a tag or a view on the left to see its documents; click a document to see its card, where its title, type and tags are changed. A tag is a path, and takes the tags under it.
     content:
-      type: table
+      type: plugin
+      component: dms.tree
+    panels:
+      - id: documents
+        pos: right
+        width: 720
+        trigger: { event: filter, pass: '*' }
+        $ref: views.dms_document_list
+        source:
+          model: Document
+          order_by: [-updated_at]
+          filters: $trigger.filter
+      - id: card
+        pos: right
+        width: 380
+        trigger: { event: row_click, from: documents, pass: [id] }
+        $ref: views.dms_card
+
+  # Every document in one list, the latest first, with its card beside it
+  dms_documents:
+    title: Document list
+    help: Every document you can see, in every container, the latest first. Click one to see its card.
+    content:
+      $ref: views.dms_document_list
       source:
         model: Document
         order_by: [-updated_at]
-      # A document changes through its envelope on disk, never by editing a row
-      navigator:
-        mode: readonly
-        commands:
-          - id: reindex
-            label: Rebuild the index
-            help: Reads the containers on disk again and aligns the list with them. What does not add up is reported, not repaired.
-            scope: global
-            endpoint: dms_reindex
-      columns:
-        - { field: title, title: Title }
-        - { field: kind, title: Kind, width: 80 }
-        - { field: type, title: Type, width: 110 }
-        - { field: container_id, title: Container, width: 140 }
-        - { field: mime, title: MIME type, width: 150 }
-        - { field: size, title: Size, width: 90 }
-        - { field: updated_at, title: Changed, width: 140 }
+    panels:
+      - id: card
+        pos: right
+        width: 380
+        trigger: { event: row_click, pass: [id] }
+        $ref: views.dms_card
 
   dms_containers:
     title: Containers
@@ -40,7 +59,194 @@ pages:
         order_by: [label]
       navigator:
         mode: readonly
+        commands:
+          - id: new_container
+            label: New container
+            help: A container open to whoever uses the documents. Only its manifest on disk makes one restricted.
+            icon: folder-plus
+            toolbar: true
+            scope: global
+            endpoint: dms_container_new
       columns:
         - { field: id, title: Code, width: 140 }
         - { field: label, title: Label }
         - { field: restricted, title: Restricted, width: 100 }
+
+views:
+
+  dms_document_list:
+    type: table
+    # Ticked rows are what Classify works on
+    policy:
+      selection: true
+    navigator:
+      mode: readonly
+      commands:
+        - id: upload
+          label: Upload a file
+          help: Asks for the container, the title and the type, then for the file.
+          icon: upload
+          toolbar: true
+          scope: global
+          endpoint: dms_new
+          params: { kind: file }
+        - id: note
+          label: New note
+          help: A text written here, kept beside the files.
+          icon: notebook-pen
+          toolbar: true
+          scope: global
+          endpoint: dms_new
+          params: { kind: note }
+        - id: link
+          label: New link
+          help: A web address, kept and tagged like a document.
+          icon: link
+          toolbar: true
+          scope: global
+          endpoint: dms_new
+          params: { kind: link }
+        - id: classify
+          label: Classify
+          help: Gives the ticked documents, or the one under the cursor, a type, and adds or takes away tags.
+          icon: tags
+          toolbar: true
+          scope: global
+          endpoint: dms_classify
+        - id: reindex
+          label: Rebuild the index
+          help: Reads the containers on disk again and aligns the list with them. What does not add up is reported, not repaired.
+          scope: global
+          endpoint: dms_reindex
+    columns:
+      - { field: title, title: Title }
+      - { field: kind, title: Format, width: 80 }
+      - { field: type, title: Type, width: 110 }
+      - { field: container_id, title: Container, width: 140 }
+      - { field: size, title: Size, width: 90 }
+      - { field: updated_at, title: Changed, width: 140 }
+
+  # One document through its envelope (card.py): saved by rewriting the
+  # envelope, refused if it changed since it was read
+  dms_card:
+    type: form
+    source:
+      endpoint: dms_card
+      pass: { id: $trigger.id }
+      save_endpoint: dms_card_save
+    policy:
+      editable: true
+    layout:
+      - type: tabs
+        pages:
+          - id: card
+            label: Card
+            layout:
+              - id: main
+                type: section
+                fields:
+                  - { name: open, label: Content, widget: dms.open }
+                  - { name: title, label: Title, type: String, required: true }
+                  - { name: type, label: Type, type: String }
+                  - name: tags
+                    label: Tags
+                    help: A tag may be a path, Customers/Riverside; a new one is created when the card is saved.
+                    widget: refset
+                    ref_set: { target: DocumentTag, field: id, create: true }
+              - id: where
+                type: section
+                fields:
+                  - { name: container_id, label: Container, type: String, readonly: true }
+                  - { name: kind, label: Format, type: String, readonly: true }
+                  - { name: original_name, label: Original name, type: String, readonly: true }
+                  - { name: mime, label: MIME type, type: String, readonly: true }
+          - id: envelope
+            label: Envelope
+            layout:
+              - id: envelope
+                type: section
+                fields:
+                  - name: envelope
+                    label: The envelope on disk
+                    help: What the file beside the document says, as it is read. The card changes it; the rest is the system's.
+                    type: Text
+                    widget: textarea
+                    rows: 18
+                    readonly: true
+
+  dms_file_form: &new_document
+    type: form
+    presentation: dialog
+    source: {}
+    layout:
+      - type: section
+        id: document
+        fields:
+          - { name: container, label: Container, type: String, required: true }
+          - name: title
+            label: Title
+            type: String
+            help: The name of the file when left empty.
+          - { name: type, label: Type, type: String }
+
+  dms_note_form:
+    <<: *new_document
+    layout:
+      - type: section
+        id: document
+        fields:
+          - { name: container, label: Container, type: String, required: true }
+          - { name: title, label: Title, type: String, required: true }
+          - { name: type, label: Type, type: String }
+          - { name: body, label: Text, type: Markdown, widget: markdown }
+
+  dms_link_form:
+    <<: *new_document
+    layout:
+      - type: section
+        id: document
+        fields:
+          - { name: container, label: Container, type: String, required: true }
+          - { name: title, label: Title, type: String, required: true }
+          - name: url
+            label: Address
+            type: String
+            required: true
+            help: A web address, http or https, or mailto.
+          - { name: type, label: Type, type: String }
+
+  dms_container_form:
+    type: form
+    presentation: dialog
+    source: {}
+    layout:
+      - type: section
+        id: container
+        fields:
+          - name: id
+            label: Code
+            type: String
+            required: true
+            help: The name of its folder on disk, never changed. Letters, digits, - and _.
+          - { name: label, label: Label, type: String, required: true }
+
+  dms_classify_form:
+    type: form
+    presentation: dialog
+    source: {}
+    layout:
+      - type: section
+        id: classify
+        fields:
+          - name: type
+            label: Type
+            type: String
+            help: Left empty, each document keeps its own.
+          - name: add
+            label: Tags to add
+            widget: refset
+            ref_set: { target: DocumentTag, field: id, create: true }
+          - name: remove
+            label: Tags to take away
+            widget: refset
+            ref_set: { target: DocumentTag, field: id, create: false }
