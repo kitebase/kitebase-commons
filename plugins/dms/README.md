@@ -4,8 +4,8 @@ Documents across the filesystem: files, notes and links, each with an
 envelope on disk that says what it is. The disk is the source; the tables are
 an index of it, rebuilt by `dms_reindex`.
 
-This is the first slice: containers, documents, the writes and the rebuild.
-Tags, views and the explorer come next.
+So far: containers, documents, the writes and the rebuild, tags and views.
+The explorer's interface comes next.
 
 ## Installing it
 
@@ -14,20 +14,23 @@ Include the plugin and give it a media root named `dms`:
 ```yaml
 plugins:
   - path: ../commons/plugins
-    include: [common, users, acl, dms]
+    include: [common, users, tags, acl, dms]
 
 media:
   roots:
     dms: { type: fs, path: media/dms }
 
-# Optional, these are the defaults
+# Optional, the first two are the defaults
 dms:
   max_size: 100MB
   accept: [pdf, jpg, png, docx, xlsx, odt, txt, md, ...]   # see store.py
+  proposed_tags: [to-pay, Customers, Year/2026]
+  views:
+    - { id: invoices, label: Invoices, filter: { type: invoice }, group_by: [container_id] }
 ```
 
-An application of the documents alone is `common`, `users` and `dms`; `acl`
-turns on the roles below.
+An application of the documents alone is `common`, `users`, `tags` and
+`dms`; `acl` turns on the roles below.
 
 **Back up the disk and the database together.** Without the database no
 document is lost: `dms_reindex` rebuilds the index from the envelopes. What
@@ -59,12 +62,34 @@ tags: [to-pay, Customers/Riverside]
 fields: { number: "123", date: 2026-10-14 }
 ```
 
-The `uuid` is the identity of a document, and never changes. Only the system
+The `uuid` is the identity of a document, and never changes. The row of a
+document is trusted only as far as the disk confirms it: before anything
+opens, moves or changes a file, the envelope at the row's path must carry the
+row's uuid, or the answer is "not found, run the rebuild". Only the system
 writes in the containers; a file put there by hand is reported by the
 rebuild, as is a file changed from outside, an envelope with no file, or a
 note with no front matter. The rebuild reports, and repairs nothing.
 
 `disk.py` is the format alone and imports nothing of kitebase.
+
+## Tags and views
+
+A tag is a path, `Customers/Riverside/Contracts`, written in the envelope as
+the user typed it, cleaned. The tables hold the vocabulary (`DocumentTag`,
+with the plugin `tags`) and the links, aligned from the envelope after each
+write and by the rebuild. A tag filters as its subtree: *has any of
+Customers* takes Customers/Riverside too. A tag no document carries goes,
+unless it is in `proposed_tags`, which are offered first while typing. A name
+that cannot be a tag (`a//b`, a comma) is refused on a write and reported by
+the rebuild, the envelope left as it is.
+
+A view is a filter on the columns of `Document`, with an optional grouping on
+some of them, one level per column. Views on the records the documents are
+linked to come with the links.
+
+`dms_tree` gives the explorer one level at a time, each node with its count
+and the filter that lists its documents; `dms_tags` the tags offered while
+typing.
 
 ## Who sees what
 
@@ -74,6 +99,11 @@ note with no front matter. The rebuild reports, and repairs nothing.
 - A container is restricted only by its manifest, written by the sysadmin
   (`restricted: true`); a container without a valid manifest is restricted.
   The installation gives it a role of its own: the example is in `acl.yaml`.
+- A tag is seen where a document that carries it is seen, or when proposed:
+  the name of a tag of a restricted container does not leave it. The counts of
+  the tree are the documents the user sees.
+- The tables are written only by the plugin (`generic_writes: false`): `db`, a
+  form or an import refuse them, the administrator too.
 
 ## Endpoints
 
@@ -87,6 +117,8 @@ note with no front matter. The rebuild reports, and repairs nothing.
 | `dms_note_write` | the body of a note |
 | `dms_move`, `dms_trash` | to another container, to the trash |
 | `dms_reindex` | aligns the tables with the disk, and says what does not add up |
+| `dms_tree` | one level of the explorer: `source: tags` and a `node` (a path), or `source: views`, a `view` and the `path` of values chosen in it |
+| `dms_tags` | the tags offered while typing `text` |
 
 The lists are the `Document` and `Container` tables, read through `query`
 like any table, with the roles above. The pages `dms_documents` and

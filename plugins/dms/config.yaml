@@ -7,6 +7,13 @@
 #     roots:
 #       dms: { type: fs, path: media/dms }
 #
+# and, if it wants, the tags offered first and the views of the explorer:
+#
+#   dms:
+#     proposed_tags: [to-pay, Customers, Year/2026]
+#     views:
+#       - { id: invoices, label: Invoices, filter: { type: invoice }, group_by: [container_id] }
+#
 # See README.md.
 name: dms
 version: 0.0.1
@@ -14,4 +21,4 @@ description: Documents across the filesystem, with an index in the database
 license: MIT
 author: "Claudio Driussi"
 url: https://claudiodriussi.it
-depends_on: [common, users]
+depends_on: [common, users, tags]

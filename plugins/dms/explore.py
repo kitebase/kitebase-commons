@@ -1,0 +1,144 @@
+"""What the explorer reads: the tree of the tags, the views, the tags offered
+while typing. Everything goes through `query` as the caller, so the record
+rules decide: a tag is seen where a document that carries it is seen (or when
+proposed), a node counts only the documents the caller sees, and one with
+none does not appear.
+
+A node comes with the filter that shows its documents, in the querybuilder's
+syntax, for the list beside the tree to apply as it is.
+"""
+from typing import Any, Dict, List, Optional
+
+import kitebase.utils
+from kitebase.errors import Invalid
+from tags.model import SEPARATOR, name_key
+
+from dms import store
+
+
+def _query(query: Dict[str, Any]) -> List[List[Any]]:
+    reply = kitebase.utils.get_app().call('query', {'query': query})
+    if reply.get('status') != 'success':
+        raise Invalid(reply.get('message') or 'The query was refused')
+    return reply['data'][1]
+
+
+def _count(conditions: List[Any]) -> int:
+    query = {'table': 'Document', 'select': ['count(Document.id) as n']}
+    if conditions:
+        query['filters'] = {'conditions': conditions}
+    return _query(query)[0][0]
+
+
+def _visible_tags() -> List[Dict[str, Any]]:
+    rows = _query({'table': 'DocumentTag',
+                   'select': ['DocumentTag.id', 'DocumentTag.name',
+                              'DocumentTag.name_key', 'DocumentTag.proposed']})
+    return [{'id': r[0], 'name': r[1], 'key': r[2], 'proposed': bool(r[3])} for r in rows]
+
+
+# ── Tags ──────────────────────────────────────────────────────────────────────
+
+def tag_children(node: str = '') -> List[Dict[str, Any]]:
+    """The children of a node of the tags, `''` for the root: one level.
+
+    A child is a piece of a path, written as the first tag under it spells
+    it; its filter takes the tags of its whole subtree. A proposed tag shows
+    with no documents, and the nodes above it, so there is a place to put the
+    first one.
+    """
+    base = name_key(node) if node else ''
+    prefix = base + SEPARATOR if base else ''
+    tags = [t for t in _visible_tags() if t['key'].startswith(prefix)]
+    children: Dict[str, Dict[str, Any]] = {}
+    for tag in sorted(tags, key=lambda t: t['key']):
+        depth = len(base.split(SEPARATOR)) if base else 0
+        keys, names = tag['key'].split(SEPARATOR), tag['name'].split(SEPARATOR)
+        child_key = SEPARATOR.join(keys[:depth + 1])
+        child = children.setdefault(child_key, {
+            'id': SEPARATOR.join(names[:depth + 1]), 'label': names[depth],
+            'ids': [], 'leaf': True, 'proposed': False})
+        child['ids'].append(tag['id'])
+        child['leaf'] = child['leaf'] and len(keys) == depth + 1
+        child['proposed'] = child['proposed'] or tag['proposed']
+    nodes = []
+    for child in children.values():
+        conditions = [{'tags': ['any_of', child.pop('ids')]}]
+        count = _count(conditions)
+        if count or child['proposed']:
+            nodes.append({**child, 'count': count, 'filter': {'conditions': conditions}})
+    return nodes
+
+
+def suggest(text: str = '', limit: int = 20) -> List[str]:
+    """The tags offered while typing: the proposed first, then those in use,
+    the ones whose path or a piece of it starts with `text`."""
+    wanted = name_key(text) if text and text.strip() else ''
+
+    def matches(key: str) -> bool:
+        return not wanted or key.startswith(wanted) or any(
+            piece.startswith(wanted) for piece in key.split(SEPARATOR))
+
+    found = [t for t in _visible_tags() if matches(t['key'])]
+    found.sort(key=lambda t: (not t['proposed'], t['key']))
+    return [t['name'] for t in found[:limit]]
+
+
+# ── Views ─────────────────────────────────────────────────────────────────────
+
+def _columns() -> set:
+    table = kitebase.utils.get_app().tables['Document']
+    return {col.name for col in table.effective_columns}
+
+
+def views() -> List[Dict[str, Any]]:
+    """The views the application declares under `dms: views`, checked."""
+    columns = _columns()
+    out, seen = [], set()
+    for view in store.options(kitebase.utils.get_app())['views']:
+        if not isinstance(view, dict) or not view.get('id') or view['id'] in seen:
+            raise Invalid(f'dms.views: each view needs an id of its own ({view!r})')
+        seen.add(view['id'])
+        found = view.get('filter') or {}
+        if not isinstance(found, dict):
+            raise Invalid(f"dms.views.{view['id']}: the filter is a mapping")
+        conditions = (list(found['conditions']) if 'conditions' in found
+                      else [{k: v} for k, v in found.items()])
+        group_by = view.get('group_by') or []
+        if isinstance(group_by, str):
+            group_by = [group_by]
+        unknown = [c for c in group_by if c not in columns]
+        if unknown:
+            raise Invalid(f"dms.views.{view['id']}: Document has no column {', '.join(unknown)}")
+        out.append({'id': view['id'], 'label': view.get('label') or view['id'],
+                    'conditions': conditions, 'group_by': list(group_by)})
+    return out
+
+
+def view_children(view_id: Optional[str] = None, path: Optional[List[Any]] = None
+                  ) -> List[Dict[str, Any]]:
+    """The views, or the next level of one: a GROUP BY on its next column,
+    under the values `path` already chose."""
+    declared = views()
+    if not view_id:
+        return [{'id': v['id'], 'label': v['label'], 'leaf': not v['group_by'],
+                 'count': _count(v['conditions']),
+                 'filter': {'conditions': v['conditions']}} for v in declared]
+    view = next((v for v in declared if v['id'] == view_id), None)
+    if view is None:
+        raise Invalid(f'No view {view_id!r}')
+    path = list(path or [])
+    if len(path) >= len(view['group_by']):
+        return []
+    conditions = view['conditions'] + [{c: v} for c, v in zip(view['group_by'], path)]
+    column = view['group_by'][len(path)]
+    query = {'table': 'Document',
+             'select': [f'Document.{column}', 'count(Document.id) as n'],
+             'group_by': [f'Document.{column}'], 'order_by': [f'Document.{column}']}
+    if conditions:
+        query['filters'] = {'conditions': conditions}
+    leaf = len(path) + 1 == len(view['group_by'])
+    return [{'id': value, 'label': '' if value is None else str(value), 'leaf': leaf,
+             'count': count, 'path': path + [value],
+             'filter': {'conditions': conditions + [{column: value}]}}
+            for value, count in _query(query)]

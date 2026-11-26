@@ -123,6 +123,8 @@ def test_reindex_rebuilds_from_disk(app, containers):
     b = ok('dms_note_create', {'container': 'board', 'title': 'Reserved', 'body': 'x'})
     before = rows(app)
     with app.get_session() as s:
+        s.query(app.models['DocumentTagLink']).delete()
+        s.query(app.models['DocumentTag']).delete()
         s.query(app.models['Document']).delete()
         s.query(app.models['Container']).delete()
         s.commit()
@@ -180,3 +182,149 @@ def test_manager_creates_open_containers(app, containers):
     assert call('dms_container_create', {'id': 'projects', 'label': 'Again'},
                 MANAGER).get('code') == 409
     assert call('dms_container_create', {'id': 'Not Valid', 'label': 'X'}, MANAGER).get('code') == 400
+
+
+def test_a_row_pointing_elsewhere_opens_nothing(app, containers):
+    """The row is an index: written by hand to point at a reserved file, it
+    reaches neither the file nor its URL, and moves nothing."""
+    secret = upload('board', 'budget.pdf', b'%PDF secret')['data']
+    mine = upload('accounts')['data']
+    with app.get_session() as s:
+        row = s.query(app.models['Document']).filter_by(uuid=mine['uuid']).one()
+        row.path = secret['path']
+        s.commit()
+    for operation, extra in (('dms_get', {}), ('dms_move', {'container': 'board'}),
+                             ('dms_trash', {}), ('dms_update', {'changes': {'title': 'x'}})):
+        reply = call(operation, {'uuid': mine['uuid'], **extra}, USER)
+        assert reply.get('code') == 404, (operation, reply)
+    from dms import store
+    assert (store.disk_of(app).root / secret['path']).is_file()
+    ok('dms_reindex', {})
+    assert ok('dms_get', {'uuid': mine['uuid']}, USER)['path'] == mine['path']
+
+
+# ── Tags ──────────────────────────────────────────────────────────────────────
+
+def tag_names(app):
+    with app.get_session() as s:
+        return sorted((t.name, t.proposed) for t in s.query(app.models['DocumentTag']))
+
+
+def tag_id(app, name):
+    with app.get_session() as s:
+        return s.query(app.models['DocumentTag']).filter_by(name=name).one().id
+
+
+def titles_tagged(op, names, roles=USER):
+    ids = [tag_id(pytest.app, n) for n in names]
+    reply = call('query', {'query': {'table': 'Document', 'select': ['Document.title'],
+                                     'order_by': ['Document.title'],
+                                     'filters': {'conditions': [{'tags': [op, ids]}]}}}, roles)
+    assert reply['status'] == 'success', reply
+    return [r[0] for r in reply['data'][1]]
+
+
+@pytest.fixture
+def tagged(app, containers):
+    pytest.app = app
+    ok('dms_note_create', {'container': 'accounts', 'title': 'A', 'body': '',
+                           'meta': {'tags': ['Customers/Riverside', 'to-pay']}})
+    ok('dms_note_create', {'container': 'accounts', 'title': 'B', 'body': '',
+                           'meta': {'tags': ['customers / riverside / Contracts']}})
+    ok('dms_note_create', {'container': 'accounts', 'title': 'C', 'body': '',
+                           'meta': {'tags': ['Customers2']}})
+    ok('dms_note_create', {'container': 'board', 'title': 'D', 'body': '',
+                           'meta': {'tags': ['Board/Dismissals']}})
+    ok('dms_reindex', {})
+
+
+def test_the_envelope_keeps_the_tags_cleaned_and_the_table_follows(app, tagged):
+    b = ok('dms_note_create', {'container': 'accounts', 'title': 'E', 'body': '',
+                               'meta': {'tags': ['Year / 2026', 'year/2026', 'New']}})
+    assert b['envelope']['tags'] == ['Year/2026', 'New']
+    assert ('New', False) in tag_names(app) and ('Year/2026', True) in tag_names(app)
+    assert call('dms_note_create', {'container': 'accounts', 'title': 'F', 'body': '',
+                                    'meta': {'tags': ['a//b']}}, is_admin=True)['code'] == 400
+
+
+def test_a_tag_filters_as_its_subtree(app, tagged):
+    assert titles_tagged('any_of', ['Customers/Riverside']) == ['A', 'B']
+    assert titles_tagged('all_of', ['Customers/Riverside', 'to-pay']) == ['A']
+    assert titles_tagged('none_of', ['Customers/Riverside']) == ['C']
+
+
+def test_the_vocabulary_is_seen_through_the_documents(app, tagged):
+    def seen(roles):
+        reply = call('query', {'query': {'table': 'DocumentTag', 'select': ['DocumentTag.name']}}, roles)
+        assert reply['status'] == 'success', reply
+        return sorted(r[0] for r in reply['data'][1])
+    assert seen(USER) == ['Customers/Riverside', 'Customers2', 'Year/2026',
+                          'customers/riverside/Contracts', 'to-pay']
+    assert 'Board/Dismissals' in seen(BOARD)
+
+
+def test_a_tag_nobody_carries_goes_unless_proposed(app, tagged):
+    c = next(d for d in rows(app).items() if d[1][2] == 'C')[0]
+    ok('dms_update', {'uuid': c, 'changes': {'tags': ['to-pay']}})
+    assert 'Customers2' not in [n for n, _ in tag_names(app)]
+    ok('dms_trash', {'uuid': c})
+    assert ('to-pay', True) in tag_names(app)
+
+
+def test_the_reindex_reads_the_tags_and_reports_the_bad_ones(app, tagged):
+    from dms import store
+    disk = store.disk_of(app)
+    a = next(d for d in rows(app).items() if d[1][2] == 'A')
+    disk.update(a[1][1], {'tags': ['Outside/Tag', 'bad,name']})
+    result = ok('dms_reindex', {})
+    assert [p['code'] for p in result['problems']] == ['invalid_tag']
+    assert titles_tagged('any_of', ['Outside/Tag']) == ['A']
+    assert 'to-pay' in [n for n, _ in tag_names(app)]       # proposed, kept
+
+
+def test_db_writes_nothing_of_the_index(app, tagged):
+    a = next(d for d in rows(app).items() if d[1][2] == 'A')[0]
+    with app.get_session() as s:
+        rid = s.query(app.models['Document']).filter_by(uuid=a).one().id
+    for table, data in (('Document', {'title': 'x'}), ('Document', {'tags': []})):
+        reply = call('db', {'table': table, 'method': 'update', 'id': rid, 'data': data}, is_admin=True)
+        assert reply['code'] == 403, reply
+
+
+# ── The explorer ──────────────────────────────────────────────────────────────
+
+def nodes(roles=USER, **params):
+    reply = call('dms_tree', params, roles)
+    assert reply['status'] == 'success', reply
+    return reply['data']
+
+
+def test_the_tag_tree_one_level_at_a_time(app, tagged):
+    top = {n['id']: (n['count'], n['leaf']) for n in nodes(source='tags')}
+    assert top == {'Customers': (2, False), 'Customers2': (1, True), 'to-pay': (1, True),
+                   'Year': (0, False)}
+    river = nodes(source='tags', node='customers')
+    assert [(n['id'], n['count'], n['leaf']) for n in river] == [('Customers/Riverside', 2, False)]
+    reply = call('query', {'query': {'table': 'Document', 'select': ['Document.title'],
+                                     'filters': river[0]['filter']}}, USER)
+    assert sorted(r[0] for r in reply['data'][1]) == ['A', 'B']
+
+
+def test_a_reserved_tag_does_not_reach_the_base_role(app, tagged):
+    assert 'Board' not in [n['id'] for n in nodes(source='tags')]
+    assert 'Board' in [n['id'] for n in nodes(BOARD, source='tags')]
+    assert call('dms_tags', {'text': 'boa'}, USER)['data'] == []
+
+
+def test_suggestions_put_the_proposed_first(app, tagged):
+    assert call('dms_tags', {}, USER)['data'][:2] == ['to-pay', 'Year/2026']
+    assert call('dms_tags', {'text': 'river'}, USER)['data'] == [
+        'Customers/Riverside', 'customers/riverside/Contracts']
+
+
+def test_the_views_group_by_their_columns(app, tagged):
+    top = {n['id']: (n['count'], n['leaf']) for n in nodes(source='views')}
+    assert top == {'notes': (3, False), 'all': (3, True)}
+    assert [(n['id'], n['count']) for n in nodes(BOARD, source='views', view='notes')] == [
+        ('accounts', 3), ('board', 1)]
+    assert nodes(source='views', view='notes', path=['accounts']) == []

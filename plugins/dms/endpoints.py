@@ -83,3 +83,23 @@ def dms_trash(data):
 @endpoint('dms_reindex', access='dms.reindex')
 def dms_reindex(data):
     return _ok(store.reindex(verify=data.get('verify', True) is not False))
+
+
+@endpoint('dms_tree', access='Document.read')
+def dms_tree(data):
+    """One level of the explorer's tree: `source` tags (under `node`, a path)
+    or views (`view` and the `path` of values chosen in it)."""
+    from dms import explore
+    source = data.get('source') or 'tags'
+    if source == 'tags':
+        return _ok(explore.tag_children(data.get('node') or ''))
+    if source == 'views':
+        return _ok(explore.view_children(data.get('view'), data.get('path')))
+    raise Invalid("'source' is tags or views")
+
+
+@endpoint('dms_tags', access='Document.read')
+def dms_tags(data):
+    """The tags offered while typing `text`: the proposed first, then those in use."""
+    from dms import explore
+    return _ok(explore.suggest(data.get('text') or ''))

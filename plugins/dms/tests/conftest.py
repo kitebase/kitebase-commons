@@ -23,6 +23,7 @@ POLICY = {'roles': {'board': {'label': 'Board', 'implies': ['dms.user'], 'grants
     {'Document.create': {'where': {'container_id': 'board'}}},
     {'Document.update': {'where': {'container_id': 'board'}}},
     {'Document.delete': {'where': {'container_id': 'board'}}},
+    {'DocumentTag.read': {'where': {'documents.container_id': 'board'}}},
 ]}}}
 
 
@@ -39,7 +40,10 @@ def app(tmp_path_factory):
         'plugins': [{'path': str(COMMONS), 'include': ['acl', 'dms']}, 'plugins'],
         'db_engine': f'sqlite:///{root / "bench.sqlite"}',
         'media': {'roots': {'dms': {'type': 'fs', 'path': 'media/dms'}}},
-        'dms': {'max_size': '1KB'},
+        'dms': {'max_size': '1KB', 'proposed_tags': ['to-pay', 'Year/2026'], 'views': [
+            {'id': 'notes', 'label': 'Notes', 'filter': {'kind': 'note'},
+             'group_by': ['container_id']},
+            {'id': 'all', 'label': 'Everything'}]},
     }), encoding='utf-8')
 
     cwd = os.getcwd()
@@ -74,6 +78,8 @@ def clean(app):
         shutil.rmtree(disk.root)
     disk.root.mkdir(parents=True)
     with app.get_session() as s:
+        s.query(app.models['DocumentTagLink']).delete()
+        s.query(app.models['DocumentTag']).delete()
         s.query(app.models['Document']).delete()
         s.query(app.models['Container']).delete()
         s.commit()

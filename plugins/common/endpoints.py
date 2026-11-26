@@ -90,6 +90,7 @@ def archivable(data):
 def _flip(data, archive: bool):
     model = _archivable_model(data)
     access.check_table(data['table'], 'update')
+    access.check_generic_write(data['table'], 'update')
     ids = data.get('ids') or ([data['id']] if data.get('id') is not None else [])
     if not ids:
         raise Invalid(_('No record given'))

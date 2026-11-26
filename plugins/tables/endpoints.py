@@ -205,6 +205,7 @@ def seed_apply(data: Dict[str, Any]) -> Dict[str, Any]:
         model, rows = _source(app, data)
         for name in [model, *sorted(seed.owned_models(app, model))]:
             access.check_table(name, 'create')
+            access.check_generic_write(name, 'create')
         places = {int(i) for i in data.get('ids') or [] if str(i).isdigit()}
         keys = [item.key for item in seed.compare(app, model, rows) if item.index in places]
         lines, written = seed.apply_new(app, model, rows, keys)

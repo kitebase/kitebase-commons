@@ -1,6 +1,7 @@
 # The index of the disk. Every row here is rebuilt from the envelopes by
 # dms_reindex: the disk is the source, and these tables are written only by
-# the endpoints of the plugin, never by `db`.
+# the endpoints of the plugin (`generic_writes: false`): `db`, a form or an
+# import would make the index say what the disk does not.
 
 tables:
 
@@ -16,6 +17,7 @@ tables:
       comes from the manifest, so a rebuild never opens a reserved container.
     tags: [reference]
     display_field: label
+    generic_writes: false
     columns:
       - name: id
         type: ShortID
@@ -49,6 +51,7 @@ tables:
       envelope without `.meta.yaml` for a link.
     mixins: [TimeStamp]
     display_field: title
+    generic_writes: false
     columns:
       - name: id
         type: ID
@@ -131,3 +134,26 @@ tables:
         index: True
         label: "SHA-256"
         editable: false
+
+  # The tags of the documents, from the envelopes: a tag is a path, and filters
+  # as its subtree (plugin tags). A tag no document carries is removed, unless
+  # it is proposed: the ones the application lists under `dms: proposed_tags`.
+  DocumentTag:
+    name: dms_tags
+    label: "Document tag"
+    mixins: [TagVocabulary]
+    generic_writes: false
+    columns:
+      - name: proposed
+        type: Boolean
+        default: false
+        nullable: False
+        label: "Proposed"
+        help: "Offered first while typing, even before any document carries it."
+
+  DocumentTagLink:
+    name: dms_document_tags
+    generic_writes: false
+    many_to_many:
+      target1: { table: Document.id, column: document_id, collection: tags, field: true }
+      target2: { table: DocumentTag.id, column: tag_id, collection: documents }

@@ -11,16 +11,24 @@ The checks are the user's: a row outside `Document.read` does not exist for
 them (NotFound), one outside the action's condition is refused (403), as in
 the `db` endpoint. `reindex` is the work of the system, and reads the disk
 whole.
+
+The row is an index, not the truth: before anything touches the disk, the
+envelope at the row's path must carry the row's uuid, inside the row's
+container. A row that says otherwise, gone stale or written by hand, opens
+nothing until the reindex has aligned it.
 """
 import threading
 from collections import defaultdict
 from contextlib import contextmanager
-from typing import Any, Dict, Iterator, Optional
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
+import kitebase.refsets
 import kitebase.utils
 from kitebase import access, apptime, media
 from kitebase.errors import Conflict, Invalid, NotFound
 from kitebase.i18n import _f
+from sqlalchemy import select
+from tags.model import clean_name, name_error, name_key
 
 from dms import disk as fmt
 
@@ -44,7 +52,9 @@ def options(app: Any) -> Dict[str, Any]:
     """The `dms:` section of the application's config.yaml, with its defaults."""
     found = (getattr(app.plugins, 'config', None) or {}).get('dms') or {}
     return {'accept': tuple(found.get('accept') or ACCEPT),
-            'max_size': media.parse_size(found.get('max_size') or MAX_SIZE)}
+            'max_size': media.parse_size(found.get('max_size') or MAX_SIZE),
+            'proposed_tags': list(found.get('proposed_tags') or []),
+            'views': list(found.get('views') or [])}
 
 
 def disk_of(app: Any) -> fmt.Disk:
@@ -96,8 +106,10 @@ def _apply(row: Any, values: Dict[str, Any]) -> bool:
     return changed
 
 
-def _find(session: Any, uuid: str, action: str, lock: bool = False) -> Any:
-    """The Document row the user reaches by `uuid`, judged for `action`."""
+def _find(session: Any, store: fmt.Disk, uuid: str, action: str,
+          lock: bool = False) -> Tuple[Any, Dict[str, Any]]:
+    """The Document row the user reaches by `uuid`, judged for `action`, and
+    the envelope it points at, which must be the same document (see the module)."""
     _, Document = _models(kitebase.utils.get_app())
     query = session.query(Document).filter(Document.uuid == str(uuid))
     if lock:
@@ -106,14 +118,81 @@ def _find(session: Any, uuid: str, action: str, lock: bool = False) -> Any:
     if row is None or not access.row_visible(session, Document, row.id):
         raise NotFound(f'No document {uuid}')
     access.check_row(session, Document, row.id, action)
-    return row
+    try:
+        envelope = store.read(row.path)
+    except (fmt.DiskError, OSError):
+        envelope = None
+    if (envelope is None or envelope.get('uuid') != row.uuid
+            or not str(row.path).startswith(f'{row.container_id}/')):
+        raise NotFound(f'Document {uuid} is not where the index says: run the reindex')
+    return row, envelope
 
 
 def _clean_meta(meta: Dict[str, Any]) -> Dict[str, Any]:
     out = {k: v for k, v in (meta or {}).items() if k in EDITABLE and k != 'url'}
     if 'title' in out and (not isinstance(out['title'], str) or not out['title'].strip()):
         raise Invalid('A document needs a title')
+    if 'tags' in out:
+        out['tags'] = clean_tags(out['tags'])
     return out
+
+
+# ── Tags ──────────────────────────────────────────────────────────────────────
+#
+# The envelope holds the tags as names, `[to-pay, Customers/Riverside]`; the
+# tables hold the vocabulary and the links, aligned from the envelope after it
+# is written. A tag is created by whoever writes a document that carries it:
+# the vocabulary is the system's, and a tag nobody carries goes, unless the
+# application proposes it.
+
+def clean_tags(values: Any) -> List[str]:
+    """The tags a client writes, as the envelope keeps them: cleaned, each once."""
+    if values is None:
+        return []
+    if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
+        raise Invalid("'tags' is a list of names")
+    out: Dict[str, str] = {}
+    for value in values:
+        if not value.strip():
+            continue
+        error = name_error(value)
+        if error:
+            raise Invalid(f'{value}: {error}')
+        out.setdefault(name_key(value), clean_name(value))
+    return list(out.values())
+
+
+def _tag_ids(session: Any, names: List[str]) -> List[Any]:
+    """The vocabulary rows of `names`, created when missing."""
+    DocumentTag = kitebase.utils.get_app().models['DocumentTag']
+    keys = {name_key(n): n for n in names}
+    found = {t.name_key: t.id for t in session.query(DocumentTag).filter(
+        DocumentTag.name_key.in_(list(keys)))} if keys else {}
+    for key, name in keys.items():
+        if key not in found:
+            tag = DocumentTag(name=name)
+            session.add(tag)
+            session.flush()
+            found[key] = tag.id
+    return [found[key] for key in keys]
+
+
+def _link_tags(session: Any, row: Any, names: List[str]) -> None:
+    app = kitebase.utils.get_app()
+    kitebase.refsets.write(app, session, app.tables['Document'], row,
+                           {'tags': _tag_ids(session, names)})
+
+
+def _prune_tags(session: Any) -> int:
+    """Remove the tags no document carries and nobody proposes."""
+    app = kitebase.utils.get_app()
+    DocumentTag, Link = app.models['DocumentTag'], app.models['DocumentTagLink']
+    unused = session.query(DocumentTag).filter(
+        DocumentTag.proposed.is_(False), ~DocumentTag.id.in_(select(Link.tag_id))).all()
+    for tag in unused:
+        session.delete(tag)
+    session.flush()
+    return len(unused)
 
 
 # ── Containers ────────────────────────────────────────────────────────────────
@@ -158,6 +237,7 @@ def _create(container: str, kind: str, title: str, write) -> Dict[str, Any]:
         except fmt.DiskError as e:
             raise Invalid(str(e))
         _apply(row, row_values(store, found))
+        _link_tags(session, row, found.envelope.get('tags') or [])
         session.commit()
         return describe(app, store, row, found.envelope)
 
@@ -213,9 +293,8 @@ def get(uuid: str) -> Dict[str, Any]:
     app = kitebase.utils.get_app()
     store = disk_of(app)
     with app.get_session() as session:
-        row = _find(session, uuid, 'read')
+        row, envelope = _find(session, store, uuid, 'read')
         try:
-            envelope = store.read(row.path)
             body = store.read_body(row.path) if row.kind == 'note' else None
         except (fmt.DiskError, OSError) as e:
             raise NotFound(f'Document {uuid} is not on disk ({e}): run the reindex')
@@ -227,10 +306,12 @@ def update(uuid: str, changes: Dict[str, Any], expect: Optional[str] = None) -> 
     changes = {k: v for k, v in (changes or {}).items() if k in EDITABLE}
     if 'title' in changes:
         _clean_meta({'title': changes['title']})
+    if 'tags' in changes:
+        changes['tags'] = clean_tags(changes['tags']) or None
     app = kitebase.utils.get_app()
     store = disk_of(app)
     with _locked(uuid), app.get_session() as session:
-        row = _find(session, uuid, 'update', lock=True)
+        row, _ = _find(session, store, uuid, 'update', lock=True)
         try:
             envelope = store.update(row.path, changes, expect)
         except fmt.Conflict as e:
@@ -238,6 +319,9 @@ def update(uuid: str, changes: Dict[str, Any], expect: Optional[str] = None) -> 
         except (fmt.DiskError, ValueError) as e:
             raise Invalid(str(e))
         _apply(row, row_values(store, fmt.Found(row.path, envelope)))
+        if 'tags' in changes:
+            _link_tags(session, row, envelope.get('tags') or [])
+            _prune_tags(session)
         session.commit()
         return describe(app, store, row, envelope)
 
@@ -248,7 +332,7 @@ def write_body(uuid: str, body: str, expect: Optional[str] = None) -> Dict[str, 
     app = kitebase.utils.get_app()
     store = disk_of(app)
     with _locked(uuid), app.get_session() as session:
-        row = _find(session, uuid, 'update', lock=True)
+        row, _ = _find(session, store, uuid, 'update', lock=True)
         try:
             envelope = store.write_body(row.path, body, expect)
         except fmt.Conflict as e:
@@ -267,9 +351,9 @@ def move(uuid: str, container: str) -> Dict[str, Any]:
     Container, Document = _models(app)
     store = disk_of(app)
     with _locked(uuid), app.get_session() as session:
-        row = _find(session, uuid, 'update', lock=True)
+        row, envelope = _find(session, store, uuid, 'update', lock=True)
         if row.container_id == container:
-            return describe(app, store, row, store.read(row.path))
+            return describe(app, store, row, envelope)
         if session.get(Container, container) is None:
             raise NotFound(f'No container {container!r}')
         row.container_id = container
@@ -287,17 +371,54 @@ def trash(uuid: str) -> Dict[str, Any]:
     app = kitebase.utils.get_app()
     store = disk_of(app)
     with _locked(uuid), app.get_session() as session:
-        row = _find(session, uuid, 'delete', lock=True)
+        row, _ = _find(session, store, uuid, 'delete', lock=True)
         try:
             where = store.trash(row.path)
         except fmt.DiskError as e:
             raise Invalid(str(e))
+        _link_tags(session, row, [])
         session.delete(row)
+        _prune_tags(session)
         session.commit()
         return {'uuid': uuid, 'trash': where}
 
 
 # ── The rebuild ───────────────────────────────────────────────────────────────
+
+def _envelope_tags(item: fmt.Found, problems: List[Dict[str, Any]]) -> List[str]:
+    """The tags of an envelope read from disk: a name that cannot be a tag is
+    reported and left out, the envelope untouched."""
+    values = item.envelope.get('tags') or []
+    if not isinstance(values, list):
+        problems.append({'path': item.path, 'code': 'invalid_tags',
+                         'detail': _f('tags is not a list')})
+        return []
+    names = []
+    for value in values:
+        error = name_error(value) if isinstance(value, str) else _f('not a name')
+        if error:
+            problems.append({'path': item.path, 'code': 'invalid_tag',
+                             'detail': f'{value!r}: {error}'})
+        else:
+            names.append(value)
+    return names
+
+
+def _propose(session: Any, names: List[Any], problems: List[Dict[str, Any]]) -> None:
+    """The proposed tags are the ones `dms: proposed_tags` lists, no others."""
+    DocumentTag = kitebase.utils.get_app().models['DocumentTag']
+    valid = []
+    for name in names:
+        error = name_error(name) if isinstance(name, str) else _f('not a name')
+        if error:
+            problems.append({'path': 'config.yaml', 'code': 'invalid_tag',
+                             'detail': f'dms.proposed_tags {name!r}: {error}'})
+        else:
+            valid.append(name)
+    wanted = set(_tag_ids(session, valid))
+    for tag in session.query(DocumentTag):
+        tag.proposed = tag.id in wanted
+    session.flush()
 
 def reindex(verify: bool = True) -> Dict[str, Any]:
     """Align the tables with the disk: rows added, changed and removed by uuid,
@@ -306,6 +427,7 @@ def reindex(verify: bool = True) -> Dict[str, Any]:
     Container, Document = _models(app)
     store = disk_of(app)
     scan = store.scan(verify=verify)
+    problems = [{'path': p.path, 'code': p.code, 'detail': p.detail} for p in scan.problems]
     counts = {'added': 0, 'updated': 0, 'removed': 0}
     with access.system(), app.get_session() as session:
         rows = {c.id: c for c in session.query(Container)}
@@ -317,6 +439,7 @@ def reindex(verify: bool = True) -> Dict[str, Any]:
                 session.add(Container(id=code, **values))
         session.flush()
 
+        _propose(session, options(app)['proposed_tags'], problems)
         docs = {d.uuid: d for d in session.query(Document)}
         found = set()
         for item in scan.documents:
@@ -324,22 +447,26 @@ def reindex(verify: bool = True) -> Dict[str, Any]:
             values = row_values(store, item)
             row = docs.get(values['uuid'])
             if row is None:
-                session.add(Document(**values))
+                row = Document(**values)
+                session.add(row)
+                session.flush()
                 counts['added'] += 1
             elif _apply(row, values):
                 counts['updated'] += 1
+            _link_tags(session, row, _envelope_tags(item, problems))
         for uuid, row in docs.items():
             if uuid not in found:
+                _link_tags(session, row, [])
                 session.delete(row)
                 counts['removed'] += 1
         session.flush()
+        _prune_tags(session)
 
         for code, row in rows.items():
             if code not in scan.containers and not session.query(Document).filter(
                     Document.container_id == code).first():
                 session.delete(row)
         session.commit()
-    problems = [{'path': p.path, 'code': p.code, 'detail': p.detail} for p in scan.problems]
     message = _f('{documents} documents in {containers} containers: {added} added, '
                  '{updated} changed, {removed} removed.',
                  documents=len(scan.documents), containers=len(scan.containers), **counts)

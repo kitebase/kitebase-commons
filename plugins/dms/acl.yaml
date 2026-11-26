@@ -11,6 +11,10 @@
 #         - Document.create: { where: { container_id: board } }
 #         - Document.update: { where: { container_id: board } }
 #         - Document.delete: { where: { container_id: board } }
+#         - DocumentTag.read: { where: { documents.container_id: board } }
+#
+# A tag is seen where a document that carries it is seen, or when proposed:
+# the name of a tag of a reserved container does not leave it.
 
 permissions:
   dms.reindex: { label: Rebuild the document index from the disk }
@@ -26,6 +30,8 @@ roles:
       - Document.create: { where: { container.restricted: false } }
       - Document.update: { where: { container.restricted: false } }
       - Document.delete: { where: { container.restricted: false } }
+      - DocumentTag.read: { where: { documents.container.restricted: false } }
+      - DocumentTag.read: { where: { proposed: true } }
 
   dms.manager:
     label: Documents manager
