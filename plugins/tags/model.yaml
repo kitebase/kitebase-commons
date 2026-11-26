@@ -14,10 +14,10 @@ types:
         type: ID
 
       # As the first person who wrote it spelled it. Peach and peach are one tag:
-      # `name_key` says so.
+      # `name_key` says so. It may be a path, Customers/Riverside (model.py).
       - name: name
         type: String
-        length: 60
+        length: 250
         nullable: false
         label: "Name"
 
@@ -26,8 +26,9 @@ types:
       # sends it; nullable only for that reason, the mixin never leaves it empty.
       - name: name_key
         type: String
-        length: 60
+        length: 250
         nullable: true
         unique: true
         editable: false
         hidden: true
+

@@ -39,6 +39,12 @@ taking them off the rows that hold them.
   *italian_literature* and *Italian-Literature* are one tag. The name keeps the
   spelling of whoever wrote it first; correct it once in the vocabulary.
 - **No commas in a name**: the comma separates tags wherever a list is typed.
+- **A name may be a path**, `Customers/Riverside`: each piece is cleaned and
+  compared on its own, an empty piece (`a//b`) is refused. A tag filters as its
+  subtree, so *has any of Customers* also takes Customers/Riverside; there is no
+  "Customers without its children", make a child `Customers/general` instead.
+  Intermediate nodes are not rows: Customers exists because Customers/Riverside
+  does. Renaming a node does not rename the tags under it.
 - **Names on save.** A list written to the field may hold names beside ids,
   `[3, 7, "Peach"]`: a name finds the tag it folds to, or becomes a new tag in
   the same transaction, when the user may create rows of the vocabulary

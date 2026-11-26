@@ -6,7 +6,8 @@ follows it on every write ignoring case, `_` and `-`, an empty name or one with
 a comma is refused; the resolver turns names
 into the keys of existing tags (Peach finds peach), creates the missing ones,
 keeps ids as they are and the order of the list, and creates nothing for a user
-who may not create tags.
+who may not create tags. A name that is a path folds each piece apart, keeps
+the `/`, refuses an empty piece, and a tag expands to its subtree.
 
 The model is written here on the plugin's mixin, without building an application.
 
@@ -35,8 +36,8 @@ Base = declarative_base()
 class Tag(Base, tags.TagVocabulary):
     __tablename__ = 'tags'
     id = Column(Integer, primary_key=True)
-    name = Column(String(60), nullable=False)
-    name_key = Column(String(60), unique=True)
+    name = Column(String(250), nullable=False)
+    name_key = Column(String(250), unique=True)
 
 
 REF = SimpleNamespace(name='tags')
@@ -141,3 +142,45 @@ def test_without_the_permission_nothing_is_created(session, monkeypatch):
     with pytest.raises(ValidationError):
         resolve(session, ['peach', 'Mango'])
     assert session.query(Tag).count() == 1
+
+
+# ── Paths ─────────────────────────────────────────────────────────────────────
+
+def test_a_path_is_cleaned_and_folded_piece_by_piece(session):
+    tag = add(session, ' Customers /  Riverside_Ltd/ to-pay ')
+    assert tag.name == 'Customers/Riverside_Ltd/to-pay'
+    assert tag.name_key == 'customers/riverside ltd/to pay'
+    with pytest.raises(IntegrityError):
+        add(session, 'CUSTOMERS/riverside ltd/To Pay')
+
+
+def test_a_path_with_an_empty_piece_is_refused(session):
+    for bad in ('a//b', '/a', 'a/', '/', 'a/ - /b'):
+        with pytest.raises(ValidationError):
+            add(session, bad)
+        session.rollback()
+
+
+def test_the_resolver_finds_paths_and_creates_them(session):
+    river = add(session, 'Customers/Riverside')
+    keys = tags.TagNames.resolve(session, Tag, REF, ['customers / riverside', 'Year/2026'])
+    year = session.query(Tag).filter_by(name_key='year/2026').one()
+    assert keys == [river.id, year.id]
+    with pytest.raises(ValidationError):
+        tags.TagNames.resolve(session, Tag, REF, ['a//b'])
+
+
+def test_a_node_expands_to_its_subtree_only(session):
+    ids = {name: add(session, name).id for name in (
+        'Customers', 'Customers/Riverside', 'Customers/Riverside/Contracts',
+        'Customers2', 'Customers x', 'Customer', 'Suppliers/Customers')}
+
+    def under(*names):
+        query = tags.TagNames.expand(Tag, [ids[n] for n in names])
+        found = {i for i, in session.execute(query)}
+        return sorted(n for n, i in ids.items() if i in found)
+
+    assert under('Customers') == ['Customers', 'Customers/Riverside', 'Customers/Riverside/Contracts']
+    assert under('Customers/Riverside/Contracts') == ['Customers/Riverside/Contracts']
+    assert under('Customer', 'Customers2') == ['Customer', 'Customers2']
+
