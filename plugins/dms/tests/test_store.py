@@ -355,6 +355,7 @@ def test_a_dialog_offers_the_containers_the_user_sees(app, containers):
     assert step['values']['container'] == 'accounts'
     note = ok('dms_new', {'kind': 'note', 'container': 'board'}, BOARD, is_admin=False)
     assert note['values']['container'] == 'board' and note['then']['op'] == 'dms_note_create'
+    assert note['then']['params'] == {'open': True}
     # What the dialog sends, beside the parameters
     made = ok('dms_link_create', {'container': 'accounts', 'title': 'Site', 'type': 'web',
                                   'url': 'https://example.com', 'tags': ['to-pay']})
@@ -367,7 +368,7 @@ def test_the_card_reads_and_saves_through_the_envelope(app, tagged):
     card = ok('dms_card', {'id': rid}, USER, is_admin=False)
     assert card['uuid'] == uuid and card['title'] == 'A'
     assert all(isinstance(t, int) for t in card['tags'])
-    assert card['open']['how'] == 'download'            # a note: markdown is saved, not shown
+    assert card['open'] == {'url': uuid, 'how': 'note'}  # a note opens in its page
     assert 'uuid: ' + uuid in card['envelope']
     to_pay = card['tags'][1]            # Customers/Riverside, to-pay: the envelope's order
     saved = ok('dms_card_save', {'id': rid, 'data': dict(card, title='A2', type='memo',
@@ -418,3 +419,39 @@ def test_classify_rewrites_each_envelope_it_reaches(app, tagged):
     assert envs['B']['tags'] == ['customers/riverside/Contracts', 'Paid']
     assert envs['D'].get('type') is None
     assert call('dms_classify', {'ids': list(range(300))}, USER)['code'] == 400
+
+
+# ── Notes ─────────────────────────────────────────────────────────────────────
+
+def test_a_note_from_the_dialog_opens_in_its_page(app, containers):
+    step = ok('dms_note_create', {'container': 'accounts', 'title': 'Minutes', 'open': True})
+    assert step['action'] == 'stack_push' and step['panel'] == 'dms_note'
+    note = ok('dms_note', {'uuid': step['props']['uuid']})
+    assert note['title'] == 'Minutes' and note['body'] == '' and note['digest']
+
+
+def test_a_note_is_rendered_with_no_raw_html_and_safe_links(app, containers):
+    body = ('# Head\n\n<script>alert(1)</script>\n\n[out](https://example.com) '
+            '[bad](javascript:alert(1)) [[Customer:12]]\n\n| a | b |\n|---|---|\n| 1 | 2 |\n')
+    made = ok('dms_note_create', {'container': 'accounts', 'title': 'R', 'body': body})
+    html = ok('dms_note', {'uuid': made['uuid']})['html']
+    assert '<h1>Head</h1>' in html and '<script>' not in html and '&lt;script&gt;' in html
+    assert '<a href="https://example.com" target="_blank" rel="noopener noreferrer">out</a>' in html
+    assert 'javascript:' not in html.replace('[bad](javascript:alert(1))', '')
+    assert 'href="javascript' not in html
+    assert '[[Customer:12]]' in html and '<table>' in html
+
+
+def test_the_page_writes_the_body_only_and_a_stale_one_is_refused(app, containers):
+    made = ok('dms_note_create', {'container': 'accounts', 'title': 'W', 'body': 'one',
+                                  'meta': {'tags': ['to-pay']}})
+    note = ok('dms_note', {'uuid': made['uuid']})
+    written = ok('dms_note_write', {'uuid': made['uuid'], 'body': 'two', 'expect': note['digest']})
+    after = ok('dms_note', {'uuid': made['uuid']})
+    assert after['body'] == 'two' and after['digest'] == written['digest'] != note['digest']
+    assert written['envelope']['tags'] == ['to-pay'] and written['envelope']['title'] == 'W'
+    stale = call('dms_note_write', {'uuid': made['uuid'], 'body': 'three',
+                                    'expect': note['digest']}, is_admin=True)
+    assert stale['code'] == 409 and stale['error_type'] == 'Conflict', stale
+    link = ok('dms_link_create', {'container': 'accounts', 'title': 'L', 'url': 'https://example.com'})
+    assert call('dms_note', {'uuid': link['uuid']}, is_admin=True)['code'] == 400

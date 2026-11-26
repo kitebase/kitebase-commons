@@ -58,8 +58,10 @@ def dms_upload(data):
 
 @endpoint('dms_note_create', access='Document.create')
 def dms_note_create(data):
-    return _ok(_created(store.add_note(_text(data, 'container'), _text(data, 'title'),
-                                       data.get('body') or '', _meta(data))))
+    doc = store.add_note(_text(data, 'container'), _text(data, 'title'),
+                         data.get('body') or '', _meta(data))
+    # From the dialog: straight to its page, to write it
+    return _ok(card.open_note(doc) if data.get('open') else _created(doc))
 
 
 @endpoint('dms_link_create', access='Document.create')
@@ -171,3 +173,9 @@ def dms_classify_apply(data):
 def dms_containers(data):
     """The containers the caller reads, for the choice above the tree."""
     return _ok(card.containers())
+
+
+@endpoint('dms_note', access='Document.read')
+def dms_note(data):
+    """A note for its page (`uuid`): the body, rendered too, and the digest."""
+    return _ok(card.note(_text(data, 'uuid')))

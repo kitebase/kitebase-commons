@@ -5,6 +5,7 @@
     'Open': 'Apri',
     'Download': 'Scarica',
     'Open the link': 'Apri il collegamento',
+    'Open the note': 'Apri la nota',
   });
 </script>
 
@@ -16,9 +17,12 @@
    * decides which, and serves a file that could run anything as an
    * attachment whatever the link says.
    */
+  import { getContext } from 'svelte';
   import { _ } from '$kitebase/i18n';
+  import PanelPage from '$kitebase/components/PanelPage.svelte';
+  import { stack as globalStack, type StackInstance } from '$kitebase/stack/stack.svelte';
   import { mediaUrl } from '$kitebase/api/media';
-  import { Download, ExternalLink } from '@lucide/svelte';
+  import { Download, ExternalLink, NotebookPen } from '@lucide/svelte';
 
   interface Props {
     value?: unknown;
@@ -34,9 +38,14 @@
     ? (typeof raw === 'string' && /^(https?:|mailto:)/i.test(raw) ? raw : null)
     : mediaUrl(raw));
   const label = $derived(how === 'link' ? _('Open the link') : how === 'inline' ? _('Open') : _('Download'));
+
+  const stack = getContext<StackInstance>('kb:stack') ?? globalStack;
+  const openNote = () => stack.push(PanelPage, { panelId: 'dms_note', uuid: raw });
 </script>
 
-{#if href}
+{#if how === 'note' && raw}
+  <button class="open" onclick={openNote}><NotebookPen size={14} /> {_('Open the note')}</button>
+{:else if href}
   <a class="open" {href} target="_blank" rel="noopener noreferrer"
      download={how === 'download' ? '' : undefined}>
     {#if how === 'download'}<Download size={14} />{:else}<ExternalLink size={14} />{/if}
@@ -57,5 +66,6 @@
     font-size: 0.875rem;
     text-decoration: none;
   }
+  button.open { cursor: pointer; font: inherit; font-size: 0.875rem; }
   .open:hover { background: var(--kb-accent-light); }
 </style>

@@ -66,4 +66,5 @@ register_translations('it', {
     'and {count} more':         'e altri {count}',
     'tags is not a list':       'tags non è un elenco',
     'not a name':               'non è un nome',
+    'This document is not a note': 'Questo documento non è una nota',
 })

@@ -70,6 +70,9 @@ def new(kind: str, container: Any = None) -> Dict[str, Any]:
     if kind == 'file':
         accept = store.options(kitebase.utils.get_app())['accept']
         then = {'action': 'upload', 'op': 'dms_upload', 'accept': [f'.{e}' for e in accept]}
+    elif kind == 'note':
+        # Written in its own page, opened once the note exists
+        then = {'action': 'endpoint', 'op': 'dms_note_create', 'params': {'open': True}}
     else:
         then = {'action': 'endpoint', 'op': f'dms_{kind}_create'}
     return {'action': 'form', 'title': _(title), 'view': view, 'values': values, 'then': then}
@@ -123,10 +126,13 @@ def tag_keys(names: List[str]) -> List[Any]:
 # ── The card ──────────────────────────────────────────────────────────────────
 
 def _opening(doc: Dict[str, Any]) -> Tuple[str, str]:
-    """How the document opens: a link in its own tab, a file the browser shows
-    safely in a tab, any other file saved (media serves it as an attachment)."""
+    """How the document opens: a link in its own tab, a note in its page
+    (`url` is then the uuid), a file the browser shows safely in a tab, any
+    other file saved (media serves it as an attachment)."""
     if doc['kind'] == 'link':
         return doc['url'], 'link'
+    if doc['kind'] == 'note':
+        return doc['uuid'], 'note'
     return doc['url'], 'inline' if doc.get('mime') in media.INLINE_TYPES else 'download'
 
 
@@ -213,3 +219,47 @@ def classify_apply(ids: List[Any], values: Dict[str, Any]) -> Dict[str, Any]:
         out['message'] += ' ' + _f('{n} could not be:', n=len(failed))
         out['detail'] = '\n'.join(failed)
     return out
+
+
+# ── Notes ─────────────────────────────────────────────────────────────────────
+#
+# The page of a note edits its body only: the frontmatter is the envelope, and
+# the card changes it. The text is rendered here, with no raw HTML and only
+# the links markdown-it accepts, since a note written by one user is read by
+# another.
+
+NOTE_PAGE = 'dms_note'
+
+_WEB = ('http://', 'https://')
+
+
+def _renderer():
+    from markdown_it import MarkdownIt
+    md = MarkdownIt('commonmark', {'html': False}).enable('table')
+
+    def link_open(self, tokens, idx, options, env):
+        if (tokens[idx].attrGet('href') or '').lower().startswith(_WEB):
+            tokens[idx].attrSet('target', '_blank')
+            tokens[idx].attrSet('rel', 'noopener noreferrer')
+        return self.renderToken(tokens, idx, options, env)
+
+    md.add_render_rule('link_open', link_open)
+    return md
+
+
+def render(body: str) -> str:
+    return _renderer().render(body or '')
+
+
+def note(uuid: str) -> Dict[str, Any]:
+    doc = store.get(uuid)
+    if doc['kind'] != 'note':
+        raise Invalid(_('This document is not a note'))
+    return {'uuid': doc['uuid'], 'title': doc['envelope'].get('title'),
+            'container_id': doc['container_id'], 'body': doc.get('body') or '',
+            'html': render(doc.get('body') or ''), 'digest': doc['digest']}
+
+
+def open_note(doc: Dict[str, Any]) -> Dict[str, Any]:
+    """A note just created, opened in its page to be written."""
+    return {'action': 'stack_push', 'panel': NOTE_PAGE, 'props': {'uuid': doc['uuid']}}

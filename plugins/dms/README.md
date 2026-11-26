@@ -107,6 +107,14 @@ the envelope gets names. A file opens in a tab only when the browser runs
 nothing in it (PDF, raster images), and is saved otherwise; a link only if it
 is http, https or mailto.
 
+A note opens in its own page (`dms_note`, component `dms.note`). Read shows the
+text rendered by the server, with no raw HTML; Write edits the body only, with
+the editor of the Markdown fields, while the frontmatter stays the card's. The
+editor normalizes markdown as it writes it back, so a note is saved only when
+its text was changed, and a note changed since it was read is refused, not
+overwritten. New note asks for the container and the title, then opens the
+page.
+
 ## Who sees what
 
 - `dms.user` sees, adds, changes and deletes the documents of the open
@@ -137,6 +145,7 @@ is http, https or mailto.
 | `dms_tags` | the tags offered while typing `text` |
 | `dms_containers` | the containers the user reads, for the choice above the tree |
 | `dms_new`, `dms_container_new` | the dialog of a new document (`kind`: file, note, link) or container, then its creation |
+| `dms_note` | a note for its page (`uuid`): the body, rendered too, and the digest |
 | `dms_card`, `dms_card_save` | one document as its card shows it (`id` or `uuid`), and the card saved |
 | `dms_classify`, `dms_classify_apply` | the dialog that classifies the ticked documents (`ids`), and the classification |
 

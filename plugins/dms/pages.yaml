@@ -33,6 +33,15 @@ pages:
         trigger: { event: row_click, from: documents, pass: [id] }
         $ref: views.dms_card
 
+  # A note, read and written: opened by the card, and by New note once the
+  # note exists (props: uuid)
+  dms_note:
+    title: Note
+    help: The text of a note. Write switches to the editor; the title, the type and the tags are on the card.
+    content:
+      type: plugin
+      component: dms.note
+
   # Every document in one list, the latest first, with its card beside it
   dms_documents:
     title: Document list
@@ -198,7 +207,6 @@ views:
           - { name: container, label: Container, type: String, required: true }
           - { name: title, label: Title, type: String, required: true }
           - { name: type, label: Type, type: String }
-          - { name: body, label: Text, type: Markdown, widget: markdown }
 
   dms_link_form:
     <<: *new_document
