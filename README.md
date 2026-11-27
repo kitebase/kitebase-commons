@@ -106,8 +106,14 @@ KITEBASE_APP_ROOT=/path/to/commons/documents pnpm --filter shell dev
 ```
 
 Dev credentials: `admin` / `admin`, and `anna`, `ben`, `clara`, each with the
-user name as password. The archive is a folder, `media/dms`: delete it with
-the database to start again.
+user name as password. The archive is a folder, `media/dms`: delete `media/`
+with the database to start again.
+
+Two inbound folders show how documents arrive: `media/inbound/scans`, into
+General, and `media/inbound/invoices`, straight to Accounts as invoices. The
+seed leaves three scans there; Collect now on the document list (Anna, or the
+administrator) takes them, and so does `uv run kite.py collect`, the line a
+crontab runs. What has no type waits in the To classify view.
 
 ## License
 

@@ -324,10 +324,21 @@ def test_suggestions_put_the_proposed_first(app, tagged):
 
 def test_the_views_group_by_their_columns(app, tagged):
     top = {n['id']: (n['count'], n['leaf']) for n in nodes(source='views')}
-    assert top == {'notes': (3, False), 'all': (3, True)}
+    assert top == {'to_classify': (3, False), 'notes': (3, False), 'all': (3, True)}
     assert [(n['id'], n['count']) for n in nodes(BOARD, source='views', view='notes')] == [
         ('accounts', 3), ('board', 1)]
     assert nodes(source='views', view='notes', path=['accounts']) == []
+
+
+def test_to_classify_is_each_container_without_a_type(app, tagged):
+    first = nodes(BOARD, source='views')[0]
+    assert (first['id'], first['label'], first['count']) == ('to_classify', 'To classify', 4)
+    level = nodes(BOARD, source='views', view='to_classify')
+    assert [(n['id'], n['label'], n['count']) for n in level] == [
+        ('accounts', 'Accounts', 3), ('board', 'Board', 1)]
+    a = next(d for d in rows(app).items() if d[1][2] == 'A')[0]
+    ok('dms_update', {'uuid': a, 'changes': {'type': 'invoice'}})
+    assert nodes(BOARD, source='views')[0]['count'] == 3
 
 
 def test_a_container_chosen_scopes_the_counts_and_the_filters(app, tagged):
@@ -349,7 +360,7 @@ def by_title(app, title):
 def test_a_dialog_offers_the_containers_the_user_sees(app, containers):
     step = ok('dms_new', {'kind': 'file'}, USER, is_admin=False)
     assert step['action'] == 'form' and step['then']['action'] == 'upload'
-    assert '.pdf' in step['then']['accept']
+    assert '.pdf' in step['then']['accept'] and step['then']['multiple'] is True
     [container] = [f for f in step['view']['layout'][0]['fields'] if f['name'] == 'container']
     assert [c['value'] for c in container['choices']] == ['accounts']
     assert step['values']['container'] == 'accounts'
@@ -534,3 +545,105 @@ def test_sharing_asks_its_permission_and_reaches_only_what_one_sees(app, people)
     # board is not hers to see, so not hers to give
     assert call_as(people['anna'], 'dms_container_readers_set',
                    {'id': 'board', 'readers': ['anna']}, MANAGER)['code'] == 404
+
+
+def test_a_move_asks_when_the_people_who_see_change(app, people):
+    ok('dms_note_create', {'container': 'accounts', 'title': 'Draft', 'body': ''})
+    ok('dms_container_create', {'id': 'archive', 'label': 'Archive'})
+    ids = [by_title(app, t)[0] for t in ('Ledger', 'Draft')]
+    step = call_as(people['anna'], 'dms_move_to', {'ids': ids}, USER)
+    [field] = step['data']['view']['layout'][0]['fields']
+    assert {c['value'] for c in field['choices']} == {'accounts', 'archive'}
+    # From Accounts (Anna only) to Archive (open): asked first, nothing moved
+    asked = call_as(people['anna'], 'dms_move_apply', {'ids': ids, 'container': 'archive'}, USER)
+    assert asked['data']['action'] == 'endpoint' and 'open to whoever' in asked['data']['confirm']
+    assert {rows(app)[by_title(app, t)[1]][0] for t in ('Ledger', 'Draft')} == {'accounts'}
+    done = call_as(people['anna'], 'dms_move_apply', asked['data']['params'], USER)['data']
+    assert sorted(done['touched']) == sorted(ids) and 'moved to Archive' in done['message']
+    assert titles_as(people['ben']) == ['Draft', 'Ledger']
+    # Between two open containers nothing is asked; uuid and tags travel along
+    ok('dms_container_create', {'id': 'misc', 'label': 'Misc'})
+    _, uuid = by_title(app, 'Ledger')
+    again = call_as(people['ben'], 'dms_move_apply', {'ids': [ids[0]], 'container': 'misc'}, USER)['data']
+    assert again['touched'] == [ids[0]]
+    assert rows(app)[uuid][0] == 'misc'
+    assert ok('dms_card', {'uuid': uuid})['tags']
+
+
+def test_a_move_reaches_only_where_one_may_create(app, people):
+    rid, uuid = by_title(app, 'Minutes')
+    assert call_as(people['anna'], 'dms_move_apply', {'ids': [rid], 'container': 'accounts'},
+                   USER)['data']['touched'] == []         # Minutes is not hers to see
+    ledger, _ = by_title(app, 'Ledger')
+    reply = call_as(people['anna'], 'dms_move_apply',
+                    {'ids': [ledger], 'container': 'board', 'confirmed': True}, USER)
+    assert reply['code'] == 404, reply                    # Board is not hers to reach
+
+
+
+def test_an_upload_takes_the_tags_as_the_dialog_sends_them(app, tagged):
+    to_pay = next(t for t in ok('dms_card', {'uuid': by_title(app, 'A')[1]})['tags'])
+    doc = upload('accounts', 'scan.pdf', tags=[to_pay, 'Inbox/Scans'], type='invoice')['data']
+    assert doc['envelope']['tags'] == ['Customers/Riverside', 'Inbox/Scans']
+    assert doc['envelope']['type'] == 'invoice' and doc['envelope']['title'] == 'scan.pdf'
+
+
+
+# ── Inbound folders ───────────────────────────────────────────────────────────
+
+PDF = b'%PDF-1.4 scan'
+
+
+def drop(app, root, name, content=PDF, age=120):
+    """A file as a scanner leaves it, `age` seconds ago."""
+    import os
+    import time
+    path = app.media.roots[root].provider.base / name
+    path.write_bytes(content)
+    then = time.time() - age
+    os.utime(path, (then, then))
+    return path
+
+
+def test_collecting_makes_documents_and_empties_the_folder(app, people):
+    scan = drop(app, 'scans', 'scan-0001.pdf')
+    invoice = drop(app, 'invoices', 'Invoice 77.pdf', b'%PDF-1.4 invoice 77')
+    drop(app, 'scans', 'scan-0002.pdf.part')                 # still being written
+    drop(app, 'scans', '.DS_Store', b'x')                    # hidden
+    fresh = drop(app, 'scans', 'scan-0003.pdf', b'%PDF-1.4 three', age=5)
+    done = ok('dms_collect', {}, MANAGER, is_admin=False)
+    assert done['message'].startswith('2 documents collected')
+    by_name = {f['inbound']: f for f in done['folders']}
+    assert by_name['scans']['collected'] == 1 and by_name['scans']['waiting'] == 1
+    assert not scan.exists() and not invoice.exists() and fresh.exists()
+    from dms import store
+    envelopes = {e['original_name']: e for e in (
+        store.disk_of(app).read(p) for _, p, _, k in rows(app).values() if k == 'file')}
+    assert envelopes['scan-0001.pdf']['inbound'] == 'scans' and 'type' not in envelopes['scan-0001.pdf']
+    assert envelopes['Invoice 77.pdf']['type'] == 'invoice'
+    assert envelopes['Invoice 77.pdf']['tags'] == ['to-pay']
+    # Into a container the starter does not see: the sysadmin chose it
+    assert {'scan-0001.pdf', 'Invoice 77.pdf'} <= set(titles_as(people['anna']))
+    assert titles_as(people['ben']) == []
+
+
+def test_what_cannot_be_collected_is_set_aside_with_the_reason(app, people):
+    drop(app, 'scans', 'first.pdf', b'%PDF-1.4 same')
+    ok('dms_collect', {})
+    copy = drop(app, 'scans', 'again.pdf', b'%PDF-1.4 same')
+    fake = drop(app, 'invoices', 'fake.pdf', b'not a pdf at all')
+    huge = drop(app, 'scans', 'huge.pdf', b'%PDF-1.4 ' + b'x' * 2048)
+    done = ok('dms_collect', {})
+    assert done['message'].startswith('0 documents collected') and '3 files rejected' in done['message']
+    for path in (copy, fake, huge):
+        assert not path.exists()
+        kept = path.parent / '.rejected' / path.name
+        assert kept.exists() and kept.with_name(kept.name + '.reason.txt').exists()
+    reason = (copy.parent / '.rejected' / 'again.pdf.reason.txt').read_text(encoding='utf-8')
+    assert 'already in accounts' in reason
+    # A second time: the folder is quiet, the rejected stay apart
+    assert ok('dms_collect', {})['message'].startswith('0 documents collected')
+
+
+def test_collecting_asks_its_permission(app, people):
+    assert call_as(people['ben'], 'dms_collect', {}, USER)['code'] == 403

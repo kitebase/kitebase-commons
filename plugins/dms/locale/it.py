@@ -29,7 +29,8 @@ register_translations('it', {
     'Documents manager':        'Gestore dei documenti',
     'Rebuild the document index from the disk': "Ricostruire l'indice dei documenti dal disco",
     'Rebuild the index':        "Ricostruisci l'indice",
-    'Upload a file':            'Carica un file',
+    'Upload files':             'Carica file',
+    'Left empty, the files wait in To classify.': 'Se vuoto, i file aspettano in Da classificare.',
     'New note':                 'Nuova nota',
     'New link':                 'Nuovo collegamento',
     'New container':            'Nuovo contenitore',
@@ -42,6 +43,28 @@ register_translations('it', {
     'Address':                  'Indirizzo',
     'Tags to add':              'Tag da aggiungere',
     'Tags to take away':        'Tag da togliere',
+    'To classify':              'Da classificare',
+    'Collect now':              'Preleva ora',
+    'Preview':                  'Anteprima',
+    'Collect the files of the inbound folders': "Prelevare i file delle cartelle d'ingresso",
+    'No inbound folder is declared (dms: inbound)': "Nessuna cartella d'ingresso dichiarata (dms: inbound)",
+    '{n} documents collected.': '{n} documenti prelevati.',
+    '{n} files rejected: they are in .rejected, with the reason.':
+        '{n} file scartati: sono in .rejected, col motivo.',
+    'Folder by folder':         'Cartella per cartella',
+    '{name}: {collected} collected, {rejected} rejected, {waiting} still being written':
+        '{name}: {collected} prelevati, {rejected} scartati, {waiting} ancora in scrittura',
+    'already in {container}, as {title}': 'già in {container}, come {title}',
+    'Move to':                  'Sposta in',
+    'Move {n} documents':       'Sposta {n} documenti',
+    'Move the document':        'Sposta il documento',
+    'Tick the documents to move first': 'Spunta prima i documenti da spostare',
+    'No container {code}':      'Nessun contenitore {code}',
+    '{label} is reserved to the roles of the installation.':
+        "{label} è riservato ai ruoli dell'installazione.",
+    'Move {n} documents there?': 'Spostarvi {n} documenti?',
+    'Move the document there?': 'Spostarvi il documento?',
+    '{n} documents moved to {label}.': '{n} documenti spostati in {label}.',
 
     # What the endpoints answer
     '{title} is in {container}.': '{title} è in {container}.',

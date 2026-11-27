@@ -66,6 +66,9 @@ def dms_upload(data):
     if not isinstance(upload, UploadedFile):
         raise Invalid('A file is uploaded through the upload route, not the dispatcher')
     meta = dict(_meta(data), **({'title': data['title']} if data.get('title') else {}))
+    if 'tags' in meta:
+        # From the dialog, as the widget keeps them: keys and new names
+        meta['tags'] = card.tag_names(meta['tags'])
     return _ok(_created(store.add_file(_text(data, 'container'), upload, meta)))
 
 
@@ -192,3 +195,21 @@ def dms_containers(data):
 def dms_note(data):
     """A note for its page (`uuid`): the body, rendered too, and the digest."""
     return _ok(card.note(_text(data, 'uuid')))
+
+
+@endpoint('dms_move_to', access='Document.update')
+def dms_move_to(data):
+    """The dialog that moves the ticked documents (`ids`) to another container."""
+    return _ok(card.move(_ids(data)))
+
+
+@endpoint('dms_move_apply', access='Document.update')
+def dms_move_apply(data):
+    return _ok(card.move_apply(_ids(data), data.get('container'), data.get('confirmed') is True))
+
+
+@endpoint('dms_collect', access='dms.collect')
+def dms_collect(data):
+    """Take what is ready in the inbound folders (dms.inbound)."""
+    from dms import inbound
+    return _ok(inbound.collect())

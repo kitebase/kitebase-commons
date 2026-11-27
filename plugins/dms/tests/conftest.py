@@ -39,8 +39,15 @@ def app(tmp_path_factory):
         'name': 'dmsbench',
         'plugins': [{'path': str(COMMONS), 'include': ['acl', 'dms']}, 'plugins'],
         'db_engine': f'sqlite:///{root / "bench.sqlite"}',
-        'media': {'roots': {'dms': {'type': 'fs', 'path': 'media/dms'}}},
-        'dms': {'max_size': '1KB', 'proposed_tags': ['to-pay', 'Year/2026'], 'views': [
+        'media': {'roots': {'dms': {'type': 'fs', 'path': 'media/dms'},
+                            'scans': {'type': 'fs', 'path': 'media/scans'},
+                            'invoices': {'type': 'fs', 'path': 'media/invoices'}}},
+        'dms': {'max_size': '1KB', 'proposed_tags': ['to-pay', 'Year/2026'],
+                # Two folders into one container, the second with a type and a tag
+                'inbound': {'scans': {'root': 'scans', 'container': 'accounts'},
+                            'invoices': {'root': 'invoices', 'container': 'accounts',
+                                         'type': 'invoice', 'tags': ['to-pay']}},
+                'views': [
             {'id': 'notes', 'label': 'Notes', 'filter': {'kind': 'note'},
              'group_by': ['container_id']},
             {'id': 'all', 'label': 'Everything'}]},
@@ -77,6 +84,10 @@ def clean(app):
     if disk.root.exists():
         shutil.rmtree(disk.root)
     disk.root.mkdir(parents=True)
+    for root in ('scans', 'invoices'):
+        folder = app.media.roots[root].provider.base
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
     with app.get_session() as s:
         s.query(app.models['DocumentTagLink']).delete()
         s.query(app.models['DocumentTag']).delete()

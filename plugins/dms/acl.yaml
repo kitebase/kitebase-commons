@@ -24,6 +24,7 @@
 permissions:
   dms.reindex: { label: Rebuild the document index from the disk }
   dms.share: { label: Decide who sees a container }
+  dms.collect: { label: Collect the files of the inbound folders }
 
 roles:
 
@@ -53,3 +54,4 @@ roles:
       - Container: [create, update]
       - dms.reindex
       - dms.share
+      - dms.collect

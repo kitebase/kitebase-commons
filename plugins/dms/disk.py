@@ -41,9 +41,10 @@ KINDS = ('file', 'note', 'link')
 LINK_SCHEMES = ('http://', 'https://', 'mailto:')
 
 # The keys only the system writes: an update never changes them.
-SYSTEM_KEYS = frozenset({'uuid', 'kind', 'original_name', 'sha256', 'version', 'versions'})
+SYSTEM_KEYS = frozenset({'uuid', 'kind', 'original_name', 'inbound', 'sha256', 'version',
+                         'versions'})
 # The order an envelope is written in; unknown keys follow, as they were.
-KEY_ORDER = ('uuid', 'kind', 'title', 'url', 'original_name', 'sha256', 'version',
+KEY_ORDER = ('uuid', 'kind', 'title', 'url', 'original_name', 'inbound', 'sha256', 'version',
              'type', 'tags', 'fields', 'versions')
 
 _CONTAINER_CODE = re.compile(r'^[a-z0-9][a-z0-9_-]{0,31}$')
@@ -312,11 +313,13 @@ class Disk:
                  meta: Dict[str, Any], today: datetime.date,
                  max_size: Optional[int] = None, uuid: Optional[str] = None) -> Found:
         """Store a new file and its envelope. `meta` is title, type, tags, fields;
-        `original_name`, the name the file came with, is kept when given. `uuid`
-        is the identity the caller already chose, a new one when not given."""
+        `original_name`, the name the file came with, and `inbound`, the inbound
+        folder it was collected from, are kept when given. `uuid` is the
+        identity the caller already chose, a new one when not given."""
         envelope = self._new_envelope('file', meta, uuid)
-        if meta.get('original_name'):
-            envelope['original_name'] = str(meta['original_name'])
+        for key in ('original_name', 'inbound'):
+            if meta.get(key):
+                envelope[key] = str(meta[key])
         folder = self._month_dir(container, today)
         target, fd = _claim(folder, _check_name(name),
                             lambda c: c.with_name(c.name + ENVELOPE).exists())

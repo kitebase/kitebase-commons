@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 
 import kitebase.utils
 from kitebase.errors import Invalid
+from kitebase.i18n import _
 from tags.model import SEPARATOR, name_key
 
 from dms import store
@@ -90,6 +91,12 @@ def suggest(text: str = '', limit: int = 20) -> List[str]:
     return [t['name'] for t in found[:limit]]
 
 
+def _container_labels() -> Dict[str, str]:
+    """The labels of the containers, which every user of the documents reads."""
+    rows = _query({'table': 'Container', 'select': ['Container.id', 'Container.label']})
+    return {r[0]: r[1] or r[0] for r in rows}
+
+
 # ── Views ─────────────────────────────────────────────────────────────────────
 
 def _columns() -> set:
@@ -97,11 +104,21 @@ def _columns() -> set:
     return {col.name for col in table.effective_columns}
 
 
+# Always there, first: the documents still without a type, the inbox of each
+# container. A view the application declares with the same id replaces it.
+TO_CLASSIFY = {'id': 'to_classify', 'label': 'To classify',
+               'filter': {'conditions': [{'type': ['isnull']}]}, 'group_by': ['container_id']}
+
+
 def views() -> List[Dict[str, Any]]:
-    """The views the application declares under `dms: views`, checked."""
+    """The views: To classify, then the ones the application declares under
+    `dms: views`, checked."""
     columns = _columns()
     out, seen = [], set()
-    for view in store.options(kitebase.utils.get_app())['views']:
+    declared = store.options(kitebase.utils.get_app())['views']
+    if not any(isinstance(v, dict) and v.get('id') == TO_CLASSIFY['id'] for v in declared):
+        declared = [dict(TO_CLASSIFY, label=_(TO_CLASSIFY['label']))] + declared
+    for view in declared:
         if not isinstance(view, dict) or not view.get('id') or view['id'] in seen:
             raise Invalid(f'dms.views: each view needs an id of its own ({view!r})')
         seen.add(view['id'])
@@ -145,7 +162,8 @@ def view_children(view_id: Optional[str] = None, path: Optional[List[Any]] = Non
     if conditions:
         query['filters'] = {'conditions': conditions}
     leaf = len(path) + 1 == len(view['group_by'])
-    return [{'id': value, 'label': '' if value is None else str(value), 'leaf': leaf,
+    names = _container_labels() if column == 'container_id' else {}
+    return [{'id': value, 'label': '' if value is None else names.get(value, str(value)), 'leaf': leaf,
              'count': count, 'path': path + [value],
              'filter': {'conditions': conditions + [{column: value}]}}
             for value, count in _query(query)]

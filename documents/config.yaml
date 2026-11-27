@@ -25,6 +25,9 @@ db_engine: "sqlite:///documents.sqlite"
 media:
   roots:
     dms: { type: fs, path: media/dms }
+    # The inbound folders: where a scanner or a transfer leaves the files
+    scans: { type: fs, path: media/inbound/scans }
+    invoices: { type: fs, path: media/inbound/invoices }
 
 # The tags offered first, and the views of the explorer's tree
 dms:
@@ -33,10 +36,15 @@ dms:
     - { id: by_type, label: By type, group_by: [type] }
     - { id: by_container, label: By container, group_by: [container_id, kind] }
     - { id: notes, label: Notes, filter: { kind: note } }
+  # Collected with Collect now, or `uv run kite.py collect` from a crontab:
+  # the general scanner into General, the invoices straight to Accounts
+  inbound:
+    scans: { root: scans, container: general }
+    invoices: { root: invoices, container: accounts, type: invoice, tags: [to-pay] }
 
 api:
   prefix: "kitebase"
-  port: 8303           # devtest 8300, artmob 8301, demo 8302
+  port: 8303           # devtest 8300, demo 8302
 
 client:
   role: app

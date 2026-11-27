@@ -47,7 +47,7 @@ def _with_choices(view: Dict[str, Any], name: str, choices: List[Dict[str, Any]]
 # ── Creating ──────────────────────────────────────────────────────────────────
 
 KINDS = {
-    'file': ('dms_file_form', 'Upload a file'),
+    'file': ('dms_file_form', 'Upload files'),
     'note': ('dms_note_form', 'New note'),
     'link': ('dms_link_form', 'New link'),
 }
@@ -68,7 +68,8 @@ def new(kind: str, container: Any = None) -> Dict[str, Any]:
     values['container'] = container if container in known else found[0]['value']
     if kind == 'file':
         accept = store.options(kitebase.utils.get_app())['accept']
-        then = {'action': 'upload', 'op': 'dms_upload', 'accept': [f'.{e}' for e in accept]}
+        then = {'action': 'upload', 'op': 'dms_upload', 'multiple': True,
+                'accept': [f'.{e}' for e in accept]}
     elif kind == 'note':
         # Written in its own page, opened once the note exists
         then = {'action': 'endpoint', 'op': 'dms_note_create', 'params': {'open': True}}
@@ -287,3 +288,78 @@ def note(uuid: str) -> Dict[str, Any]:
 def open_note(doc: Dict[str, Any]) -> Dict[str, Any]:
     """A note just created, opened in its page to be written."""
     return {'action': 'stack_push', 'panel': NOTE_PAGE, 'props': {'uuid': doc['uuid']}}
+
+
+# ── Moving ────────────────────────────────────────────────────────────────────
+#
+# A move keeps the document, uuid and envelope, and changes who sees it: so it
+# asks first when the container it goes to is seen by other people than the
+# one it leaves.
+
+MOVE_LIMIT = CLASSIFY_LIMIT
+
+
+def move(ids: List[Any]) -> Dict[str, Any]:
+    """The dialog of a move: where the ticked documents go."""
+    if not ids:
+        raise Invalid(_('Tick the documents to move first'))
+    if len(ids) > MOVE_LIMIT:
+        raise Invalid(_f('At most {n} documents at a time', n=MOVE_LIMIT))
+    view, values = form_view('dms_move_form')
+    _with_choices(view, 'container', containers())
+    title = (_f('Move {n} documents', n=len(ids)) if len(ids) > 1 else _('Move the document'))
+    return {'action': 'form', 'title': title, 'view': view, 'values': values,
+            'then': {'action': 'endpoint', 'op': 'dms_move_apply', 'params': {'ids': ids}}}
+
+
+def _audience(code: str) -> Tuple[bool, Tuple[str, ...]]:
+    manifest = store.disk_of(kitebase.utils.get_app()).read_manifest(code)
+    restricted = manifest['restricted'] or bool(manifest['readers'])
+    return restricted, tuple(sorted(manifest['readers']))
+
+
+def _audience_text(code: str, label: str) -> str:
+    restricted, readers = _audience(code)
+    if readers:
+        names = {u['value']: u['label'] for u in store.users()}
+        return _f('{label} is seen by {names} only.', label=label,
+                  names=', '.join(names.get(n, n) for n in readers))
+    if restricted:
+        return _f('{label} is reserved to the roles of the installation.', label=label)
+    return _f('{label} is open to whoever uses the documents.', label=label)
+
+
+def move_apply(ids: List[Any], target: Any, confirmed: bool = False) -> Dict[str, Any]:
+    """Move each document the caller reaches; each move is judged on its own
+    (changed where it is, created where it goes). Asks first when the people
+    who see them change."""
+    if not ids or len(ids) > MOVE_LIMIT:
+        raise Invalid(_f('Between 1 and {n} documents at a time', n=MOVE_LIMIT))
+    known = {c['value']: c['label'] for c in containers()}
+    if target not in known:
+        raise NotFound(_f('No container {code}', code=target))
+    rows = explore._query({'table': 'Document',
+                           'select': ['Document.id', 'Document.uuid', 'Document.container_id',
+                                      'Document.title'],
+                           'filters': {'conditions': [{'id': ['in', list(ids)]}]}})
+    leaving = [r for r in rows if r[2] != target]
+    if not confirmed and any(_audience(r[2]) != _audience(target) for r in leaving):
+        count = len(leaving)
+        question = (_audience_text(target, known[target]) + ' ' +
+                    (_f('Move {n} documents there?', n=count) if count > 1
+                     else _('Move the document there?')))
+        return {'action': 'endpoint', 'op': 'dms_move_apply', 'confirm': question,
+                'params': {'ids': list(ids), 'container': target, 'confirmed': True}}
+    done, failed = [], []
+    for row_id, uuid, _container, title in leaving:
+        try:
+            store.move(uuid, target)
+            done.append(row_id)
+        except Refusal as e:      # said per document, the others go ahead
+            failed.append(f'{title}: {e}')
+    out: Dict[str, Any] = {'message': _f('{n} documents moved to {label}.', n=len(done),
+                                         label=known[target]), 'touched': done}
+    if failed:
+        out['message'] += ' ' + _f('{n} could not be:', n=len(failed))
+        out['detail'] = '\n'.join(failed)
+    return out

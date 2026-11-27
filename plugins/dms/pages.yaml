@@ -99,8 +99,8 @@ views:
       mode: readonly
       commands:
         - id: upload
-          label: Upload a file
-          help: Asks for the container, the title and the type, then for the file.
+          label: Upload files
+          help: Asks for the container, the type and the tags, then for the files, one or many. Each takes its name as title, to change on its card.
           icon: upload
           toolbar: true
           scope: global
@@ -122,6 +122,13 @@ views:
           scope: global
           endpoint: dms_new
           params: { kind: link }
+        - id: move
+          label: Move to
+          help: Moves the ticked documents, or the one under the cursor, to another container. The people who see them change with it, and you are asked first.
+          icon: folder-input
+          toolbar: true
+          scope: global
+          endpoint: dms_move_to
         - id: classify
           label: Classify
           help: Gives the ticked documents, or the one under the cursor, a type, and adds or takes away tags.
@@ -129,6 +136,12 @@ views:
           toolbar: true
           scope: global
           endpoint: dms_classify
+        - id: collect
+          label: Collect now
+          help: Takes the files waiting in the inbound folders, the ones the scanners and the transfers fill. Each becomes a document of its container; what cannot is set aside with the reason.
+          icon: inbox
+          scope: global
+          endpoint: dms_collect
         - id: reindex
           label: Rebuild the index
           help: Reads the containers on disk again and aligns the list with them. What does not add up is reported, not repaired.
@@ -176,6 +189,13 @@ views:
                   - { name: kind, label: Format, type: String, readonly: true }
                   - { name: original_name, label: Original name, type: String, readonly: true }
                   - { name: mime, label: MIME type, type: String, readonly: true }
+          - id: preview
+            label: Preview
+            layout:
+              - id: preview
+                type: section
+                fields:
+                  - { name: open, label: Preview, widget: dms.preview }
           - id: envelope
             label: Envelope
             layout:
@@ -199,11 +219,14 @@ views:
         id: document
         fields:
           - { name: container, label: Container, type: String, required: true }
-          - name: title
-            label: Title
+          - name: type
+            label: Type
             type: String
-            help: The name of the file when left empty.
-          - { name: type, label: Type, type: String }
+            help: Left empty, the files wait in To classify.
+          - name: tags
+            label: Tags
+            widget: refset
+            ref_set: { target: DocumentTag, field: id, create: true }
 
   dms_note_form:
     <<: *new_document
@@ -258,6 +281,16 @@ views:
             label: Readers
             help: Only the users ticked see the container and its documents. With none ticked it is open.
             widget: checklist
+
+  dms_move_form:
+    type: form
+    presentation: dialog
+    source: {}
+    layout:
+      - type: section
+        id: move
+        fields:
+          - { name: container, label: Container, type: String, required: true }
 
   dms_classify_form:
     type: form

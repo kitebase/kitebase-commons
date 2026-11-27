@@ -54,7 +54,9 @@ def options(app: Any) -> Dict[str, Any]:
     return {'accept': tuple(found.get('accept') or ACCEPT),
             'max_size': media.parse_size(found.get('max_size') or MAX_SIZE),
             'proposed_tags': list(found.get('proposed_tags') or []),
-            'views': list(found.get('views') or [])}
+            'views': list(found.get('views') or []),
+            'inbound': dict(found.get('inbound') or {}),
+            'settle': int(found.get('inbound_settle', 60))}
 
 
 def disk_of(app: Any) -> fmt.Disk:
@@ -296,8 +298,10 @@ def create_container(code: str, label: str) -> Dict[str, Any]:
 
 # ── Documents ─────────────────────────────────────────────────────────────────
 
-def _create(container: str, kind: str, title: str, write) -> Dict[str, Any]:
-    """Add the row, judge it, write the disk, complete the row: see the module."""
+def _create(container: str, kind: str, title: str, write, judge: bool = True) -> Dict[str, Any]:
+    """Add the row, judge it, write the disk, complete the row: see the module.
+    `judge=False` is the system's own write (an inbound folder the sysadmin
+    pointed at the container), never the user's."""
     app = kitebase.utils.get_app()
     Container, Document = _models(app)
     store = disk_of(app)
@@ -309,7 +313,8 @@ def _create(container: str, kind: str, title: str, write) -> Dict[str, Any]:
                        path=f'{container}/.pending/{uuid}')
         session.add(row)
         session.flush()
-        access.check_row(session, Document, row.id, 'create')
+        if judge:
+            access.check_row(session, Document, row.id, 'create')
         try:
             found = write(store, uuid)
         except fmt.DiskError as e:
@@ -320,17 +325,23 @@ def _create(container: str, kind: str, title: str, write) -> Dict[str, Any]:
         return describe(app, store, row, found.envelope)
 
 
-def add_file(container: str, upload: Any, meta: Dict[str, Any]) -> Dict[str, Any]:
+def add_file(container: str, upload: Any, meta: Dict[str, Any],
+             inbound: Optional[str] = None) -> Dict[str, Any]:
+    """A file uploaded by the user, or collected from the inbound folder
+    `inbound` by the system, which then writes it without the user's rules."""
     app = kitebase.utils.get_app()
     opts = options(app)
     meta = _clean_meta(meta)
     meta['original_name'] = upload.filename.replace('\\', '/').rsplit('/', 1)[-1]
+    if inbound:
+        meta['inbound'] = inbound
     name = media.sanitize_name(upload.filename)
     chunks = media.checked_upload('file', opts['accept'], upload)
     title = meta.get('title') or meta['original_name']
     meta['title'] = title
     return _create(container, 'file', title, lambda store, uuid: store.add_file(
-        container, name, chunks, meta, apptime.today(), opts['max_size'], uuid))
+        container, name, chunks, meta, apptime.today(), opts['max_size'], uuid),
+        judge=not inbound)
 
 
 def add_note(container: str, title: str, body: str, meta: Dict[str, Any]) -> Dict[str, Any]:
