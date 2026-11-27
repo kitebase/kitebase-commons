@@ -1,0 +1,24 @@
+# documents: the DMS on its own, with its own virtual environment.
+#
+#   uv sync                  create .venv and install
+#   uv run server_fastapi.py the server, on port 8303
+#
+# It runs against the kitebase checkout beside it, editable. Outside the
+# workspace the path below does not resolve: point it at a tag of the kitebase
+# repository instead.
+
+[project]
+name = "documents"
+version = "0.0.1"
+description = "The document archive of kitebase, on its own"
+requires-python = ">=3.11"
+
+dependencies = [
+    "kitebase[flask,fastapi]",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+kitebase = { path = "../../server", editable = true }

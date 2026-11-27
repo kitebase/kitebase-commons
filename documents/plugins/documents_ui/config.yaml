@@ -1,0 +1,6 @@
+name: documents_ui
+version: 0.0.1
+description: Menu of the documents application
+license: MIT
+author: "Claudio Driussi"
+depends_on: [users, dms]

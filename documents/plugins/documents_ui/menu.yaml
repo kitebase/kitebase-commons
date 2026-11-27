@@ -1,0 +1,18 @@
+# Menu of the documents application. The shared plugins are menu-silent: the
+# app decides what surfaces. Each entry shows only to whoever may open it, so
+# a user with the base role sees the documents and the containers, and the
+# administrator the users too.
+
+menus:
+  main:
+    label: Documents
+
+menu_items:
+  archive:        { label: Archive,        icon: archive,  order: 10 }
+  administration: { label: Administration, icon: settings, order: 90 }
+
+  documents:  { label: Documents,     icon: folder-open, parent: archive, order: 10, action: stack_push, panel: dms_explorer }
+  list:       { label: Document list, icon: list,        parent: archive, order: 20, action: stack_push, panel: dms_documents }
+  containers: { label: Containers,    icon: folder,      parent: archive, order: 30, action: stack_push, panel: dms_containers }
+
+  users:      { label: Users,         icon: users,       parent: administration, order: 10, action: stack_push, panel: user_list }

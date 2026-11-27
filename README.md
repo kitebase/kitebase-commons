@@ -18,12 +18,13 @@ plugins/          the shared root — one directory per subject, each a plugin
   partners/         Partner — one subject table, roles as a set
   persons/          natural-person facet of Partner, opt-in
   reports/          printing through AndRep — under construction
-demo/             reference app: the only consumer shipped with the plugins
+demo/             reference app: the office plugins together
+documents/        the document archive (dms) on its own
 ```
 
 `plugins/` is a plugin **root** in the Kitebase sense: every directory below it
-holding a `config.yaml` is a plugin, and plugins never nest. `demo/` sits
-outside the root on purpose — its own `config.yaml` is an *app* config, and a
+holding a `config.yaml` is a plugin, and plugins never nest. `demo/` and
+`documents/` sit outside the root on purpose — its own `config.yaml` is an *app* config, and a
 root only ever contains plugins.
 
 Boundaries between subjects are enforced by `depends_on:` in each plugin's
@@ -87,6 +88,26 @@ which is told where this app is and needs to know nothing else:
 ```bash
 KITEBASE_APP_ROOT=/path/to/commons/demo pnpm --filter shell dev
 ```
+
+## The documents app
+
+`documents/` is the `dms` plugin used on its own, as an office that wants its
+documents in order and nothing else yet: three shared plugins (`acl` and `dms`,
+with `common`, `users` and `tags` they depend on) and a menu. It shows the
+explorer, the notes, and who sees what: three containers, one open, one given
+to Anna, one to Ben, and Clara who sees only the open one.
+
+```bash
+cd documents
+uv sync
+uv run kite.py                   # model.py, the DB, the users and a small archive
+uv run server_fastapi.py         # or server_flask.py — http://localhost:8303
+KITEBASE_APP_ROOT=/path/to/commons/documents pnpm --filter shell dev
+```
+
+Dev credentials: `admin` / `admin`, and `anna`, `ben`, `clara`, each with the
+user name as password. The archive is a folder, `media/dms`: delete it with
+the database to start again.
 
 ## License
 

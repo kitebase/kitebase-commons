@@ -1,0 +1,57 @@
+# configuration for the documents app
+#
+# The DMS on its own: an office that wants its documents in order and nothing
+# else yet. Three shared plugins and their dependencies (common, users, tags):
+# acl for the roles, dms for the documents. Each container is given to some
+# users or open to all, from the interface (Containers, Who sees it).
+name: documents
+title: Documents
+version: 0.0.1
+description: "The document archive of kitebase, on its own"
+license: MIT
+author: "Claudio Driussi"
+
+# plugin roots: the shared one, of which only acl and dms are taken, and the
+# app's own (the menu)
+plugins:
+  - path: ../plugins
+    include: [acl, dms]
+  - plugins
+
+db_engine: "sqlite:///documents.sqlite"
+
+# The archive on disk: one folder per container, each document with its
+# envelope. The disk is the source; the tables are an index of it.
+media:
+  roots:
+    dms: { type: fs, path: media/dms }
+
+# The tags offered first, and the views of the explorer's tree
+dms:
+  proposed_tags: [to-pay, Year/2026, Year/2027]
+  views:
+    - { id: by_type, label: By type, group_by: [type] }
+    - { id: by_container, label: By container, group_by: [container_id, kind] }
+    - { id: notes, label: Notes, filter: { kind: note } }
+
+api:
+  prefix: "kitebase"
+  port: 8303           # devtest 8300, artmob 8301, demo 8302
+
+client:
+  role: app
+  signin:
+    subtitle: The document archive of kitebase
+    hint: "Try admin / admin, or anna, ben, clara: the password is the user name. Each of them sees different containers."
+
+schema:
+  display_field_names: [name, title, description]
+
+# The login: `id` in the token is what the rules of the readers compare
+authentication:
+  user_table: User
+  username_field: username
+  password_field: password
+  context_fields: [id, email, is_active, is_admin]
+  jwt_expiration_hours: 24
+  jwt_refresh_interval_minutes: 20
