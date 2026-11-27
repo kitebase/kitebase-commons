@@ -29,13 +29,12 @@ def containers() -> List[Dict[str, Any]]:
     shows every label, a reserved container included."""
     if not access.can('Container.read'):
         return []
-    query = {'table': 'Container', 'select': ['Container.id', 'Container.label'],
-             'order_by': ['Container.label']}
-    where = access.row_conditions('Container', 'read')
-    if where:
-        query['filters'] = {'conditions': where}
-    rows = explore._query(query)
-    return [{'value': r[0], 'label': r[1] or r[0]} for r in rows]
+    app = kitebase.utils.get_app()
+    Container = app.models['Container']
+    with app.get_session() as session:
+        rows = session.query(Container).order_by(Container.label).all()
+        return [{'value': c.id, 'label': c.label or c.id} for c in rows
+                if access.row_visible(session, Container, c.id)]
 
 
 def _with_choices(view: Dict[str, Any], name: str, choices: List[Dict[str, Any]]) -> None:
@@ -82,6 +81,31 @@ def new_container() -> Dict[str, Any]:
     view, values = form_view('dms_container_form')
     return {'action': 'form', 'title': _('New container'), 'view': view, 'values': values,
             'then': {'action': 'endpoint', 'op': 'dms_container_create'}}
+
+
+def readers_dialog(code: str) -> Dict[str, Any]:
+    """Who sees a container: its readers ticked among the users."""
+    current = store.readers(code)
+    view, values = form_view('dms_readers_form')
+    _with_choices(view, 'readers', store.users())
+    values['readers'] = current['readers']
+    return {'action': 'form', 'title': _f('Who sees {label}', label=current['label']),
+            'view': view, 'values': values,
+            'then': {'action': 'endpoint', 'op': 'dms_container_readers_set',
+                     'params': {'id': code}}}
+
+
+def readers_message(done: Dict[str, Any]) -> str:
+    """What the box says once the readers are written: people by name."""
+    names = {u['value']: u['label'] for u in store.users()}
+    label = done.get('label') or done['id']
+    if done['readers']:
+        return _f('{label} is seen by {names} only.', label=label,
+                  names=', '.join(names.get(n, n) for n in done['readers']))
+    if done['restricted']:
+        return _f('{label} has no readers: it stays reserved to the roles of the installation.',
+                  label=label)
+    return _f('{label} is open to whoever uses the documents.', label=label)
 
 
 # ── Tags as the widget keeps them ─────────────────────────────────────────────

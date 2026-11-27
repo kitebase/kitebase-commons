@@ -1,6 +1,11 @@
 # Who uses the documents. The base role must be conditioned: a grant with no
-# `where` would take in every other, and no container could be reserved. An
-# installation reserves a container with a role of its own:
+# `where` would take in every other, and no container could be reserved.
+#
+# A container is given to some users from the interface (Who sees it, with
+# dms.share): their names go in its manifest as `readers`, and the base role
+# reaches it through them. An installation with many people may reserve a
+# container to a role of its own instead, with `restricted: true` in the
+# manifest and no readers:
 #
 #   roles:
 #     board:
@@ -18,6 +23,7 @@
 
 permissions:
   dms.reindex: { label: Rebuild the document index from the disk }
+  dms.share: { label: Decide who sees a container }
 
 roles:
 
@@ -32,6 +38,13 @@ roles:
       - Document.delete: { where: { container.restricted: false } }
       - DocumentTag.read: { where: { documents.container.restricted: false } }
       - DocumentTag.read: { where: { proposed: true } }
+      # ... and the containers they are readers of
+      - Container.read: { where: { readers.user_id: $ctx.id } }
+      - Document.read: { where: { container.readers.user_id: $ctx.id } }
+      - Document.create: { where: { container.readers.user_id: $ctx.id } }
+      - Document.update: { where: { container.readers.user_id: $ctx.id } }
+      - Document.delete: { where: { container.readers.user_id: $ctx.id } }
+      - DocumentTag.read: { where: { documents.container.readers.user_id: $ctx.id } }
 
   dms.manager:
     label: Documents manager
@@ -39,3 +52,4 @@ roles:
     grants:
       - Container: [create, update]
       - dms.reindex
+      - dms.share

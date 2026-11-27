@@ -81,7 +81,9 @@ def clean(app):
         s.query(app.models['DocumentTagLink']).delete()
         s.query(app.models['DocumentTag']).delete()
         s.query(app.models['Document']).delete()
+        s.query(app.models['ContainerReader']).delete()
         s.query(app.models['Container']).delete()
+        s.query(app.models['User']).delete()
         s.commit()
     yield
     kitebase.context.replace({})

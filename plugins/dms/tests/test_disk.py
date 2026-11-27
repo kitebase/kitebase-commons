@@ -171,7 +171,7 @@ def test_scan_reads_back_what_was_written(store):
     assert scan.problems == []
     assert {d.path: d.envelope for d in scan.documents} == {
         f.path: store.read(f.path), n.path: store.read(n.path), link.path: store.read(link.path)}
-    assert scan.containers['board'] == {'label': 'Board', 'restricted': True, 'valid': True}
+    assert scan.containers['board'] == {'label': 'Board', 'restricted': True, 'readers': [], 'valid': True}
     assert scan.containers['accounts']['restricted'] is False
 
 
@@ -210,3 +210,14 @@ def test_container_without_manifest_is_restricted(store):
         assert scan.containers[code]['restricted'] is True
     assert {(p.path, p.code) for p in scan.problems} == {('archivio', 'no_manifest'), ('rotto', 'no_manifest')}
     assert '.trash' not in store.containers()
+
+
+def test_the_manifest_names_the_readers(store):
+    store.write_manifest('accounts', 'Accounts', False, ['anna', 'ben', 'anna'])
+    manifest = store.read_manifest('accounts')
+    assert manifest['readers'] == ['anna', 'ben'] and manifest['restricted'] is False
+    store.write_manifest('accounts', 'Accounts', False, [])
+    text = (store.root / 'accounts' / '.container.yaml').read_text(encoding='utf-8')
+    assert 'readers' not in text
+    (store.root / 'accounts' / '.container.yaml').write_text('label: A\nreaders: anna\n', encoding='utf-8')
+    assert store.read_manifest('accounts')['restricted'] is True     # not a list: invalid, restricted

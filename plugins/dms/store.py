@@ -196,6 +196,84 @@ def _prune_tags(session: Any) -> int:
 
 
 # ── Containers ────────────────────────────────────────────────────────────────
+#
+# A container is open, or reserved: to the users its manifest names
+# (`readers`), or with `restricted: true` to the roles the installation names
+# for it. The readers are names on disk, rows of ContainerReader in the index.
+
+def _reader_ids(session: Any, names: List[str]) -> Tuple[List[Any], List[str]]:
+    """The keys of the users named, and the names no user has."""
+    User = kitebase.utils.get_app().models['User']
+    found = {u.username: u.id for u in session.query(User).filter(User.username.in_(names))} if names else {}
+    return [found[n] for n in names if n in found], [n for n in names if n not in found]
+
+
+def _sync_readers(session: Any, row: Any, manifest: Dict[str, Any], ids: List[Any]) -> None:
+    """The index of a container as its manifest says: readers and reservation.
+    A reader named but unknown still reserves it: nobody gains a container
+    because a name is misspelled."""
+    Reader = kitebase.utils.get_app().models['ContainerReader']
+    current = {r.user_id: r for r in session.query(Reader).filter(Reader.container_id == row.id)}
+    for user_id, reader in current.items():
+        if user_id not in ids:
+            session.delete(reader)
+    for user_id in ids:
+        if user_id not in current:
+            session.add(Reader(container_id=row.id, user_id=user_id))
+    _apply(row, {'label': manifest['label'][:120],
+                 'restricted': manifest['restricted'] or bool(manifest.get('readers'))})
+
+
+def users() -> List[Dict[str, Any]]:
+    """The users a container may be given to, as choices: active ones."""
+    User = kitebase.utils.get_app().models['User']
+    with access.system(), kitebase.utils.get_app().get_session() as session:
+        query = session.query(User)
+        if hasattr(User, 'is_active'):
+            query = query.filter(User.is_active.is_(True))
+        return [{'value': u.username, 'label': u.name or u.username}
+                for u in query.order_by(User.username)]
+
+
+def readers(code: str) -> Dict[str, Any]:
+    """Who sees a container the caller sees: its readers as the manifest names them."""
+    app = kitebase.utils.get_app()
+    Container, _ = _models(app)
+    with app.get_session() as session:
+        if session.get(Container, code) is None or not access.row_visible(session, Container, code):
+            raise NotFound(f'No container {code!r}')
+    manifest = disk_of(app).read_manifest(code)
+    return {'id': code, 'label': manifest['label'], 'readers': manifest['readers'],
+            'restricted': manifest['restricted']}
+
+
+def set_readers(code: str, names: Any) -> Dict[str, Any]:
+    """Give a container to these users, or open it with none: the manifest
+    first, then the index. Only a container the caller sees: who shares
+    passes on what they reach, never more."""
+    if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+        raise Invalid("'readers' is a list of user names")
+    names = list(dict.fromkeys(n for n in names if n))
+    app = kitebase.utils.get_app()
+    Container, _ = _models(app)
+    store = disk_of(app)
+    with app.get_session() as session:
+        row = session.get(Container, code)
+        if row is None or not access.row_visible(session, Container, code):
+            raise NotFound(f'No container {code!r}')
+        with access.system():
+            ids, unknown = _reader_ids(session, names)
+        if unknown:
+            raise Invalid(_f('No user {names}', names=', '.join(unknown)))
+        manifest = store.read_manifest(code)
+        if not manifest['valid']:
+            raise Invalid(_f('The manifest of {code} is not valid: the sysadmin repairs it',
+                             code=code))
+        store.write_manifest(code, manifest['label'], manifest['restricted'], names)
+        _sync_readers(session, row, dict(manifest, readers=names), ids)
+        session.commit()
+        return {'id': code, 'label': row.label, 'readers': names, 'restricted': row.restricted}
+
 
 def create_container(code: str, label: str) -> Dict[str, Any]:
     """A new container, open: only the manifest makes one restricted."""
@@ -432,11 +510,17 @@ def reindex(verify: bool = True) -> Dict[str, Any]:
     with access.system(), app.get_session() as session:
         rows = {c.id: c for c in session.query(Container)}
         for code, manifest in scan.containers.items():
-            values = {'label': manifest['label'][:120], 'restricted': manifest['restricted']}
-            if code in rows:
-                _apply(rows[code], values)
-            else:
-                session.add(Container(id=code, **values))
+            row = rows.get(code)
+            if row is None:
+                row = Container(id=code, label=manifest['label'][:120], restricted=True)
+                session.add(row)
+                session.flush()
+            ids, unknown = _reader_ids(session, manifest['readers'])
+            for name in unknown:
+                problems.append({'path': code, 'code': 'unknown_reader',
+                                 'detail': _f('no user {name}: the container stays reserved',
+                                              name=name)})
+            _sync_readers(session, row, manifest, ids)
         session.flush()
 
         _propose(session, options(app)['proposed_tags'], problems)

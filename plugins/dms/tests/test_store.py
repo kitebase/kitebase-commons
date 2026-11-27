@@ -455,3 +455,82 @@ def test_the_page_writes_the_body_only_and_a_stale_one_is_refused(app, container
     assert stale['code'] == 409 and stale['error_type'] == 'Conflict', stale
     link = ok('dms_link_create', {'container': 'accounts', 'title': 'L', 'url': 'https://example.com'})
     assert call('dms_note', {'uuid': link['uuid']}, is_admin=True)['code'] == 400
+
+
+
+# ── Who sees a container ──────────────────────────────────────────────────────
+
+def call_as(user_id, operation, parameters, roles):
+    return CommandDispatcher().send({
+        'operation': operation, 'parameters': parameters,
+        'context': {'id': user_id, 'username': f'u{user_id}', 'roles': list(roles), 'is_admin': False}})
+
+
+@pytest.fixture
+def people(app, containers):
+    """anna reads accounts, ben does not; a note in each container."""
+    User = app.models['User']
+    with app.get_session() as s:
+        for name in ('anna', 'ben'):
+            s.add(User(name=name.title(), username=name, password=name, email=f'{name}@example.com'))
+        s.commit()
+        ids = {u.username: u.id for u in s.query(User)}
+    ok('dms_note_create', {'container': 'accounts', 'title': 'Ledger', 'body': '',
+                           'meta': {'tags': ['Ledger/2026']}})
+    ok('dms_note_create', {'container': 'board', 'title': 'Minutes', 'body': ''})
+    ok('dms_container_readers_set', {'id': 'accounts', 'readers': ['anna']})
+    return ids
+
+
+def titles_as(user_id, roles=USER):
+    reply = call_as(user_id, 'query', {'query': {'table': 'Document', 'select': ['Document.title']}}, roles)
+    assert reply['status'] == 'success', reply
+    return sorted(r[0] for r in reply['data'][1])
+
+
+def test_a_container_with_readers_is_theirs(app, people):
+    from dms import store
+    assert store.disk_of(app).read_manifest('accounts')['readers'] == ['anna']
+    assert titles_as(people['anna']) == ['Ledger']
+    assert titles_as(people['ben']) == []
+    # The tree, the tags and the counts follow
+    tags = [n['id'] for n in call_as(people['anna'], 'dms_tree', {'source': 'tags'}, USER)['data']]
+    assert 'Ledger' in tags
+    assert 'Ledger' not in [n['id'] for n in call_as(people['ben'], 'dms_tree', {'source': 'tags'}, USER)['data']]
+    # A reader writes there; another user does not reach it
+    assert call_as(people['anna'], 'dms_note_create', {'container': 'accounts', 'title': 'N'}, USER)['status'] == 'success'
+    assert call_as(people['ben'], 'dms_note_create', {'container': 'accounts', 'title': 'N'}, USER)['code'] in (403, 404)
+
+
+def test_the_rebuild_reads_the_readers_and_never_opens(app, people):
+    from dms import store
+    disk = store.disk_of(app)
+    disk.write_manifest('accounts', 'Accounts', False, ['anna', 'nobody'])
+    result = ok('dms_reindex', {})
+    assert [p['code'] for p in result['problems']] == ['unknown_reader']
+    assert titles_as(people['anna']) == ['Ledger'] and titles_as(people['ben']) == []
+    disk.write_manifest('accounts', 'Accounts', False, ['nobody'])
+    ok('dms_reindex', {})
+    assert titles_as(people['anna']) == [] and titles_as(people['ben']) == []
+
+
+def test_no_readers_opens_it_unless_the_manifest_reserves_it(app, people):
+    done = ok('dms_container_readers_set', {'id': 'accounts', 'readers': []})
+    assert done['restricted'] is False and 'open' in done['message']
+    assert titles_as(people['ben']) == ['Ledger']
+    done = ok('dms_container_readers_set', {'id': 'board', 'readers': []})
+    assert done['restricted'] is True
+    assert call('dms_container_readers_set', {'id': 'accounts', 'readers': ['ghost']},
+                is_admin=True)['code'] == 400
+
+
+def test_sharing_asks_its_permission_and_reaches_only_what_one_sees(app, people):
+    assert call_as(people['anna'], 'dms_container_readers', {'id': 'accounts'}, USER)['code'] == 403
+    step = call_as(people['anna'], 'dms_container_readers', {'id': 'accounts'}, MANAGER)
+    assert step['status'] == 'success', step
+    [field] = step['data']['view']['layout'][0]['fields']
+    assert {c['value'] for c in field['choices']} == {'anna', 'ben'}
+    assert step['data']['values']['readers'] == ['anna']
+    # board is not hers to see, so not hers to give
+    assert call_as(people['anna'], 'dms_container_readers_set',
+                   {'id': 'board', 'readers': ['anna']}, MANAGER)['code'] == 404

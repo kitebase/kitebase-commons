@@ -7,7 +7,7 @@ testable on its own. The disk is the source; the tables are rebuilt from what
 
 Layout under the dms root, one folder per container:
 
-    <container>/.container.yaml               label, restricted
+    <container>/.container.yaml               label, restricted, readers
     <container>/yyyy/mm/name.pdf              a file ...
     <container>/yyyy/mm/name.pdf.meta.yaml    ... and its envelope
     <container>/yyyy/mm/name.md               a note: the envelope is its front matter
@@ -251,16 +251,25 @@ class Disk:
     # Containers
 
     def read_manifest(self, code: str) -> Dict[str, Any]:
-        """The manifest of a container. Missing or invalid, it is restricted."""
+        """The manifest of a container. Missing or invalid, it is restricted.
+
+        `readers` names the users who see the container: a container with
+        readers is theirs. `restricted: true` reserves it with no readers, to
+        the roles the installation names for it.
+        """
         path = self.container_dir(code) / MANIFEST
         try:
             data = _load_mapping(path.read_text(encoding='utf-8'))
             restricted = data.get('restricted', False)
             if not isinstance(restricted, bool):
                 raise ValueError('restricted is not true or false')
-            return {'label': str(data.get('label') or code), 'restricted': restricted, 'valid': True}
+            readers = data.get('readers') or []
+            if not isinstance(readers, list) or not all(isinstance(r, str) and r for r in readers):
+                raise ValueError('readers is not a list of user names')
+            return {'label': str(data.get('label') or code), 'restricted': restricted,
+                    'readers': list(dict.fromkeys(readers)), 'valid': True}
         except (OSError, ValueError, yaml.YAMLError):
-            return {'label': code, 'restricted': True, 'valid': False}
+            return {'label': code, 'restricted': True, 'readers': [], 'valid': False}
 
     def create_container(self, code: str, label: str, restricted: bool = False) -> None:
         folder = self.container_dir(code)
@@ -270,9 +279,12 @@ class Disk:
             raise DiskError(f'Container {code!r} exists')
         self.write_manifest(code, label, restricted)
 
-    def write_manifest(self, code: str, label: str, restricted: bool) -> None:
-        text = yaml.safe_dump({'label': label, 'restricted': bool(restricted)},
-                              sort_keys=False, allow_unicode=True)
+    def write_manifest(self, code: str, label: str, restricted: bool,
+                       readers: Optional[List[str]] = None) -> None:
+        data: Dict[str, Any] = {'label': label, 'restricted': bool(restricted)}
+        if readers:
+            data['readers'] = list(dict.fromkeys(readers))
+        text = yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
         _atomic_write(self.container_dir(code) / MANIFEST, text.encode('utf-8'))
 
     def containers(self) -> List[str]:

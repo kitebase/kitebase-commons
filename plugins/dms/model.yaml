@@ -35,8 +35,36 @@ tables:
         default: false
         nullable: False
         label: "Restricted"
-        help: "Seen only by the roles the installation names for it."
+        help: "Seen only by its readers, or by the roles the installation names for it."
         editable: false
+
+  # Who sees a container, from the `readers` of its manifest: a container with
+  # readers is theirs, and the base role reaches it through these rows. Written
+  # by the rebuild and by dms_container_readers_set, never by hand.
+  ContainerReader:
+    name: dms_container_readers
+    label: "Container reader"
+    generic_writes: false
+    columns:
+      - name: id
+        type: ID
+
+      - name: container_id
+        label: "Container"
+        nullable: False
+        foreign_key:
+          target: Container.id
+          owned: true
+          relation: container
+          backref: readers
+
+      - name: user_id
+        label: "User"
+        nullable: False
+        foreign_key:
+          target: User.id
+          ondelete: CASCADE
+          relation: user
 
   Document:
     name: dms_documents

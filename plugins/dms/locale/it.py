@@ -67,4 +67,18 @@ register_translations('it', {
     'tags is not a list':       'tags non è un elenco',
     'not a name':               'non è un nome',
     'This document is not a note': 'Questo documento non è una nota',
+    'Container reader':         'Lettore del contenitore',
+    'User':                     'Utente',
+    'Readers':                  'Lettori',
+    'Who sees it':              'Chi lo vede',
+    'Decide who sees a container': 'Decidere chi vede un contenitore',
+    'Who sees {label}':         'Chi vede {label}',
+    '{label} is seen by {names} only.': '{label} è visto solo da {names}.',
+    '{label} has no readers: it stays reserved to the roles of the installation.':
+        "{label} non ha lettori: resta riservato ai ruoli dell'installazione.",
+    '{label} is open to whoever uses the documents.': '{label} è aperto a chi usa i documenti.',
+    'No user {names}':          'Nessun utente {names}',
+    'The manifest of {code} is not valid: the sysadmin repairs it':
+        'Il manifesto di {code} non è valido: lo ripara il sistemista',
+    'no user {name}: the container stays reserved': 'nessun utente {name}: il contenitore resta riservato',
 })

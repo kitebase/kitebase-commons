@@ -47,6 +47,19 @@ def dms_container_create(data):
     return _ok(store.create_container(_text(data, 'id'), _text(data, 'label')))
 
 
+@endpoint('dms_container_readers', access='dms.share')
+def dms_container_readers(data):
+    """The dialog of who sees a container (`id`), then its readers written."""
+    return _ok(card.readers_dialog(_text(data, 'id')))
+
+
+@endpoint('dms_container_readers_set', access='dms.share')
+def dms_container_readers_set(data):
+    """Give a container (`id`) to `readers`, user names; none opens it."""
+    done = store.set_readers(_text(data, 'id'), data.get('readers') or [])
+    return _ok(dict(done, message=card.readers_message(done)))
+
+
 @endpoint('dms_upload', access='Document.create')
 def dms_upload(data):
     upload = data.get('file')

@@ -76,6 +76,13 @@ pages:
             toolbar: true
             scope: global
             endpoint: dms_container_new
+          - id: readers
+            label: Who sees it
+            help: The users who see this container. With none it is open to whoever uses the documents.
+            icon: users
+            toolbar: true
+            scope: row
+            endpoint: dms_container_readers
       columns:
         - { field: id, title: Code, width: 140 }
         - { field: label, title: Label }
@@ -237,6 +244,20 @@ views:
             required: true
             help: The name of its folder on disk, never changed. Letters, digits, - and _.
           - { name: label, label: Label, type: String, required: true }
+
+  # Who sees a container (card.readers_dialog fills the users)
+  dms_readers_form:
+    type: form
+    presentation: dialog
+    source: {}
+    layout:
+      - type: section
+        id: readers
+        fields:
+          - name: readers
+            label: Readers
+            help: Only the users ticked see the container and its documents. With none ticked it is open.
+            widget: checklist
 
   dms_classify_form:
     type: form
