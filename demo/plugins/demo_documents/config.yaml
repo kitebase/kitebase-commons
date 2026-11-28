@@ -1,0 +1,9 @@
+# The documents in the demo: the DMS, and the fascicolo of the partners
+# through the bridge dms_partners. The demo says where a file uploaded from a
+# partner goes and the roles it offers; the menu surfaces the archive.
+name: demo_documents
+version: 0.0.1
+description: The documents of the demo's partners, through the DMS
+license: MIT
+author: "Claudio Driussi"
+depends_on: [demo_ui, dms_partners]

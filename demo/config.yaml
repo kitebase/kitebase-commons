@@ -23,7 +23,7 @@ author: "Claudio Driussi"
 # domain names a role code.
 plugins:
   - path: ../plugins
-    include: [office, persons, partners, activities, crm, projects]
+    include: [office, persons, partners, activities, crm, projects, dms_partners]
   - plugins
 
 # db engine for sqlalchemy
@@ -34,6 +34,8 @@ db_engine: "sqlite:///demo.sqlite"
 media:
   roots:
     mail: { type: fs, path: media/mail }
+    # The archive of the documents (dms): one folder per container
+    dms: { type: fs, path: media/dms }
 
 # API configuration
 api:

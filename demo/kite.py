@@ -7,6 +7,7 @@ Run from this directory:  uv run kite.py
 Its commands, through the kitebase CLI:  kitebase check, kitebase db-check, ...
 """
 import kitebase
+import kitebase.context
 import kitebase.utils
 
 
@@ -191,12 +192,73 @@ def seed_time(session, model):
                                     worker_id=people[who], date=day, hours=hours, note=note))
 
 
+# ── The documents ─────────────────────────────────────────────────────────────
+#
+# The archive only while the disk has no container: two containers, a few
+# documents, and the partners they concern (dms_partners). Written through the
+# plugin's own functions as the administrator, as an upload from the UI is.
+
+CONTAINERS = [("customers", "Customers"), ("suppliers", "Suppliers")]
+
+# container, kind, title, content, partner, role
+DOCUMENTS = [
+    ("customers", "file", "Supply agreement Northwind 2026",
+     "Supply agreement between Example Trading Ltd and Northwind Trading.\n"
+     "Term: January to December 2026. Delivery within ten working days.",
+     "Northwind Trading", "contract"),
+    ("customers", "note", "Call with Mark Ross",
+     "# Call with Mark Ross\n\nThey want the shelving brackets in two lots. "
+     "Send the revised quote by Friday.", "Northwind Trading", "correspondence"),
+    ("customers", "file", "Quote 2026-118 Smith",
+     "Quote 2026-118 for John Smith: garden furniture, delivery included.",
+     "Smith, John", "quote"),
+    ("suppliers", "file", "Invoice 2026-014 Riverside Hardware",
+     "Riverside Hardware Ltd, invoice 2026-014: shelving brackets, 40 pieces.",
+     "Riverside Hardware Ltd", "invoice"),
+    ("suppliers", "link", "Riverside Hardware catalog", "https://example.com/catalog",
+     "Riverside Hardware Ltd", None),
+]
+
+
+def seed_documents(app, model):
+    from kitebase.media import UploadedFile
+    from dms import links, store  # type: ignore
+
+    if store.disk_of(app).containers():
+        return
+    with app.get_session() as session:
+        admin_id = session.query(model.User).filter_by(username="admin").one().id
+        partners = {p.name: p.id for p in session.query(model.Partner)}
+    kitebase.context.replace({"id": admin_id, "username": "admin", "is_admin": True})
+    try:
+        store.reindex()
+        for code, label in CONTAINERS:
+            store.create_container(code, label)
+        for container, kind, title, content, partner, role in DOCUMENTS:
+            if kind == "note":
+                doc = store.add_note(container, title, content, {})
+            elif kind == "link":
+                doc = store.add_link(container, title, content, {})
+            else:
+                name = title.lower().replace(" ", "-") + ".txt"
+                doc = store.add_file(container, UploadedFile(name, iter([content.encode()])),
+                                     {"title": title})
+            if partner in partners:
+                links.link({"uuid": doc["uuid"], "model": "Partner",
+                            "id": partners[partner], "role": role})
+    finally:
+        kitebase.context.replace({})
+
+
 def main():
     app, plugins = setup()
 
     import model  # type: ignore  # generated
     app.open(model)
     seed(app, model)
+    # The servers sign media URLs with their own key; the smoke run needs one too
+    app.media.set_signing_key("smoke")
+    seed_documents(app, model)
 
     print(f"Plugins loaded: {', '.join(plugins.sorted)}")
     print(f"Tables: {', '.join(sorted(app.tables.keys()))}")

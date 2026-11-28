@@ -286,3 +286,60 @@ tables:
     many_to_many:
       target1: { table: Document.id, column: document_id, collection: tags, field: true }
       target2: { table: DocumentTag.id, column: tag_id, collection: documents }
+
+  # The records a document concerns: the fascicolo of a partner, of a project.
+  # The other side of the many-to-many of ActivityLink: any record of any
+  # table, with no foreign key. The document is named by its uuid, never by
+  # the row's id: the table is not an index of the disk, it is the only place
+  # a link lives, and a rebuild of the documents from the disk finds the same
+  # uuids, so the links reach them again. Never in the envelope: who links a
+  # document to a record is the database's business, the envelope says what
+  # the document is. Written only by links.py; the reindex reports a link
+  # whose document or record is gone, and never removes it.
+  DocumentLink:
+    name: dms_document_links
+    label: "Document link"
+    mixins: [TimeStamp]
+    generic_writes: false
+    columns:
+      - name: id
+        type: ID
+
+      - name: document_uuid
+        type: String
+        length: 36
+        nullable: False
+        index: True
+        label: "Document"
+
+      - name: model
+        type: String
+        length: 64
+        nullable: False
+        label: "Table"
+
+      - name: record_id
+        type: String
+        length: 64
+        nullable: False
+        label: "Record"
+
+      - name: role
+        type: String
+        length: 40
+        label: "Role"
+        help: "What the document is for the record: contract, invoice, quote. Free text; a table may suggest some."
+
+      - name: author_id
+        label: "Linked by"
+        editable: false
+        foreign_key:
+          target: User.id
+          ondelete: SET NULL
+          relation: author
+          backref: documents_linked
+
+    indexes:
+      - name: idx_dms_document_links_record
+        columns: [model, record_id]
+        description: "The fascicolo of a record, and the count a linked table shows"

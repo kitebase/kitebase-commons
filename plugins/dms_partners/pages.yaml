@@ -1,0 +1,24 @@
+# The documents of a partner in its form, beside its contacts, and their
+# number in the lists: the tab is the fascicolo (dms.record), the column the
+# virtual one of model.yaml, as each user sees it.
+
+pages:
+
+  partner_form:
+    content:
+      layout:
+        - id: relations
+          pages:
+            - id: documents_tab
+              label: Documents
+              layout:
+                - type: plugin
+                  component: dms.record
+
+views:
+
+  partner_table:
+    columns:
+      - field: documents
+        title: Docs
+        width: 70

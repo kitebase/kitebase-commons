@@ -202,5 +202,7 @@ deep_merge, with the plugin that can actually unify duplicates.
 ## See also
 
 - `persons` — the natural-person facet: birth date, citizenship.
+- `dms_partners`: the documents of a partner, through the DMS, as a tab in its
+  form and a count in its lists.
 - `docs/pending/party_model.md` — the design record: what was considered and
   rejected on the way here.

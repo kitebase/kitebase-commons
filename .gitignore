@@ -26,3 +26,4 @@ documents/dms-index/
 # Editors / environments
 .venv
 .vscode
+demo/dms-index/

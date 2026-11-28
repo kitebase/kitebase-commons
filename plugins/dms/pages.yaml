@@ -263,6 +263,13 @@ views:
                 type: section
                 fields:
                   - { name: open, label: Preview, widget: dms.preview }
+          - id: links
+            label: Linked to
+            layout:
+              - id: links
+                type: section
+                fields:
+                  - { name: links, label: Records, widget: dms.links }
           - id: envelope
             label: Envelope
             layout:
@@ -393,3 +400,56 @@ views:
             label: Tags to take away
             widget: refset
             ref_set: { target: DocumentTag, field: id, create: false }
+
+  # ── The fascicolo of a record (links.py) ──────────────────────────────────
+  # What a form puts in a tab to show the documents of its record, once its
+  # table declares `dms.links`:
+  #
+  #   - id: relations
+  #     pages:
+  #       - id: documents_tab
+  #         label: Documents
+  #         layout:
+  #           - type: plugin
+  #             component: dms.record
+  #
+  # The dialogs of the fascicolo:
+
+  dms_record_upload_form:
+    type: form
+    presentation: dialog
+    source: {}
+    layout:
+      - type: section
+        id: document
+        fields:
+          - { name: container, label: Container, type: String, required: true }
+          - { name: role, label: Role, type: String, help: "What the document is for the record." }
+          - { name: type, label: Type, widget: combobox, choices_endpoint: dms_type_choices }
+
+  dms_record_pick_form:
+    type: form
+    presentation: dialog
+    source: {}
+    layout:
+      - type: section
+        id: document
+        fields:
+          - name: document_id
+            label: Document
+            required: true
+            widget: fk
+            foreign_key: { target: Document, field: id }
+          - { name: role, label: Role, type: String, help: "What the document is for the record." }
+
+  # The field of the record gets its table from links.link_to_dialog
+  dms_link_to_form:
+    type: form
+    presentation: dialog
+    source: {}
+    layout:
+      - type: section
+        id: record
+        fields:
+          - { name: id, label: Record, required: true, widget: fk }
+          - { name: role, label: Role, type: String, help: "What the document is for the record." }

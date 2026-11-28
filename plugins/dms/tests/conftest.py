@@ -27,6 +27,41 @@ POLICY = {'roles': {'board': {'label': 'Board', 'implies': ['dms.user'], 'grants
 ]}}}
 
 
+# Records documents are linked to: a Case, through `dms.links` as a bridge
+# declares it, counted on each row; a Memo, which documents do not reach.
+CASES = {
+    'Case': {'name': 'cases', 'display_field': 'name',
+             'dms.links': {'upload_to': 'accounts', 'roles': ['contract', 'invoice']},
+             'columns': [{'name': 'id', 'type': 'ID'},
+                         {'name': 'name', 'type': 'String', 'length': 60},
+                         {'name': 'documents', 'type': 'Integer', 'virtual': True,
+                          'editable': False}]},
+    'Memo': {'name': 'memos', 'columns': [{'name': 'id', 'type': 'ID'}]},
+}
+
+CASE_COUNT = """
+from sqlalchemy.ext.hybrid import hybrid_property
+from dms import links
+
+
+class Case:
+    @hybrid_property
+    def documents(self):
+        return None
+
+    @documents.expression
+    def documents(cls):
+        return links.count(cls, 'Case')
+"""
+
+# Who works on the cases without using the documents: the clerk changes them,
+# the viewer reads them
+POLICY['roles'].update({
+    'clerk': {'label': 'Clerk', 'grants': ['Case.read', 'Case.update', 'Memo.read', 'Memo.update']},
+    'viewer': {'label': 'Viewer', 'grants': ['Case.read']},
+})
+
+
 @pytest.fixture(scope='session')
 def app(tmp_path_factory):
     root = tmp_path_factory.mktemp('dms')
@@ -35,6 +70,8 @@ def app(tmp_path_factory):
     (policy / 'config.yaml').write_text(yaml.safe_dump(
         {'name': 'policy', 'depends_on': ['dms', 'acl']}), encoding='utf-8')
     (policy / 'acl.yaml').write_text(yaml.safe_dump(POLICY), encoding='utf-8')
+    (policy / 'model.yaml').write_text(yaml.safe_dump({'tables': CASES}), encoding='utf-8')
+    (policy / 'model.py').write_text(CASE_COUNT, encoding='utf-8')
     (root / 'config.yaml').write_text(yaml.safe_dump({
         'name': 'dmsbench',
         'plugins': [{'path': str(COMMONS), 'include': ['acl', 'dms']}, 'plugins'],
@@ -96,6 +133,8 @@ def clean(app):
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir(parents=True)
     with app.get_session() as s:
+        s.query(app.models['DocumentLink']).delete()
+        s.query(app.models['Case']).delete()
         s.query(app.models['DocumentTagLink']).delete()
         s.query(app.models['DocumentTag']).delete()
         s.query(app.models['Document']).delete()

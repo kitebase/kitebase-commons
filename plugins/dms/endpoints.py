@@ -6,6 +6,7 @@ one document with its envelope.
 `dms_upload` is called through the upload route with a `file`; the others
 through the dispatcher. A document is named by its `uuid`.
 """
+from kitebase import access
 from kitebase.endpoints import endpoint
 from kitebase.errors import Invalid
 from kitebase.i18n import _f
@@ -241,3 +242,78 @@ def dms_search(data):
 @endpoint('dms_search_apply', access='Document.read')
 def dms_search_apply(data):
     return _ok(card.search(data.get('type'), data.get('fields')))
+
+
+# ── The fascicolo of a record (links.py) ─────────────────────────────────────
+# Each checks the record and the document itself: who reads a record may read
+# its fascicolo without using the documents.
+
+@endpoint('dms_record', access=access.PER_TABLE)
+def dms_record(data):
+    """The documents of a record (`model`, `id`) the user sees."""
+    from dms import links
+    return _ok(links.record(data))
+
+
+@endpoint('dms_record_link', access=access.PER_TABLE)
+def dms_record_link(data):
+    """Link the document `uuid` to the record (`model`, `id`), with a `role`."""
+    from dms import links
+    return _ok(links.link(data))
+
+
+@endpoint('dms_record_unlink', access=access.PER_TABLE)
+def dms_record_unlink(data):
+    from dms import links
+    return _ok(links.unlink(data))
+
+
+@endpoint('dms_record_upload', access=access.PER_TABLE)
+def dms_record_upload(data):
+    """A file uploaded from the record, through the upload route, then linked:
+    into `container`, or where the table's `dms.links` says."""
+    from dms import links
+    upload = data.get('file')
+    if not isinstance(upload, UploadedFile):
+        raise Invalid('A file is uploaded through the upload route, not the dispatcher')
+    meta = dict(_meta(data), **({'title': data['title']} if data.get('title') else {}))
+    if 'tags' in meta:
+        meta['tags'] = card.tag_names(meta['tags'])
+    return _ok(links.upload(data, upload, meta))
+
+
+@endpoint('dms_document_links', access='Document.read')
+def dms_document_links(data):
+    """The records a document (`uuid`) is linked to, those the user reads, and
+    whether there is a table the user may link it to."""
+    from dms import links
+    return _ok({'links': links.of_document(_text(data, 'uuid')),
+                'can_link': bool(links.targets())})
+
+
+@endpoint('dms_link_targets', access='Document.read')
+def dms_link_targets(data):
+    """The tables a document may be linked to, with their roles."""
+    from dms import links
+    return _ok(links.targets())
+
+
+@endpoint('dms_record_new', access=access.PER_TABLE)
+def dms_record_new(data):
+    """The dialog of a file uploaded from the record (`model`, `id`)."""
+    from dms import links
+    return _ok(links.upload_dialog(data))
+
+
+@endpoint('dms_record_pick', access='Document.read')
+def dms_record_pick(data):
+    """The dialog that links a document that exists to the record."""
+    from dms import links
+    return _ok(links.pick_dialog(data))
+
+
+@endpoint('dms_link_to', access='Document.read')
+def dms_link_to(data):
+    """From the document (`uuid`): the table, then the record to link it to."""
+    from dms import links
+    return _ok(links.link_to_dialog(data))

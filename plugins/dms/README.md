@@ -165,6 +165,68 @@ page.
 - The tables are written only by the plugin (`generic_writes: false`): `db`, a
   form or an import refuse them, the administrator too.
 
+## The documents of a record
+
+A document is linked to the records it concerns: a contract to its partner,
+an invoice to its supplier, one document to several records. The link lives in
+the database (`DocumentLink`), never in the envelope: the envelope says what the
+document is, the link who it is for. It names the document by its uuid, so a
+rebuild of the documents from the disk finds the links again; the rebuild
+reports a link whose document or record is gone, and removes none.
+
+A table takes documents when it says so, with one key:
+
+```yaml
+tables:
+  Partner:
+    dms.links:
+      upload_to: customers                 # where a file uploaded from a partner goes
+      roles: [contract, invoice, quote]    # what the role is offered as, free text otherwise
+```
+
+`dms.links: {}` is enough to link. Its form then shows the fascicolo in a tab,
+and its lists may count the documents:
+
+```yaml
+pages:
+  partner_form:
+    content:
+      layout:
+        - id: relations
+          pages:
+            - id: documents_tab
+              label: Documents
+              layout:
+                - type: plugin
+                  component: dms.record
+```
+
+The count is a virtual column whose expression is `links.count(cls, 'Partner')`
+(see `dms_partners/model.py`). It counts what the user sees, the same number as
+the tab; sorting or filtering a long list by it computes it for every row.
+
+`dms_partners` does all of this for `Partner`, the table nearly every
+application has, and is the example to copy. For the other tables the
+application lights them in its own plugin, with the key and the tab; the
+`upload_to` and the roles are always the application's, since a container is
+named by whoever installs.
+
+Who sees what:
+
+- The record is read with the user's permissions; its documents are those the
+  user sees: through `Document.read` for whoever uses the documents, the open
+  containers for whoever does not, a salesperson who works on the partners
+  only. A restricted container stays its own, so two people may see two
+  fascicoli of the same record, and two counts.
+- Whoever may change the record links and unlinks the documents they see.
+  Unlinking leaves the document where it is.
+- A file uploaded from the record goes to a container the user chooses, by the
+  rules of the documents, or to `upload_to`, as the system's write once the
+  record is writable: whoever works on the partners files a document there
+  without using the explorer.
+- From the card of a document, the tab Linked to shows the records the user
+  reads, and Link to... offers the tables that take documents.
+
 ## Endpoints
 
 | Endpoint | What it does |
@@ -185,6 +247,12 @@ page.
 | `dms_note` | a note for its page (`uuid`): the body, rendered too, and the digest |
 | `dms_card`, `dms_card_save` | one document as its card shows it (`id` or `uuid`), and the card saved |
 | `dms_classify`, `dms_classify_apply` | the dialog that classifies the ticked documents (`ids`), and the classification |
+| `dms_record` | the fascicolo of a record (`model`, `id`): its documents the user sees, and what the user may do there |
+| `dms_record_link`, `dms_record_unlink` | link the document `uuid` (or the row `document_id`) to the record, with a `role`, or take it out |
+| `dms_record_upload` | a file from the record, through the upload route: into `container`, or the table's `upload_to`, then linked |
+| `dms_record_new`, `dms_record_pick` | the dialogs of the fascicolo: a file to upload, a document that exists to link |
+| `dms_document_links`, `dms_link_to` | the records a document (`uuid`) is linked to, and the dialog that links it to one |
+| `dms_link_targets` | the tables that take documents, with their roles |
 
 The lists are the `Document` and `Container` tables, read through `query`
 like any table, with the roles above. The pages `dms_explorer`,

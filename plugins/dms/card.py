@@ -182,6 +182,8 @@ def card(uuid: str) -> Dict[str, Any]:
         'original_name': env.get('original_name'), 'link': env.get('url'),
         'open': {'url': url, 'how': how},
         'digest': doc['digest'],
+        # What the tab of the records linked reads it from (dms.links)
+        'links': doc['uuid'],
         'envelope': yaml.safe_dump(env, sort_keys=False, allow_unicode=True),
     }
 

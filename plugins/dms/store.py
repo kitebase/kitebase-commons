@@ -359,9 +359,11 @@ def _create(container: str, kind: str, title: str, write, judge: bool = True) ->
 
 
 def add_file(container: str, upload: Any, meta: Dict[str, Any],
-             inbound: Optional[str] = None) -> Dict[str, Any]:
+             inbound: Optional[str] = None, judge: bool = True) -> Dict[str, Any]:
     """A file uploaded by the user, or collected from the inbound folder
-    `inbound` by the system, which then writes it without the user's rules."""
+    `inbound` by the system, which then writes it without the user's rules.
+    `judge=False` is another write of the system: a file uploaded from a
+    record into the container its table names (links.py)."""
     app = kitebase.utils.get_app()
     opts = options(app)
     meta = _clean_meta(meta)
@@ -374,7 +376,7 @@ def add_file(container: str, upload: Any, meta: Dict[str, Any],
     meta['title'] = title
     return _create(container, 'file', title, lambda store, uuid: store.add_file(
         container, name, chunks, meta, apptime.today(), opts['max_size'], uuid),
-        judge=not inbound)
+        judge=judge and not inbound)
 
 
 def add_note(container: str, title: str, body: str, meta: Dict[str, Any]) -> Dict[str, Any]:
@@ -678,6 +680,9 @@ def reindex(verify: bool = True) -> Dict[str, Any]:
                 counts['removed'] += 1
         session.flush()
         _prune_tags(session)
+
+        from dms import links
+        links.check(session, found, problems)
 
         for code, row in rows.items():
             if code not in scan.containers and not session.query(Document).filter(

@@ -1,0 +1,19 @@
+# The documents of a partner: its fascicolo. A bridge between two plugins that
+# do not know each other: partners has no documents, the DMS has no partners.
+# It links documents to Partner and counts them on each row; the application
+# says where a file uploaded from a partner goes, and the roles it offers:
+#
+#   tables:
+#     Partner:
+#       dms.links:
+#         upload_to: customers
+#         roles: [contract, invoice, quote]
+#
+# See dms/README.md, "The documents of a record".
+name: dms_partners
+version: 0.0.1
+description: The documents of a partner, through the DMS
+license: MIT
+author: "Claudio Driussi"
+url: https://claudiodriussi.it
+depends_on: [dms, partners]

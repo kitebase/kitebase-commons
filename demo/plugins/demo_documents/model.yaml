@@ -1,0 +1,8 @@
+tables:
+
+  # A file uploaded from a partner lands in Customers; the roles are what
+  # the demo's partners exchange
+  Partner:
+    dms.links:
+      upload_to: customers
+      roles: [contract, invoice, quote, correspondence]

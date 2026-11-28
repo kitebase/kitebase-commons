@@ -39,6 +39,9 @@ app.config["SECRET_KEY"] = SECRET_KEY
 
 srv.register_flask(app, kitebase_app, plugins, SECRET_KEY)
 
+# The documents are written with URLs signed by the key the routes set
+kite.seed_documents(kitebase_app, model)
+
 
 # A built client, when there is one: `clientui/`, mounted where `client:` in
 # config.yaml says - at the root, the demo being the application itself.
