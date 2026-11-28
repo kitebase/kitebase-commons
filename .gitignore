@@ -21,6 +21,7 @@ documents/*.sqlite
 documents/*.log
 documents/data/
 documents/media/
+documents/dms-index/
 
 # Editors / environments
 .venv

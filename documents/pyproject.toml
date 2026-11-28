@@ -15,6 +15,9 @@ requires-python = ">=3.11"
 
 dependencies = [
     "kitebase[flask,fastapi]",
+    # The text of the PDFs, for the search box (plugin dms). Pure Python;
+    # without it the PDFs are found by title, fields and tags only.
+    "pypdf>=7.2.0",
 ]
 
 [tool.uv]

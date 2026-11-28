@@ -118,9 +118,11 @@ register_translations('it', {
     'There is no container you can see: a manager creates one first':
         'Non vedi nessun contenitore: prima un gestore deve crearne uno',
     '{documents} documents in {containers} containers: {added} added, '
-    '{updated} changed, {removed} removed.':
+    '{updated} changed, {removed} removed, {texts} texts read.':
         '{documents} documenti in {containers} contenitori: {added} aggiunti, '
-        '{updated} modificati, {removed} rimossi.',
+        '{updated} modificati, {removed} rimossi, {texts} testi letti.',
+    '{reader} is not installed: the text of these documents is not searched':
+        '{reader} non è installato: il testo di questi documenti non si cerca',
     'To look at ({count}):':    'Da guardare ({count}):',
     'and {count} more':         'e altri {count}',
     'tags is not a list':       'tags non è un elenco',

@@ -32,10 +32,15 @@ dms:
 An application of the documents alone is `common`, `users`, `tags` and
 `dms`; `acl` turns on the roles below.
 
+The application also declares `pypdf` among its Python dependencies: it reads
+the text of the PDFs for the search box. Without it the PDFs are found by
+title, fields and tags only, and the rebuild says so.
+
 **Back up the disk and the database together.** Without the database no
 document is lost: `dms_reindex` rebuilds the index from the envelopes. What
 the database alone holds will be the links from records to documents, which
-come with a later slice.
+come with a later slice. The index of the words, `dms-index/` beside
+`config.yaml`, needs no backup: the rebuild makes it again.
 
 ## On disk
 
@@ -90,6 +95,27 @@ linked to come with the links.
 `dms_tree` gives the explorer one level at a time, each node with its count
 and the filter that lists its documents; `dms_tags` the tags offered while
 typing.
+
+## Searching the text
+
+The search box of a list of documents finds the words inside them too: the
+text of PDFs, office files (docx, xlsx, pptx, odt), emails, plain text and
+notes. Every word typed must be there, as the start of a word: "inv north"
+finds "Invoice, Northwind Trading". Accents do not count.
+
+The text is read once, when a document comes in and by the rebuild, which
+reads again only a file that changed. It is kept in an SQLite file of its own,
+`dms-index/text.sqlite` beside the application's `config.yaml`, with SQLite's
+full-text index (FTS5), whatever the database of the application:
+
+- it is derived: deleting it loses nothing, and `dms_reindex` fills it again;
+- it stays with the application and never in the `dms` root, which may be a
+  network share, where SQLite's locks cannot be trusted;
+- it knows no permission: it proposes documents to the search
+  (`register_search_source` of kitebase), and the query that lists them applies
+  the user's roles as always.
+
+A scanned PDF has no text to read: recognising it (OCR) is still to come.
 
 ## The explorer
 

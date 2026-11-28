@@ -801,3 +801,58 @@ def test_a_search_by_fields_reads_the_envelopes_of_one_type(app, people):
         'date': '2027-01-01'}}, USER)['data']
     assert 'No Invoice matches, among 2 read' in none['message']
     assert call_as(people['anna'], 'dms_search_apply', {'fields': {}}, USER)['code'] == 400
+
+
+# ── The text inside the documents ─────────────────────────────────────────────
+
+def searched(text, roles=(), is_admin=True):
+    reply = call('query', {'query': {'table': 'Document', 'select': ['Document.title'],
+                                     'search': text}}, roles, is_admin)
+    assert reply['status'] == 'success', reply
+    return sorted(r[0] for r in reply['data'][1])
+
+
+def test_a_word_inside_a_pdf_finds_it(app, containers, make_pdf):
+    upload('accounts', 'scan-7.pdf', make_pdf(['Northwind Trading', 'Invoice 2026-033']),
+           title='Scan 7')
+    assert searched('northwind') == ['Scan 7']
+    assert searched('north 033') == ['Scan 7']
+    assert searched('southwind') == []
+
+
+def test_the_text_never_shows_what_the_user_may_not_see(app, containers, make_pdf):
+    """The index knows no permission: the query that uses its ids does."""
+    upload('accounts', 'a.pdf', make_pdf(['Riverside lease']), title='Open')
+    upload('board', 'b.pdf', make_pdf(['Riverside lease, the board copy']), title='Reserved')
+    assert searched('riverside') == ['Open', 'Reserved']
+    assert searched('riverside', USER, is_admin=False) == ['Open']
+
+
+def test_a_note_is_found_by_its_body_as_it_is_now(app, containers):
+    note = ok('dms_note_create', {'container': 'accounts', 'title': 'Minutes',
+                                  'body': 'The landlord raises the rent'})
+    assert searched('landlord') == ['Minutes']
+    ok('dms_note_write', {'uuid': note['uuid'], 'body': 'Nothing about money',
+                          'expect': note['digest']})
+    assert searched('landlord') == []
+    assert searched('money') == ['Minutes']
+
+
+def test_a_document_in_the_trash_is_not_found(app, containers, make_pdf):
+    doc = upload('accounts', 'a.pdf', make_pdf(['Quarterly report']))['data']
+    ok('dms_trash', {'uuid': doc['uuid']})
+    from dms import store
+    assert store.text_index().stamps() == {}
+
+
+def test_the_reindex_reads_again_only_what_it_lacks(app, containers, make_pdf):
+    upload('accounts', 'a.pdf', make_pdf(['Delivery note']), title='A')
+    ok('dms_note_create', {'container': 'accounts', 'title': 'B', 'body': 'shelving'})
+    ok('dms_link_create', {'container': 'accounts', 'title': 'C', 'url': 'https://example.com'})
+    assert ok('dms_reindex', {})['texts'] == 0
+    from dms import store
+    store.text_index().discard()
+    assert searched('delivery') == []
+    result = ok('dms_reindex', {})
+    assert result['texts'] == 2 and 'texts read' in result['message']
+    assert searched('delivery') == ['A'] and searched('shelving') == ['B']

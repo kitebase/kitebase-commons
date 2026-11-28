@@ -34,6 +34,7 @@ kitebase = { path = "../../server", editable = true }
 andrep = { path = "../../andrep/renderer", editable = true }
 
 # The tests of the shared plugins run here: `uv run pytest ../plugins/<name>/tests`.
-# aiosmtpd is the SMTP server the email plugin's tests send to.
+# aiosmtpd is the SMTP server the email plugin's tests send to; pypdf reads
+# the text of the PDFs in the dms tests.
 [dependency-groups]
-dev = ["pytest", "aiosmtpd"]
+dev = ["pytest", "aiosmtpd", "pypdf>=7.2.0"]

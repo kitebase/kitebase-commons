@@ -90,6 +90,7 @@ def clean(app):
     if disk.root.exists():
         shutil.rmtree(disk.root)
     disk.root.mkdir(parents=True)
+    store.text_index().discard()
     for root in ('scans', 'invoices'):
         folder = app.media.roots[root].provider.base
         shutil.rmtree(folder, ignore_errors=True)
@@ -106,3 +107,38 @@ def clean(app):
         s.commit()
     yield
     kitebase.context.replace({})
+
+
+def pdf(lines):
+    """A one-page PDF holding these lines as text, as a generated invoice does."""
+    def text(value):
+        return value.replace('\\', '\\\\').replace('(', '\\(').replace(')', '\\)')
+    stream = ['BT', '/F1 12 Tf', '72 760 Td']
+    for line in lines:
+        stream += [f'({text(line)}) Tj', '0 -24 Td']
+    stream.append('ET')
+    content = '\n'.join(stream).encode('latin-1')
+    objects = [
+        b'<< /Type /Catalog /Pages 2 0 R >>',
+        b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] '
+        b'/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+        b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        b'<< /Length %d >>\nstream\n' % len(content) + content + b'\nendstream',
+    ]
+    out = bytearray(b'%PDF-1.4\n')
+    offsets = []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b'%d 0 obj\n' % number + body + b'\nendobj\n'
+    xref = len(out)
+    out += b'xref\n0 %d\n0000000000 65535 f \n' % (len(objects) + 1)
+    for offset in offsets:
+        out += b'%010d 00000 n \n' % offset
+    out += b'trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(objects) + 1, xref)
+    return bytes(out)
+
+
+@pytest.fixture
+def make_pdf():
+    return pdf

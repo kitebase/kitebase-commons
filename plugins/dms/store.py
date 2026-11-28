@@ -17,22 +17,33 @@ envelope at the row's path must carry the row's uuid, inside the row's
 container. A row that says otherwise, gone stale or written by hand, opens
 nothing until the reindex has aligned it.
 """
+import logging
 import threading
 from collections import defaultdict
 from contextlib import contextmanager
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from pathlib import Path
+from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
 
 import kitebase.refsets
 import kitebase.utils
 from kitebase import access, apptime, media
 from kitebase.errors import Conflict, Invalid, NotFound
 from kitebase.i18n import _f
+from kitebase.search_sources import register_search_source
 from sqlalchemy import select
 from tags.model import clean_name, name_error, name_key
 
 from dms import disk as fmt
+from dms import extract
+from dms.textindex import TextIndex
 
 ROOT = 'dms'
+
+# The words inside the documents (textindex.py): with the application, beside
+# its config.yaml, never in the dms root, which may be a network share.
+TEXT_INDEX = 'dms-index/text.sqlite'
+
+log = logging.getLogger(__name__)
 
 # What a client may change in an envelope; the rest is the system's.
 EDITABLE = ('title', 'type', 'tags', 'fields', 'url')
@@ -343,6 +354,7 @@ def _create(container: str, kind: str, title: str, write, judge: bool = True) ->
         _apply(row, row_values(store, found))
         _link_tags(session, row, found.envelope.get('tags') or [])
         session.commit()
+        index_text(store, found.path, found.envelope)
         return describe(app, store, row, found.envelope)
 
 
@@ -458,6 +470,7 @@ def write_body(uuid: str, body: str, expect: Optional[str] = None) -> Dict[str, 
             raise Invalid(str(e))
         _apply(row, row_values(store, fmt.Found(row.path, envelope)))
         session.commit()
+        index_text(store, row.path, envelope)
         return describe(app, store, row, envelope, body)
 
 
@@ -497,7 +510,86 @@ def trash(uuid: str) -> Dict[str, Any]:
         session.delete(row)
         _prune_tags(session)
         session.commit()
+        _forget_text({uuid})
         return {'uuid': uuid, 'trash': where}
+
+
+# ── The text inside the documents ─────────────────────────────────────────────
+
+def text_index() -> TextIndex:
+    """The index of the words, where the application runs: relative paths in
+    config.yaml are read from there too."""
+    return TextIndex(Path(TEXT_INDEX).resolve())
+
+
+def _stamp(envelope: Dict[str, Any]) -> Optional[str]:
+    """What the text was read from: a changed content or a better reader
+    reads it again. None for what has no content, a link."""
+    digest = envelope.get('sha256')
+    return f"{digest}:{extract.VERSION}" if digest and envelope.get('kind') != 'link' else None
+
+
+def index_text(store: fmt.Disk, path: str, envelope: Dict[str, Any],
+               index: Optional[TextIndex] = None, known: Optional[str] = None) -> bool:
+    """Read the text of a document into the index, unless `known` says it is
+    there already. A derived thing: a failure is logged, never raised, and the
+    reindex tries again. True when the text was read."""
+    stamp = _stamp(envelope)
+    if stamp is None or stamp == known:
+        return False
+    try:
+        if envelope['kind'] == 'note':
+            text = extract.clean(store.read_body(path))
+        else:
+            text = extract.text_of(store.root / path, envelope.get('original_name'))
+        if text is None:
+            return False
+        (index or text_index()).put(envelope['uuid'], stamp, text)
+        return True
+    except Exception:
+        log.exception('dms: the text of %s was not indexed', path)
+        return False
+
+
+def _forget_text(uuids: Set[str]) -> None:
+    try:
+        text_index().drop(uuids)
+    except Exception:
+        log.exception('dms: the text index was not updated')
+
+
+def find_in_text(text: str) -> Optional[List[Any]]:
+    """The search source of Document: the rows whose text holds every word
+    typed. The index knows uuids; the query that uses these ids still applies
+    the user's record rules."""
+    uuids = text_index().match(text)
+    if not uuids:
+        return None
+    app = kitebase.utils.get_app()
+    _, Document = _models(app)
+    with access.system(), app.get_session() as session:
+        return list(session.scalars(select(Document.id).where(Document.uuid.in_(uuids))))
+
+
+register_search_source('Document', find_in_text)
+
+
+def _reindex_text(store: fmt.Disk, documents: List[fmt.Found],
+                  problems: List[Dict[str, Any]]) -> int:
+    """Align the index of the words with the disk: what changed is read
+    again, what is gone is dropped. The count of the documents read."""
+    index = text_index()
+    known = index.stamps()
+    read = 0
+    for item in documents:
+        read += index_text(store, item.path, item.envelope, index,
+                           known.get(item.envelope['uuid']))
+    index.drop(set(known) - {item.envelope['uuid'] for item in documents})
+    for reader in extract.readers_missing():
+        problems.append({'path': TEXT_INDEX, 'code': 'reader_missing',
+                         'detail': _f('{reader} is not installed: the text of these '
+                                      'documents is not searched', reader=reader)})
+    return read
 
 
 # ── The rebuild ───────────────────────────────────────────────────────────────
@@ -594,8 +686,9 @@ def reindex(verify: bool = True) -> Dict[str, Any]:
         session.commit()
     if filled:
         doctypes.write_catalog()
+    counts['texts'] = _reindex_text(store, scan.documents, problems)
     message = _f('{documents} documents in {containers} containers: {added} added, '
-                 '{updated} changed, {removed} removed.',
+                 '{updated} changed, {removed} removed, {texts} texts read.',
                  documents=len(scan.documents), containers=len(scan.containers), **counts)
     if problems:
         shown = '\n'.join(f"{p['path']}: {p['detail']}" for p in problems[:20])
