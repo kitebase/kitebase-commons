@@ -11,6 +11,8 @@ document out of reach does not exist (404) rather than being refused.
 
     (cd commons/demo && uv run pytest -q ../plugins/dms/tests)
 """
+import datetime
+
 import pytest
 import yaml
 
@@ -647,3 +649,155 @@ def test_what_cannot_be_collected_is_set_aside_with_the_reason(app, people):
 
 def test_collecting_asks_its_permission(app, people):
     assert call_as(people['ben'], 'dms_collect', {}, USER)['code'] == 403
+
+
+
+# ── The catalog of the types ──────────────────────────────────────────────────
+
+def types_file(app):
+    from dms import store
+    path = store.disk_of(app).root / '.types.yaml'
+    return yaml.safe_load(path.read_text(encoding='utf-8')) if path.exists() else None
+
+
+def empty_catalog(app):
+    with app.get_session() as s:
+        s.query(app.models['DocumentTypeField']).delete()
+        s.query(app.models['DocumentType']).delete()
+        s.commit()
+
+
+def test_the_rebuild_fills_an_empty_catalog_from_the_proposed_types(app, containers):
+    from dms import store
+    empty_catalog(app)
+    (store.disk_of(app).root / '.types.yaml').unlink()
+    result = ok('dms_reindex', {})
+    assert [p['code'] for p in result['problems']] == ['invalid_field']
+    on_disk = types_file(app)
+    assert list(on_disk) == ['invoice', 'memo', 'web']
+    assert [f['code'] for f in on_disk['invoice']['fields']] == ['number', 'date', 'amount']
+    # A catalog in use is never filled again; an empty one prefers the file
+    on_disk['contract'] = {'label': 'Contract', 'fields': [{'code': 'party', 'label': 'Party'}]}
+    (store.disk_of(app).root / '.types.yaml').write_text(yaml.safe_dump(on_disk), encoding='utf-8')
+    ok('dms_reindex', {})
+    assert len(ok('query', {'query': {'table': 'DocumentType', 'select': ['DocumentType.code']}})[1]) == 3
+    empty_catalog(app)
+    ok('dms_reindex', {})
+    codes = sorted(r[0] for r in ok('query', {'query': {'table': 'DocumentType',
+                                                        'select': ['DocumentType.code']}})[1])
+    assert codes == ['contract', 'invoice', 'memo', 'web']
+
+
+def test_a_type_is_written_from_the_interface_and_copied_to_disk(app, people):
+    anna = people['anna']
+    made = call_as(anna, 'save_tree', {'page': 'documenttype_form', 'root': {
+        'op': 'create', 'id': -1, 'values': {'label': 'Building permit'},
+        'children': {'fields': [
+            {'op': 'create', 'id': -2, 'values': {'label': 'File number', 'sequence': 10}},
+            {'op': 'create', 'id': -3, 'values': {'label': 'Phase', 'kind': 'Choice',
+                                                  'choices': 'draft\nfiled\n\nfiled\napproved',
+                                                  'sequence': 20}}]}}}, MANAGER)
+    assert made['status'] == 'success', made
+    permit = types_file(app)['building_permit']
+    assert permit['label'] == 'Building permit'
+    assert permit['fields'] == [
+        {'code': 'file_number', 'label': 'File number', 'kind': 'String'},
+        {'code': 'phase', 'label': 'Phase', 'kind': 'Choice', 'choices': ['draft', 'filed', 'approved']}]
+    with app.get_session() as s:
+        t = s.query(app.models['DocumentType']).filter_by(code='building_permit').one()
+        type_id = t.id
+        field_id = s.query(app.models['DocumentTypeField']).filter_by(code='phase').one().id
+    # A code never changes; a label and a kind may
+    assert call_as(anna, 'db', {'table': 'DocumentType', 'method': 'update', 'id': type_id,
+                                'data': {'code': 'permit'}}, MANAGER)['code'] == 422
+    assert call_as(anna, 'db', {'table': 'DocumentTypeField', 'method': 'update', 'id': field_id,
+                                'data': {'kind': 'String', 'label': 'Stage'}}, MANAGER)['status'] == 'success'
+    assert types_file(app)['building_permit']['fields'][1] == {
+        'code': 'phase', 'label': 'Stage', 'kind': 'String'}
+    # One code per type; a Choice needs choices
+    for data in ({'type_id': type_id, 'label': 'Phase', 'code': 'phase'},
+                 {'type_id': type_id, 'label': 'Kind', 'kind': 'Choice'},
+                 {'type_id': type_id, 'label': 'x', 'code': '9lives'}):
+        reply = call_as(anna, 'db', {'table': 'DocumentTypeField', 'method': 'create', 'data': data}, MANAGER)
+        assert reply['code'] == 422, (data, reply)
+    # Taken away, and gone from the copy
+    assert call_as(anna, 'db', {'table': 'DocumentType', 'method': 'delete', 'id': type_id},
+                   MANAGER)['status'] == 'success'
+    assert 'building_permit' not in (types_file(app) or {})
+
+
+def test_the_catalog_is_read_by_the_users_and_written_by_the_managers(app, people):
+    ok('dms_reindex', {})
+    reply = call_as(people['ben'], 'query', {'query': {'table': 'DocumentTypeField',
+                                                       'select': ['DocumentTypeField.code']}}, USER)
+    assert reply['status'] == 'success' and len(reply['data'][1]) == 3
+    assert call_as(people['ben'], 'db', {'table': 'DocumentType', 'method': 'create',
+                                         'data': {'label': 'Mine'}}, USER)['code'] == 403
+
+
+
+# ── The fields of a document ──────────────────────────────────────────────────
+
+def test_the_fields_are_read_by_the_kind_their_type_says(app, containers):
+    doc = ok('dms_note_create', {'container': 'accounts', 'title': 'I', 'type': 'invoice',
+                                 'meta': {'type': 'invoice', 'fields': {
+                                     'number': ' AB123 ', 'date': '2026-05-04', 'amount': '1200,50',
+                                     'stamp': 'kept as it is'}}})
+    assert doc['envelope']['fields'] == {'number': 'AB123', 'date': datetime.date(2026, 5, 4),
+                                         'amount': 1200.5, 'stamp': 'kept as it is'}
+    reply = call('dms_update', {'uuid': doc['uuid'], 'changes': {'fields': {
+        'date': 'May 4th', 'amount': 'much'}}}, is_admin=True)
+    assert reply['code'] == 400 and 'Date' in reply['message'] and 'Amount' in reply['message']
+    # An empty value goes away; an unknown type is refused
+    done = ok('dms_update', {'uuid': doc['uuid'], 'changes': {'fields': {'number': '', 'stamp': 'x'}}})
+    assert done['envelope']['fields'] == {'stamp': 'x'}
+    assert call('dms_update', {'uuid': doc['uuid'], 'changes': {'type': 'contract'}},
+                is_admin=True)['code'] == 400
+
+
+def test_a_type_taken_away_stays_on_its_documents(app, containers):
+    doc = ok('dms_note_create', {'container': 'accounts', 'title': 'M', 'meta': {'type': 'memo'}})
+    with app.get_session() as s:
+        s.query(app.models['DocumentType']).filter_by(code='memo').delete()
+        s.commit()
+    done = ok('dms_update', {'uuid': doc['uuid'], 'changes': {'type': 'memo', 'title': 'M2'}})
+    assert done['envelope']['type'] == 'memo'
+    # Changing type keeps the fields with the same code
+    done = ok('dms_update', {'uuid': doc['uuid'], 'changes': {'type': 'invoice',
+                                                              'fields': {'number': '7'}}})
+    assert done['envelope']['fields'] == {'number': '7'}
+
+
+
+def test_a_word_in_the_search_box_finds_the_fields_the_name_and_the_tags(app, containers):
+    ok('dms_note_create', {'container': 'accounts', 'title': 'Permit', 'meta': {
+        'type': 'invoice', 'fields': {'number': 'AB123'}, 'tags': ['Customers/Riverside']}})
+    upload('accounts', 'scan-0042.pdf', title='Untitled')
+    def found(text):
+        reply = call('query', {'query': {'table': 'Document', 'select': ['Document.title'],
+                                         'search': text}}, is_admin=True)
+        assert reply['status'] == 'success', reply
+        return sorted(r[0] for r in reply['data'][1])
+    assert found('ab123') == ['Permit']
+    assert found('riverside') == ['Permit']
+    assert found('0042') == ['Untitled']
+
+
+def test_a_search_by_fields_reads_the_envelopes_of_one_type(app, people):
+    for title, fields, container in (('One', {'number': 'AB123', 'date': '2026-05-04'}, 'accounts'),
+                                     ('Two', {'number': 'AB124', 'date': '2026-05-04'}, 'accounts'),
+                                     ('Three', {'number': 'AB123', 'date': '2026-06-01'}, 'board')):
+        ok('dms_note_create', {'container': container, 'title': title,
+                               'meta': {'type': 'invoice', 'fields': fields}})
+    found = call_as(people['anna'], 'dms_search_apply', {'type': 'invoice', 'fields': {
+        'number': 'ab12', 'date': '2026-05-04'}}, USER)['data']
+    assert found['action'] == 'stack_push' and found['panel'] == 'dms_search_results'
+    ids = found['props']['filter']['conditions'][0]['id'][1]
+    assert sorted(ids) == sorted(by_title(app, t)[0] for t in ('One', 'Two'))   # Three is Ben's
+    one = call_as(people['anna'], 'dms_search_apply', {'type': 'invoice', 'fields': {
+        'number': 'AB123'}}, USER)['data']
+    assert one['props']['filter']['conditions'][0]['id'][1] == [by_title(app, 'One')[0]]
+    none = call_as(people['anna'], 'dms_search_apply', {'type': 'invoice', 'fields': {
+        'date': '2027-01-01'}}, USER)['data']
+    assert 'No Invoice matches, among 2 read' in none['message']
+    assert call_as(people['anna'], 'dms_search_apply', {'fields': {}}, USER)['code'] == 400

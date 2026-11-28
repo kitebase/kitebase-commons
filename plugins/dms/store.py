@@ -56,6 +56,7 @@ def options(app: Any) -> Dict[str, Any]:
             'proposed_tags': list(found.get('proposed_tags') or []),
             'views': list(found.get('views') or []),
             'inbound': dict(found.get('inbound') or {}),
+            'types': dict(found.get('types') or {}),
             'settle': int(found.get('inbound_settle', 60))}
 
 
@@ -96,7 +97,18 @@ def row_values(store: fmt.Disk, found: fmt.Found) -> Dict[str, Any]:
         'type': env.get('type'), 'container_id': found.container, 'path': found.path,
         'url': env.get('url'), 'original_name': env.get('original_name'),
         'mime': _mime(found), 'size': size, 'sha256': env.get('sha256'),
+        'search_text': search_text(env),
     }
+
+
+def search_text(envelope: Dict[str, Any]) -> Optional[str]:
+    """What the search box finds besides the title: the values of the fields,
+    the name the file came with, the tags."""
+    fields = envelope.get('fields') or {}
+    words = [str(v) for v in fields.values() if v not in (None, '')] if isinstance(fields, dict) else []
+    words += [str(envelope['original_name'])] if envelope.get('original_name') else []
+    words += [str(t) for t in envelope.get('tags') or [] if isinstance(t, str)]
+    return ' '.join(words) or None
 
 
 def _apply(row: Any, values: Dict[str, Any]) -> bool:
@@ -136,6 +148,15 @@ def _clean_meta(meta: Dict[str, Any]) -> Dict[str, Any]:
         raise Invalid('A document needs a title')
     if 'tags' in out:
         out['tags'] = clean_tags(out['tags'])
+    if 'type' in out or 'fields' in out:
+        from dms import doctypes
+        out['type'] = doctypes.check_type(out.get('type'))
+        if out['type'] is None:
+            out.pop('type')
+        if 'fields' in out:
+            out['fields'] = doctypes.clean_fields(out.get('type'), out['fields'])
+            if not out['fields']:
+                out.pop('fields')
     return out
 
 
@@ -400,7 +421,14 @@ def update(uuid: str, changes: Dict[str, Any], expect: Optional[str] = None) -> 
     app = kitebase.utils.get_app()
     store = disk_of(app)
     with _locked(uuid), app.get_session() as session:
-        row, _ = _find(session, store, uuid, 'update', lock=True)
+        row, current = _find(session, store, uuid, 'update', lock=True)
+        if 'type' in changes or 'fields' in changes:
+            from dms import doctypes
+            if 'type' in changes:
+                changes['type'] = doctypes.check_type(changes['type'], current.get('type'))
+            if 'fields' in changes:
+                kind_of = changes['type'] if 'type' in changes else current.get('type')
+                changes['fields'] = doctypes.clean_fields(kind_of, changes['fields']) or None
         try:
             envelope = store.update(row.path, changes, expect)
         except fmt.Conflict as e:
@@ -535,6 +563,8 @@ def reindex(verify: bool = True) -> Dict[str, Any]:
         session.flush()
 
         _propose(session, options(app)['proposed_tags'], problems)
+        from dms import doctypes
+        filled = doctypes.fill(session, problems)
         docs = {d.uuid: d for d in session.query(Document)}
         found = set()
         for item in scan.documents:
@@ -562,6 +592,8 @@ def reindex(verify: bool = True) -> Dict[str, Any]:
                     Document.container_id == code).first():
                 session.delete(row)
         session.commit()
+    if filled:
+        doctypes.write_catalog()
     message = _f('{documents} documents in {containers} containers: {added} added, '
                  '{updated} changed, {removed} removed.',
                  documents=len(scan.documents), containers=len(scan.containers), **counts)

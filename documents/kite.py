@@ -82,25 +82,30 @@ Present: Ben Carter, the directors.
 3. Next meeting in June.
 """
 
-# container, kind, title, type, tags, body or url or pdf lines
+# container, kind, title, type, tags, body or url or pdf lines, fields
 DOCUMENTS = [
     ("general", "note", "Welcome to the archive", None, ["Guides"], WELCOME),
     ("general", "note", "Office hours", None, ["Guides"], HOURS),
     ("general", "file", "Fire safety plan", "procedure", ["Safety"],
      ["Fire safety plan", "Exits: main door and the back stairs.",
-      "Meeting point: the car park."]),
-    ("general", "link", "Kitebase on GitHub", "link", ["Guides"],
+      "Meeting point: the car park."], {"owner": "Office manager", "reviewed": "2026-09-15"}),
+    ("general", "link", "Kitebase on GitHub", None, ["Guides"],
      "https://github.com/kitebase/kitebase"),
     ("accounts", "file", "Invoice 2026-014 Riverside Hardware", "invoice",
      ["Suppliers/Riverside Hardware", "Year/2026", "to-pay"],
      ["Riverside Hardware Ltd", "Invoice 2026-014", "Shelving brackets, 40 pieces",
-      "Total: 1,240.00"]),
+      "Total: 1,240.00"],
+     {"number": "2026-014", "date": "2026-10-03", "supplier": "Riverside Hardware Ltd",
+      "amount": "1240", "paid": False}),
     ("accounts", "file", "Invoice 2026-021 Northwind Trading", "invoice",
      ["Suppliers/Northwind Trading", "Year/2026"],
-     ["Northwind Trading", "Invoice 2026-021", "Office paper, 20 boxes", "Total: 310.00"]),
+     ["Northwind Trading", "Invoice 2026-021", "Office paper, 20 boxes", "Total: 310.00"],
+     {"number": "2026-021", "date": "2026-11-12", "supplier": "Northwind Trading",
+      "amount": "310", "paid": True}),
     ("accounts", "note", "VAT deadlines", None, ["Taxes"], VAT),
-    ("board", "note", "Board meeting, March 2026", "minutes", ["Meetings/2026"], MINUTES),
-    ("board", "file", "Budget 2027", "budget", ["Year/2027"],
+    ("board", "note", "Board meeting, March 2026", "minutes", ["Meetings/2026"], MINUTES,
+     {"meeting": "2026-03-12", "body": "Board"}),
+    ("board", "file", "Budget 2027", None, ["Year/2027"],
      ["Budget 2027", "Staff: 182,000", "Premises: 46,000", "Equipment: 21,500"]),
 ]
 
@@ -166,12 +171,17 @@ def seed_archive():
     from kitebase.media import UploadedFile
     from dms import store  # type: ignore
 
+    # The rebuild fills the catalog of the types from `dms: types`, and marks
+    # the tags of `dms: proposed_tags`, offered from the start
+    store.reindex()
     for code, label, readers in CONTAINERS:
         store.create_container(code, label)
         if readers:
             store.set_readers(code, readers)
-    for container, kind, title, kind_of, tags, content in DOCUMENTS:
+    for container, kind, title, kind_of, tags, content, *fields in DOCUMENTS:
         meta = {"type": kind_of, "tags": tags} if kind_of else {"tags": tags}
+        if fields:
+            meta["fields"] = fields[0]
         if kind == "note":
             store.add_note(container, title, content, meta)
         elif kind == "link":
@@ -180,8 +190,6 @@ def seed_archive():
             name = title.lower().replace(" ", "-") + ".pdf"
             store.add_file(container, UploadedFile(name, iter([pdf(content)])),
                            dict(meta, title=title))
-    # The rebuild marks the tags of `dms: proposed_tags`, offered from the start
-    store.reindex()
     seed_inbound(kitebase.utils.get_app())
 
 

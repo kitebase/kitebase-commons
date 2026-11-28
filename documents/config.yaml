@@ -36,6 +36,34 @@ dms:
     - { id: by_type, label: By type, group_by: [type] }
     - { id: by_container, label: By container, group_by: [container_id, kind] }
     - { id: notes, label: Notes, filter: { kind: note } }
+  # The types the catalog starts with: Document types, in the menu, changes
+  # them from then on (the catalog is copied to media/dms/.types.yaml)
+  types:
+    invoice:
+      label: Invoice
+      fields:
+        - { code: number, label: Number }
+        - { code: date, label: Date, kind: Date }
+        - { code: supplier, label: Supplier }
+        - { code: amount, label: Amount, kind: Decimal }
+        - { code: paid, label: Paid, kind: Boolean }
+    contract:
+      label: Contract
+      fields:
+        - { code: party, label: Counterpart }
+        - { code: start, label: Start, kind: Date }
+        - { code: expires, label: Expires, kind: Date }
+        - { code: kind, label: Kind of contract, kind: Choice, choices: [supply, service, lease] }
+    minutes:
+      label: Minutes
+      fields:
+        - { code: meeting, label: Meeting, kind: Date }
+        - { code: body, label: Body, kind: Choice, choices: [Board, Staff, Shareholders] }
+    procedure:
+      label: Procedure
+      fields:
+        - { code: owner, label: Owner }
+        - { code: reviewed, label: Last reviewed, kind: Date }
   # Collected with Collect now, or `uv run kite.py collect` from a crontab:
   # the general scanner into General, the invoices straight to Accounts
   inbound:

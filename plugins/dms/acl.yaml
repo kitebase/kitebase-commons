@@ -46,12 +46,17 @@ roles:
       - Document.update: { where: { container.readers.user_id: $ctx.id } }
       - Document.delete: { where: { container.readers.user_id: $ctx.id } }
       - DocumentTag.read: { where: { documents.container.readers.user_id: $ctx.id } }
+      # The catalog of the types, read by whoever uses the documents
+      - DocumentType.read
+      - DocumentTypeField.read
 
   dms.manager:
     label: Documents manager
     implies: [dms.user]
     grants:
       - Container: [create, update]
+      - DocumentType: [create, update, delete]
+      - DocumentTypeField: [create, update, delete]
       - dms.reindex
       - dms.share
       - dms.collect

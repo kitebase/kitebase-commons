@@ -79,6 +79,8 @@ tables:
       envelope without `.meta.yaml` for a link.
     mixins: [TimeStamp]
     display_field: title
+    # The search box of a list: the title, and what search_text gathers
+    search_fields: [title, search_text]
     generic_writes: false
     columns:
       - name: id
@@ -162,6 +164,105 @@ tables:
         index: True
         label: "SHA-256"
         editable: false
+
+      # The values of the fields, the original name and the tags, in a row:
+      # what a word typed in the search box finds besides the title
+      - name: search_text
+        type: Text
+        label: "Search text"
+        editable: false
+        hidden: true
+
+  # The types of documents and their fields: a catalog the users who manage
+  # the documents write from the interface (doctypes.py). Not an index of the
+  # disk: the catalog itself, copied to `.types.yaml` at the dms root after
+  # each change, so an archive carries the meaning of its fields. The
+  # envelopes are never touched by it: a field taken away hides its values,
+  # and they come back with its code.
+  DocumentType:
+    name: dms_document_types
+    label: "Document type"
+    help: |
+      What a document is, an invoice or a project, and the fields that
+      describe it. A document has one type, and may change it: the fields
+      with the same code keep their values.
+    display_field: label
+    columns:
+      - name: id
+        type: ID
+
+      - name: code
+        type: String
+        length: 40
+        nullable: False
+        unique: True
+        label: "Code"
+        help: "Written in the envelopes: it never changes once the type exists. Made from the label when left empty."
+
+      - name: label
+        type: Description
+        length: 120
+        nullable: False
+        label: "Label"
+
+      - name: help
+        type: Text
+        label: "Help"
+
+  DocumentTypeField:
+    name: dms_document_type_fields
+    label: "Field of a document type"
+    display_field: label
+    columns:
+      - name: id
+        type: ID
+
+      - name: type_id
+        label: "Type"
+        nullable: False
+        foreign_key:
+          target: DocumentType.id
+          owned: true
+          relation: document_type
+          backref: fields
+
+      - name: code
+        type: String
+        length: 40
+        nullable: False
+        label: "Code"
+        help: "The key of the value in the envelopes: it never changes once the field exists. The same code in two types carries the value across a change of type."
+
+      - name: label
+        type: Description
+        length: 120
+        nullable: False
+        label: "Label"
+
+      - name: kind
+        type: String
+        length: 10
+        nullable: False
+        default: String
+        label: "Field kind"
+        choices:
+          - { value: String, label: Text }
+          - { value: Text, label: Long text }
+          - { value: Integer, label: Whole number }
+          - { value: Decimal, label: Number }
+          - { value: Date, label: Date }
+          - { value: Boolean, label: Yes or no }
+          - { value: Choice, label: Choice }
+
+      - name: choices
+        type: Text
+        label: "Choices"
+        help: "For a Choice, one per line."
+
+      - name: sequence
+        type: Integer
+        default: 10
+        label: "Order"
 
   # The tags of the documents, from the envelopes: a tag is a path, and filters
   # as its subtree (plugin tags). A tag no document carries is removed, unless

@@ -42,6 +42,22 @@ pages:
       type: plugin
       component: dms.note
 
+  # What a search by fields found (card.search: props filter and title)
+  dms_search_results:
+    title: Search results
+    content:
+      $ref: views.dms_document_list
+      source:
+        model: Document
+        order_by: [-updated_at]
+        filters: $trigger.filter
+    panels:
+      - id: card
+        pos: right
+        width: 380
+        trigger: { event: row_click, pass: [id] }
+        $ref: views.dms_card
+
   # Every document in one list, the latest first, with its card beside it
   dms_documents:
     title: Document list
@@ -57,6 +73,48 @@ pages:
         width: 380
         trigger: { event: row_click, pass: [id] }
         $ref: views.dms_card
+
+  # The catalog of the types (doctypes.py): written by whoever manages the
+  # documents, read by everyone who uses them
+  documenttype_list:
+    title: Document types
+    help: What a document can be, and the fields that describe it. A code never changes; the rest may, and the documents keep their values.
+    content:
+      type: table
+      source:
+        model: DocumentType
+        order_by: [label]
+      columns:
+        - { field: label, title: Label }
+        - { field: code, title: Code, width: 160 }
+
+  documenttype_form:
+    title: Document type
+    help: A type and its fields. A field taken away hides its values in the documents; made again with the same code, they come back.
+    content:
+      type: form
+      source:
+        model: DocumentType
+        id: $props.id
+      layout:
+        - id: type
+          type: section
+          fields:
+            - { name: label }
+            - { name: code }
+            - { name: help }
+        - type: collection
+          id: fields
+          model: DocumentTypeField
+          fk: type_id
+          sequence: sequence
+          view:
+            type: table
+            columns:
+              - { field: label, title: Label, width: 220 }
+              - { field: code, title: Code, width: 160 }
+              - { field: kind, title: Field kind, width: 140 }
+              - { field: choices, title: Choices }
 
   dms_containers:
     title: Containers
@@ -122,6 +180,13 @@ views:
           scope: global
           endpoint: dms_new
           params: { kind: link }
+        - id: search
+          label: Search by fields
+          help: Finds the documents of a type by the values of their fields, all the ones filled in. A text field contains the words; the others are equal.
+          icon: file-search
+          toolbar: true
+          scope: global
+          endpoint: dms_search
         - id: move
           label: Move to
           help: Moves the ticked documents, or the one under the cursor, to another container. The people who see them change with it, and you are asked first.
@@ -176,12 +241,14 @@ views:
                 fields:
                   - { name: open, label: Content, widget: dms.open }
                   - { name: title, label: Title, type: String, required: true }
-                  - { name: type, label: Type, type: String }
+                  - { name: type, label: Type, widget: combobox, choices_endpoint: dms_type_choices }
                   - name: tags
                     label: Tags
                     help: A tag may be a path, Customers/Riverside; a new one is created when the card is saved.
                     widget: refset
                     ref_set: { target: DocumentTag, field: id, create: true }
+                  # The fields of the type chosen above: they change with it
+                  - { name: fields, label: Fields, widget: dms.fields }
               - id: where
                 type: section
                 fields:
@@ -221,7 +288,8 @@ views:
           - { name: container, label: Container, type: String, required: true }
           - name: type
             label: Type
-            type: String
+            widget: combobox
+            choices_endpoint: dms_type_choices
             help: Left empty, the files wait in To classify.
           - name: tags
             label: Tags
@@ -236,7 +304,7 @@ views:
         fields:
           - { name: container, label: Container, type: String, required: true }
           - { name: title, label: Title, type: String, required: true }
-          - { name: type, label: Type, type: String }
+          - { name: type, label: Type, widget: combobox, choices_endpoint: dms_type_choices }
 
   dms_link_form:
     <<: *new_document
@@ -251,7 +319,7 @@ views:
             type: String
             required: true
             help: A web address, http or https, or mailto.
-          - { name: type, label: Type, type: String }
+          - { name: type, label: Type, widget: combobox, choices_endpoint: dms_type_choices }
 
   dms_container_form:
     type: form
@@ -282,6 +350,18 @@ views:
             help: Only the users ticked see the container and its documents. With none ticked it is open.
             widget: checklist
 
+  # A search by fields (card.search): the fields follow the type chosen
+  dms_search_form:
+    type: form
+    presentation: dialog
+    source: {}
+    layout:
+      - type: section
+        id: search
+        fields:
+          - { name: type, label: Type, widget: combobox, choices_endpoint: dms_type_choices, required: true }
+          - { name: fields, label: Fields, widget: dms.fields }
+
   dms_move_form:
     type: form
     presentation: dialog
@@ -302,7 +382,8 @@ views:
         fields:
           - name: type
             label: Type
-            type: String
+            widget: combobox
+            choices_endpoint: dms_type_choices
             help: Left empty, each document keeps its own.
           - name: add
             label: Tags to add

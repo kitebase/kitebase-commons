@@ -14,5 +14,6 @@ menu_items:
   documents:  { label: Documents,     icon: folder-open, parent: archive, order: 10, action: stack_push, panel: dms_explorer }
   list:       { label: Document list, icon: list,        parent: archive, order: 20, action: stack_push, panel: dms_documents }
   containers: { label: Containers,    icon: folder,      parent: archive, order: 30, action: stack_push, panel: dms_containers }
+  types:      { label: Document types, icon: shapes,     parent: archive, order: 40, action: stack_push, panel: documenttype_list }
 
   users:      { label: Users,         icon: users,       parent: administration, order: 10, action: stack_push, panel: user_list }

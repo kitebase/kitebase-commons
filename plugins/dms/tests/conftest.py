@@ -43,6 +43,12 @@ def app(tmp_path_factory):
                             'scans': {'type': 'fs', 'path': 'media/scans'},
                             'invoices': {'type': 'fs', 'path': 'media/invoices'}}},
         'dms': {'max_size': '1KB', 'proposed_tags': ['to-pay', 'Year/2026'],
+                'types': {'invoice': {'label': 'Invoice', 'fields': [
+                    {'code': 'number', 'label': 'Number'},
+                    {'code': 'date', 'label': 'Date', 'kind': 'Date'},
+                    {'code': 'amount', 'label': 'Amount', 'kind': 'Decimal'},
+                    {'code': 'bad code', 'label': 'Bad'}]},
+                    'memo': {'label': 'Memo'}, 'web': {'label': 'Web page'}},
                 # Two folders into one container, the second with a type and a tag
                 'inbound': {'scans': {'root': 'scans', 'container': 'accounts'},
                             'invoices': {'root': 'invoices', 'container': 'accounts',
@@ -93,6 +99,8 @@ def clean(app):
         s.query(app.models['DocumentTag']).delete()
         s.query(app.models['Document']).delete()
         s.query(app.models['ContainerReader']).delete()
+        s.query(app.models['DocumentTypeField']).delete()
+        s.query(app.models['DocumentType']).delete()
         s.query(app.models['Container']).delete()
         s.query(app.models['User']).delete()
         s.commit()

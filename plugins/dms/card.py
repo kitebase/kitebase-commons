@@ -176,7 +176,7 @@ def card(uuid: str) -> Dict[str, Any]:
     url, how = _opening(doc)
     return {
         'uuid': doc['uuid'], 'kind': doc['kind'], 'container_id': doc['container_id'],
-        'title': env.get('title'), 'type': env.get('type'),
+        'title': env.get('title'), 'type': env.get('type'), 'fields': env.get('fields') or {},
         'tags': tag_keys(env.get('tags') or []),
         'mime': doc.get('mime'), 'size': doc.get('size'),
         'original_name': env.get('original_name'), 'link': env.get('url'),
@@ -194,6 +194,8 @@ def save(uuid: str, values: Dict[str, Any]) -> Dict[str, Any]:
         raise Conflict(_('The document changed since it was read: open it again'))
     changes = {'title': values.get('title'), 'type': values.get('type') or None,
                'tags': tag_names(values.get('tags'))}
+    if 'fields' in values:
+        changes['fields'] = values.get('fields') or {}
     store.update(uuid, changes, values.get('digest'))
     return card(uuid)
 
@@ -363,3 +365,71 @@ def move_apply(ids: List[Any], target: Any, confirmed: bool = False) -> Dict[str
         out['message'] += ' ' + _f('{n} could not be:', n=len(failed))
         out['detail'] = '\n'.join(failed)
     return out
+
+
+# ── Searching by fields ───────────────────────────────────────────────────────
+#
+# The documents of one type whose fields hold what the dialog asks, all of it:
+# a text field contains the words, any other kind equals the value. The index
+# says which documents are of the type and which the caller sees; their
+# envelopes say the rest, read one by one. Seconds on a large archive, and no
+# table of values to keep in step.
+
+SEARCH_LIMIT = 1000
+RESULTS_PAGE = 'dms_search_results'
+
+
+def search_dialog() -> Dict[str, Any]:
+    view, values = form_view('dms_search_form')
+    return {'action': 'form', 'title': _('Search by fields'), 'view': view, 'values': values,
+            'then': {'action': 'endpoint', 'op': 'dms_search_apply'}}
+
+
+def _matches(have: Dict[str, Any], wanted: Dict[str, Any], declared: Dict[str, Any]) -> bool:
+    from dms import doctypes
+    for code, want in wanted.items():
+        value = have.get(code)
+        if value in (None, ''):
+            return False
+        field = declared[code]
+        if field['kind'] in ('String', 'Text'):
+            if str(want).casefold() not in str(value).casefold():
+                return False
+            continue
+        try:
+            if doctypes._read(field, value) != want:
+                return False
+        except ValueError:
+            return False
+    return True
+
+
+def search(type_code: Any, values: Any) -> Dict[str, Any]:
+    """The documents of `type_code` whose fields match `values`, as a page of results."""
+    from dms import doctypes
+    types = doctypes.catalog()
+    if type_code not in types:
+        raise Invalid(_('Choose the type of the documents to search'))
+    declared = {f['code']: f for f in types[type_code]['fields']}
+    wanted = {k: v for k, v in doctypes.clean_fields(type_code, values or {}).items()
+              if k in declared}
+    rows = explore._query({'table': 'Document', 'select': ['Document.id', 'Document.path'],
+                           'filters': {'conditions': [{'type': type_code}]}})
+    disk = store.disk_of(kitebase.utils.get_app())
+    found = []
+    for row_id, path in rows:
+        try:
+            envelope = disk.read(path)
+        except Exception:      # a document gone from the disk: the rebuild says it
+            continue
+        fields = envelope.get('fields') if isinstance(envelope.get('fields'), dict) else {}
+        if _matches(fields, wanted, declared):
+            found.append(row_id)
+            if len(found) > SEARCH_LIMIT:
+                raise Invalid(_f('More than {n} documents match: ask for more fields',
+                                 n=SEARCH_LIMIT))
+    label = types[type_code]['label']
+    if not found:
+        return {'message': _f('No {label} matches, among {n} read.', label=label, n=len(rows))}
+    return {'action': 'stack_push', 'panel': RESULTS_PAGE,
+            'props': {'filter': {'conditions': [{'id': ['in', found]}]}}}

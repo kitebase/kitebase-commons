@@ -213,3 +213,31 @@ def dms_collect(data):
     """Take what is ready in the inbound folders (dms.inbound)."""
     from dms import inbound
     return _ok(inbound.collect())
+
+
+
+@endpoint('dms_types', access='Document.read')
+def dms_types(data):
+    """The catalog of the document types, with their fields: what the card
+    shows under a type."""
+    from dms import doctypes
+    return _ok(doctypes.catalog())
+
+
+@endpoint('dms_type_choices', access='Document.read')
+def dms_type_choices(data):
+    """The types as the choices of a type field."""
+    from dms import doctypes
+    return _ok([{'value': code, 'label': t['label']} for code, t in doctypes.catalog().items()])
+
+
+
+@endpoint('dms_search', access='Document.read')
+def dms_search(data):
+    """The dialog of a search by fields: a type, and the values its fields hold."""
+    return _ok(card.search_dialog())
+
+
+@endpoint('dms_search_apply', access='Document.read')
+def dms_search_apply(data):
+    return _ok(card.search(data.get('type'), data.get('fields')))
