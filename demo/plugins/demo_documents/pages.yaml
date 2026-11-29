@@ -1,0 +1,51 @@
+# The fascicolo in the forms of the tables that take documents, beside what
+# their plugins put in the tabs `relations`; Partner's comes from dms_partners.
+
+pages:
+
+  opportunity_form:
+    content:
+      layout:
+        - id: relations
+          pages:
+            - id: documents_tab
+              label: Documents
+              layout:
+                - type: plugin
+                  component: dms.record
+
+  project_form:
+    content:
+      layout:
+        - id: relations
+          pages:
+            - id: documents_tab
+              label: Documents
+              layout:
+                - type: plugin
+                  component: dms.record
+
+  task_form:
+    content:
+      layout:
+        - id: relations
+          pages:
+            - id: documents_tab
+              label: Documents
+              layout:
+                - type: plugin
+                  component: dms.record
+
+views:
+
+  opportunity_table:
+    columns:
+      - field: documents
+        title: Docs
+        width: 70
+
+  project_table:
+    columns:
+      - field: documents
+        title: Docs
+        width: 70

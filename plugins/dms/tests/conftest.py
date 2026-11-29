@@ -28,14 +28,25 @@ POLICY = {'roles': {'board': {'label': 'Board', 'implies': ['dms.user'], 'grants
 
 
 # Records documents are linked to: a Case, through `dms.links` as a bridge
-# declares it, counted on each row; a Memo, which documents do not reach.
+# declares it, counted on each row; a Memo, which documents do not reach. A
+# Step follows its Case, and a Case its Client: a chain of `follow`.
 CASES = {
+    'Client': {'name': 'clients', 'display_field': 'name', 'dms.links': {},
+               'columns': [{'name': 'id', 'type': 'ID'},
+                           {'name': 'name', 'type': 'String', 'length': 60}]},
     'Case': {'name': 'cases', 'display_field': 'name',
-             'dms.links': {'upload_to': 'accounts', 'roles': ['contract', 'invoice']},
+             'dms.links': {'upload_to': 'accounts', 'roles': ['contract', 'invoice'],
+                           'follow': ['client_id']},
              'columns': [{'name': 'id', 'type': 'ID'},
                          {'name': 'name', 'type': 'String', 'length': 60},
+                         {'name': 'client_id', 'foreign_key': {'target': 'Client.id'}},
                          {'name': 'documents', 'type': 'Integer', 'virtual': True,
                           'editable': False}]},
+    'Step': {'name': 'steps', 'display_field': 'name',
+             'dms.links': {'follow': ['case_id']},
+             'columns': [{'name': 'id', 'type': 'ID'},
+                         {'name': 'name', 'type': 'String', 'length': 60},
+                         {'name': 'case_id', 'foreign_key': {'target': 'Case.id'}}]},
     'Memo': {'name': 'memos', 'columns': [{'name': 'id', 'type': 'ID'}]},
 }
 
@@ -57,7 +68,8 @@ class Case:
 # Who works on the cases without using the documents: the clerk changes them,
 # the viewer reads them
 POLICY['roles'].update({
-    'clerk': {'label': 'Clerk', 'grants': ['Case.read', 'Case.update', 'Memo.read', 'Memo.update']},
+    'clerk': {'label': 'Clerk', 'grants': ['Case.read', 'Case.update', 'Memo.read', 'Memo.update',
+                                           'Step.read', 'Step.update', 'Client.read']},
     'viewer': {'label': 'Viewer', 'grants': ['Case.read']},
 })
 
@@ -134,7 +146,9 @@ def clean(app):
         folder.mkdir(parents=True)
     with app.get_session() as s:
         s.query(app.models['DocumentLink']).delete()
+        s.query(app.models['Step']).delete()
         s.query(app.models['Case']).delete()
+        s.query(app.models['Client']).delete()
         s.query(app.models['DocumentTagLink']).delete()
         s.query(app.models['DocumentTag']).delete()
         s.query(app.models['Document']).delete()

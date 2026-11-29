@@ -184,8 +184,13 @@ tables:
       roles: [contract, invoice, quote]    # what the role is offered as, free text otherwise
 ```
 
-`dms.links: {}` is enough to link. Its form then shows the fascicolo in a tab,
-and its lists may count the documents:
+`dms.links: {}` is enough to link. A table may also name the foreign keys its
+documents reach, `follow: [partner_id]`: a document linked to an opportunity is
+then linked to its partner too, with the same role, and further up when that
+table follows in turn. Each is a link of its own, taken away on its own.
+
+Its form then shows the fascicolo in a tab, and its lists may count the
+documents:
 
 ```yaml
 pages:
@@ -205,11 +210,15 @@ The count is a virtual column whose expression is `links.count(cls, 'Partner')`
 (see `dms_partners/model.py`). It counts what the user sees, the same number as
 the tab; sorting or filtering a long list by it computes it for every row.
 
-`dms_partners` does all of this for `Partner`, the table nearly every
-application has, and is the example to copy. For the other tables the
-application lights them in its own plugin, with the key and the tab; the
-`upload_to` and the roles are always the application's, since a container is
-named by whoever installs.
+`dms_partners` does all of this for `Partner`: one table that nearly every
+application has, where the answer is obvious. A plugin of several tables, like
+crm or projects, is lit by the application, which chooses which tables take
+documents and what they reach; the `upload_to` and the roles are always the
+application's, since a container is named by whoever installs. The commons demo
+shows the choices, in `demo/plugins/demo_documents`: an opportunity whose
+documents reach the customer, a project that keeps the documents of its job,
+a task whose documents reach the project and the customer, a campaign left out
+on purpose.
 
 Who sees what:
 

@@ -1,3 +1,7 @@
+# The tables of the demo that take documents, and how. Each is a choice of
+# the application, not of the shared plugins: which tables have a fascicolo,
+# where a file uploaded from them goes, what it reaches.
+
 tables:
 
   # A file uploaded from a partner lands in Customers; the roles are what
@@ -6,3 +10,34 @@ tables:
     dms.links:
       upload_to: customers
       roles: [contract, invoice, quote, correspondence]
+
+  # The quote of an opportunity is the customer's too: it reaches the
+  # partner's fascicolo with the same role
+  Opportunity:
+    dms.links:
+      upload_to: customers
+      roles: [quote, offer, correspondence]
+      follow: [partner_id]
+    columns:
+      - { name: documents, type: Integer, virtual: true, editable: false, label: "Documents" }
+
+  # The documents of a job: drawings, reports, the contract. A project done
+  # for a customer reaches its partner; an internal one reaches nobody
+  Project:
+    dms.links:
+      upload_to: projects
+      roles: [contract, drawing, report]
+      follow: [partner_id]
+    columns:
+      - { name: documents, type: Integer, virtual: true, editable: false, label: "Documents" }
+
+  # A task names no place and no roles: the user chooses the container, and
+  # the document reaches the project, and through it the customer. No count
+  # in the list of tasks: the tab is enough
+  Task:
+    dms.links:
+      follow: [project_id]
+
+  # Campaign is left out on purpose: a campaign's material is shared by many
+  # opportunities, and lives in the archive by its tags rather than in a
+  # fascicolo of its own

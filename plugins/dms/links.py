@@ -9,7 +9,17 @@ bridge plugin that declares on the table:
         roles: [contract, invoice]   # what the role is offered as
 
 `dms.links: {}` is enough to link; a table that does not declare it is not
-linked to, so the documents reach only the tables chosen for them. The link
+linked to, so the documents reach only the tables chosen for them. A table
+may name the foreign keys its documents reach too:
+
+    Opportunity:
+      dms.links:
+        follow: [partner_id]         # the quote of an opportunity is the customer's too
+
+A document linked to an opportunity is then linked to its partner as well,
+with the same role, and the partner's parents in turn when its table follows
+some: the fascicolo of a customer holds what concerns it. Each is a link of its
+own, taken away on its own; one already there keeps its role. The link
 lives in the database (DocumentLink), the document on disk: a link names the
 document by uuid, and a rebuild of the documents from the disk finds it again.
 
@@ -300,19 +310,62 @@ def _key_of(model: str) -> str:
     return inspect(kitebase.utils.get_app().models[model]).primary_key[0].key
 
 
+def parents(session: Any, model: str, record_id: str) -> List[Tuple[str, str]]:
+    """The records a document of this one reaches too: the foreign keys its
+    table names under `dms.links: follow`, that are set on the row."""
+    app = kitebase.utils.get_app()
+    follow = (options(model) or {}).get('follow') or []
+    Model, table = app.models.get(model), app.tables.get(model)
+    if not follow or Model is None or table is None:
+        return []
+    key = inspect(Model).primary_key[0].key
+    row = session.get(Model, coerce_value(Model, key, record_id))
+    if row is None:
+        return []
+    columns = {col.name: col for col in table.effective_columns}
+    found = []
+    for name in follow:
+        fk = (columns[name].attributes.get('foreign_key') or {}) if name in columns else {}
+        target = fk.get('table')
+        if target is None:
+            raise ValueError(f"{model}: 'dms.links: follow' names {name!r}, "
+                             f"which is no foreign key of the table")
+        value = getattr(row, name, None)
+        if value is not None and options(target.name) is not None:
+            found.append((target.name, str(value)))
+    return found
+
+
 def _write_link(session: Any, uuid: str, model: str, record_id: str,
                 role: Optional[str]) -> Any:
-    """The link, made or with its role changed: one per document and record."""
+    """The link, made or with its role changed: one per document and record.
+    Then the parents the tables follow, and theirs, once each: a parent
+    reached gets the role of the record named, and keeps its own if it was
+    already linked."""
     Link = kitebase.utils.get_app().models['DocumentLink']
     role = (role or '').strip()[:40] or None
+    me = (kitebase.context.current() or {}).get('id')
     row = (session.query(Link).filter(Link.document_uuid == uuid, Link.model == model,
                                       Link.record_id == record_id).one_or_none())
     if row is None:
         row = Link(document_uuid=uuid, model=model, record_id=record_id, role=role,
-                   author_id=(kitebase.context.current() or {}).get('id'))
+                   author_id=me)
         session.add(row)
     else:
         row.role = role
+    seen = {(model, record_id)}
+    queue = parents(session, model, record_id)
+    while queue:
+        target, target_id = queue.pop(0)
+        if (target, target_id) in seen:
+            continue
+        seen.add((target, target_id))
+        held = (session.query(Link).filter(Link.document_uuid == uuid, Link.model == target,
+                                           Link.record_id == target_id).first())
+        if held is None:
+            session.add(Link(document_uuid=uuid, model=target, record_id=target_id,
+                             role=role, author_id=me))
+        queue.extend(parents(session, target, target_id))
     return row
 
 

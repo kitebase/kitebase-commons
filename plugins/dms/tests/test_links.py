@@ -7,7 +7,8 @@ the fascicolo shows each user the documents they see, so a restricted
 container stays its own, and whoever does not use the documents reads those
 of the open containers; a file uploaded from the record goes to the place the
 table names, as the system's write, or to a container the user chooses, by the
-user's rules; the count on each row is the fascicolo's own number; the link
+user's rules; the count on each row is the fascicolo's own number; a link
+reaches the parents the tables follow, each a link of its own; the link
 names the document by uuid, so a rebuild of the documents finds it again, and
 the reindex reports a link whose document or record is gone, never removing it.
 
@@ -163,7 +164,7 @@ def test_the_records_of_a_document_as_its_card_shows_them(world):
     assert [(r['label'], r['role']) for r in found['links']] == [('Rossi', 'invoice'), ('Bianchi', None)]
     assert found['can_link'] is True
     targets = ok('dms_link_targets', {}, USER + CLERK)
-    assert [t['model'] for t in targets] == ['Case']
+    assert [t['model'] for t in targets] == ['Case', 'Client', 'Step']
 
 
 def test_the_count_on_each_row_is_the_fascicolo_of_the_user(world):
@@ -198,3 +199,62 @@ def test_a_rebuild_finds_the_links_again_and_reports_what_is_gone(app, world):
     assert ('link_no_record', 'Case 1') in problems
     with app.get_session() as s:
         assert s.query(app.models['DocumentLink']).count() == 2
+
+
+# ── Follow: a document reaches the parents its tables name ───────────────────
+
+@pytest.fixture
+def chain(app, world):
+    """Client Rossi Ltd, its case 1, and step 1 of the case."""
+    Client, Case, Step = app.models['Client'], app.models['Case'], app.models['Step']
+    with app.get_session() as s:
+        s.add(Client(id=1, name='Rossi Ltd'))
+        s.get(Case, 1).client_id = 1
+        s.add(Step(id=1, name='Survey', case_id=1))
+        s.commit()
+    return world
+
+
+def fascicolo_of(model, record_id):
+    return [(d['title'], d['role']) for d in
+            ok('dms_record', {'model': model, 'id': record_id})['documents']]
+
+
+def linked(app, uuid):
+    with app.get_session() as s:
+        return sorted((l.model, l.record_id, l.role) for l in
+                      s.query(app.models['DocumentLink']).filter_by(document_uuid=uuid))
+
+
+def test_a_document_reaches_the_parents_and_theirs(app, chain):
+    ok('dms_record_link', {'uuid': chain['invoice'], 'model': 'Step', 'id': 1, 'role': 'invoice'})
+    assert linked(app, chain['invoice']) == [
+        ('Case', '1', 'invoice'), ('Client', '1', 'invoice'), ('Step', '1', 'invoice')]
+    assert fascicolo_of('Client', 1) == [('Invoice 12', 'invoice')]
+
+
+def test_a_parent_already_linked_keeps_its_role(app, chain):
+    ok('dms_record_link', {'uuid': chain['invoice'], 'model': 'Case', 'id': 1, 'role': 'contract'})
+    ok('dms_record_link', {'uuid': chain['invoice'], 'model': 'Step', 'id': 1, 'role': 'invoice'})
+    assert ('Case', '1', 'contract') in linked(app, chain['invoice'])
+
+
+def test_each_link_is_taken_away_on_its_own(app, chain):
+    ok('dms_record_link', {'uuid': chain['invoice'], 'model': 'Step', 'id': 1})
+    ok('dms_record_unlink', {'uuid': chain['invoice'], 'model': 'Step', 'id': 1})
+    assert [m for m, _, _ in linked(app, chain['invoice'])] == ['Case', 'Client']
+
+
+def test_an_upload_from_the_step_reaches_the_client(app, chain):
+    """The step names no upload_to: the container is chosen."""
+    reply = from_record({'model': 'Step', 'id': 1, 'container': 'accounts', 'role': 'contract'})
+    assert reply['status'] == 'success', reply
+    assert [m for m, _, _ in linked(app, reply['data']['uuid'])] == ['Case', 'Client', 'Step']
+
+
+def test_a_parent_not_set_is_not_followed(app, chain):
+    with app.get_session() as s:
+        s.get(app.models['Case'], 2).client_id = None
+        s.commit()
+    ok('dms_record_link', {'uuid': chain['invoice'], 'model': 'Case', 'id': 2})
+    assert linked(app, chain['invoice']) == [('Case', '2', None)]

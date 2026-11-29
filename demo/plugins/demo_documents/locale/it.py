@@ -10,4 +10,7 @@ register_translations('it', {
     'invoice': 'fattura',
     'quote': 'preventivo',
     'correspondence': 'corrispondenza',
+    'offer': 'offerta',
+    'drawing': 'disegno',
+    'report': 'relazione',
 })
