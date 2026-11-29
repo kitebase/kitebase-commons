@@ -165,4 +165,8 @@ register_translations('it', {
     '{title} is in {container}, linked to {record}.': '{title} è in {container}, collegato a {record}.',
     'linked to document {uuid}, which is no more on disk': 'collegato al documento {uuid}, che non è più sul disco',
     'document {uuid} is linked to a record that is no more': "il documento {uuid} è collegato a un record che non c'è più",
+    '{title} to {record}': '{title} a {record}',
+    '{title} was already linked to {record}.': '{title} era già collegato a {record}.',
+    '{title} was already linked to {record}: its role is now {role}.': '{title} era già collegato a {record}: ora il ruolo è {role}.',
+    '{title} was already linked to {record}: it has no role now.': '{title} era già collegato a {record}: ora non ha un ruolo.',
 })

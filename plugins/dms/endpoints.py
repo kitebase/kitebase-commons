@@ -312,6 +312,14 @@ def dms_record_pick(data):
     return _ok(links.pick_dialog(data))
 
 
+@endpoint('dms_record_role', access=access.PER_TABLE)
+def dms_record_role(data):
+    """The role of a document (`uuid` or the row `document_id`) about to be
+    linked to the record (`model`, `id`): the last step of a pick."""
+    from dms import links
+    return _ok(links.role_dialog(data))
+
+
 @endpoint('dms_link_to', access='Document.read')
 def dms_link_to(data):
     """From the document (`uuid`): the table, then the record to link it to."""

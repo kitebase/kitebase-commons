@@ -53,6 +53,10 @@ from dms import store
 
 KEY = 'dms.links'
 
+# The list a document to link is chosen from: the documents, with the search
+# in their text
+PICK_PAGE = 'dms_documents'
+
 
 def options(model: str) -> Optional[Dict[str, Any]]:
     """What a table declares under `dms.links`, or None when it is not linked."""
@@ -267,19 +271,42 @@ def upload_dialog(data: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def pick_dialog(data: Dict[str, Any]) -> Dict[str, Any]:
-    """The dialog that links a document that exists to the record."""
+    """A document that exists, to link to the record: chosen from the list of
+    the documents, with its search and filters, then its role (role_dialog)."""
+    model, record_id = _record(data)
+    _linkable(model)
+    check_writable(model, record_id)
+    return {'action': 'pick', 'table': 'Document', 'page': PICK_PAGE, 'param': 'document_id',
+            'title': _('Link a document'),
+            'then': {'action': 'endpoint', 'op': 'dms_record_role',
+                     'params': {'model': model, 'id': record_id}}}
+
+
+def role_dialog(data: Dict[str, Any]) -> Dict[str, Any]:
+    """The role of a document about to be linked to the record, the last step
+    of a pick from either side; the role it has, when it is linked already."""
     model, record_id = _record(data)
     opts = _linkable(model)
     check_writable(model, record_id)
-    return _dialog('dms_record_pick_form', _('Link a document'), {},
-                   list(opts.get('roles') or []),
+    uuid = _document(data.get('uuid') or _uuid_of_row(data.get('document_id')))
+    app = kitebase.utils.get_app()
+    Link, Document = app.models['DocumentLink'], app.models['Document']
+    with access.system(), app.get_session() as session:
+        title = session.query(Document.title).filter(Document.uuid == uuid).scalar()
+        held = (session.query(Link.role).filter(Link.document_uuid == uuid, Link.model == model,
+                                                Link.record_id == record_id).first())
+    values = {'role': held[0]} if held and held[0] else {}
+    return _dialog('dms_record_role_form',
+                   _f('{title} to {record}', title=title, record=label(model, record_id)),
+                   values, list(opts.get('roles') or []),
                    {'action': 'endpoint', 'op': 'dms_record_link',
-                    'params': {'model': model, 'id': record_id}})
+                    'params': {'model': model, 'id': record_id, 'uuid': uuid}})
 
 
 def link_to_dialog(data: Dict[str, Any]) -> Dict[str, Any]:
     """From the document (`uuid`): the record to link it to. The tables first,
-    as a menu, when there are several; then the record of the one chosen."""
+    as a menu, when there are several; then the record, chosen from the list
+    of its table; then its role (role_dialog)."""
     uuid = _document(data.get('uuid'))
     found = targets()
     if not found:
@@ -295,15 +322,10 @@ def link_to_dialog(data: Dict[str, Any]) -> Dict[str, Any]:
     target = next((t for t in found if t['model'] == model), None)
     if target is None:
         raise Invalid(_f('Documents are not linked to {model}', model=model))
-    result = _dialog('dms_link_to_form', _f('Link to {table}', table=target['label']), {},
-                     target['roles'], {'action': 'endpoint', 'op': 'dms_record_link',
-                                       'params': {'uuid': uuid, 'model': model}})
-    for section in result['view'].get('layout') or []:
-        for field in section.get('fields') or []:
-            if field.get('name') == 'id':
-                field['label'] = target['label']
-                field['foreign_key'] = {'target': model, 'field': _key_of(model)}
-    return result
+    return {'action': 'pick', 'table': model, 'key': _key_of(model), 'param': 'id',
+            'title': _f('Link to {table}', table=target['label']),
+            'then': {'action': 'endpoint', 'op': 'dms_record_role',
+                     'params': {'uuid': uuid, 'model': model}}}
 
 
 def _key_of(model: str) -> str:
@@ -336,17 +358,21 @@ def parents(session: Any, model: str, record_id: str) -> List[Tuple[str, str]]:
     return found
 
 
+_MISSING = object()
+
+
 def _write_link(session: Any, uuid: str, model: str, record_id: str,
                 role: Optional[str]) -> Any:
     """The link, made or with its role changed: one per document and record.
     Then the parents the tables follow, and theirs, once each: a parent
     reached gets the role of the record named, and keeps its own if it was
-    already linked."""
+    already linked. The role the link had, or _MISSING when it is new."""
     Link = kitebase.utils.get_app().models['DocumentLink']
     role = (role or '').strip()[:40] or None
     me = (kitebase.context.current() or {}).get('id')
     row = (session.query(Link).filter(Link.document_uuid == uuid, Link.model == model,
                                       Link.record_id == record_id).one_or_none())
+    before = _MISSING if row is None else row.role
     if row is None:
         row = Link(document_uuid=uuid, model=model, record_id=record_id, role=role,
                    author_id=me)
@@ -366,7 +392,7 @@ def _write_link(session: Any, uuid: str, model: str, record_id: str,
             session.add(Link(document_uuid=uuid, model=target, record_id=target_id,
                              role=role, author_id=me))
         queue.extend(parents(session, target, target_id))
-    return row
+    return before
 
 
 def link(data: Dict[str, Any]) -> Dict[str, Any]:
@@ -378,10 +404,24 @@ def link(data: Dict[str, Any]) -> Dict[str, Any]:
     uuid = _document(data.get('uuid') or _uuid_of_row(data.get('document_id')))
     app = kitebase.utils.get_app()
     with access.system(), app.get_session() as session:
-        _write_link(session, uuid, model, record_id, data.get('role'))
+        before = _write_link(session, uuid, model, record_id, data.get('role'))
+        title = session.query(app.models['Document'].title) \
+            .filter(app.models['Document'].uuid == uuid).scalar()
         session.commit()
-    return {'uuid': uuid, 'model': model, 'id': record_id,
-            'message': _f('Linked to {record}.', record=label(model, record_id))}
+    record = label(model, record_id)
+    role = (data.get('role') or '').strip()[:40] or None
+    if before is _MISSING:
+        message = _f('Linked to {record}.', record=record)
+    elif before == role:
+        message = _f('{title} was already linked to {record}.', title=title, record=record)
+    elif role:
+        message = _f('{title} was already linked to {record}: its role is now {role}.',
+                     title=title, record=record, role=_(role))
+    else:
+        message = _f('{title} was already linked to {record}: it has no role now.',
+                     title=title, record=record)
+    return {'uuid': uuid, 'model': model, 'id': record_id, 'message': message,
+            'already': before is not _MISSING}
 
 
 def unlink(data: Dict[str, Any]) -> Dict[str, Any]:

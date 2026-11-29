@@ -427,29 +427,13 @@ views:
           - { name: role, label: Role, type: String, help: "What the document is for the record." }
           - { name: type, label: Type, widget: combobox, choices_endpoint: dms_type_choices }
 
-  dms_record_pick_form:
+  # The role of a document about to be linked, once it is chosen from a list
+  dms_record_role_form:
     type: form
     presentation: dialog
     source: {}
     layout:
       - type: section
-        id: document
+        id: link
         fields:
-          - name: document_id
-            label: Document
-            required: true
-            widget: fk
-            foreign_key: { target: Document, field: id }
-          - { name: role, label: Role, type: String, help: "What the document is for the record." }
-
-  # The field of the record gets its table from links.link_to_dialog
-  dms_link_to_form:
-    type: form
-    presentation: dialog
-    source: {}
-    layout:
-      - type: section
-        id: record
-        fields:
-          - { name: id, label: Record, required: true, widget: fk }
           - { name: role, label: Role, type: String, help: "What the document is for the record." }

@@ -258,3 +258,49 @@ def test_a_parent_not_set_is_not_followed(app, chain):
         s.commit()
     ok('dms_record_link', {'uuid': chain['invoice'], 'model': 'Case', 'id': 2})
     assert linked(app, chain['invoice']) == [('Case', '2', None)]
+
+
+# ── Linking from a list: pick, then the role ─────────────────────────────────
+
+def test_linking_from_the_record_picks_from_the_documents_then_asks_the_role(world):
+    step = ok('dms_record_pick', {'model': 'Case', 'id': 1})
+    assert (step['action'], step['table'], step['param']) == ('pick', 'Document', 'document_id')
+    then = step['then']
+    assert (then['op'], then['params']) == ('dms_record_role', {'model': 'Case', 'id': '1'})
+    with_row = dict(then['params'], document_id=_row_id(world['invoice']))
+    dialog = ok('dms_record_role', with_row)
+    assert dialog['action'] == 'form' and 'Invoice 12' in dialog['title']
+    assert dialog['then']['params'] == {'model': 'Case', 'id': '1', 'uuid': world['invoice']}
+    assert ok('dms_record_link', dict(dialog['then']['params'], role='invoice'))['already'] is False
+
+
+def test_linking_from_the_document_picks_the_record_of_the_table(world):
+    menu = ok('dms_link_to', {'uuid': world['invoice']}, USER + CLERK)
+    assert menu['action'] == 'choose'
+    step = ok('dms_link_to', {'uuid': world['invoice'], 'model': 'Case'}, USER + CLERK)
+    assert (step['action'], step['table'], step['key'], step['param']) == ('pick', 'Case', 'id', 'id')
+    assert step['then']['params'] == {'uuid': world['invoice'], 'model': 'Case'}
+
+
+def test_the_role_dialog_shows_the_role_a_link_has(world):
+    ok('dms_record_link', {'uuid': world['invoice'], 'model': 'Case', 'id': 1, 'role': 'contract'})
+    dialog = ok('dms_record_role', {'uuid': world['invoice'], 'model': 'Case', 'id': 1})
+    assert dialog['values']['role'] == 'contract'
+
+
+def test_linking_again_says_so(world):
+    params = {'uuid': world['invoice'], 'model': 'Case', 'id': 1}
+    ok('dms_record_link', dict(params, role='invoice'))
+    same = ok('dms_record_link', dict(params, role='invoice'))
+    assert same['already'] is True and 'already linked to Rossi.' in same['message']
+    other = ok('dms_record_link', dict(params, role='contract'))
+    assert 'its role is now contract' in other['message']
+    none = ok('dms_record_link', params)
+    assert 'it has no role now' in none['message']
+
+
+def _row_id(uuid):
+    import kitebase.utils
+    app = kitebase.utils.get_app()
+    with app.get_session() as s:
+        return s.query(app.models['Document'].id).filter_by(uuid=uuid).scalar()
