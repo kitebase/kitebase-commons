@@ -165,6 +165,18 @@ page.
 - The tables are written only by the plugin (`generic_writes: false`): `db`, a
   form or an import refuse them, the administrator too.
 
+## Text files
+
+A text file (txt, csv, md, json, xml, log, yaml) opens in a page of its own
+and is written there in place, in a plain editor: nothing is reformatted. It
+is written back as the bytes it was, in the same encoding (UTF-8, or the
+Windows one) and with the same line endings, since the program that reads it
+again expects them; a character the encoding cannot hold is refused. The save
+sends the digest read, as a note's does, so a file changed meanwhile is
+refused. The card and the fascicolo offer both ways, the page and the
+download; the preview shows the beginning of the file. A file over 2 MB is
+downloaded rather than edited.
+
 ## The documents of a record
 
 A document is linked to the records it concerns: a contract to its partner,
@@ -260,6 +272,7 @@ Who sees what:
 | `dms_get` | one document: the row, its envelope, the `digest` of the envelope, a signed URL, the body of a note |
 | `dms_update` | changes the envelope: title, type, tags, fields, url; `expect` is the digest read, and a change made since answers 409 |
 | `dms_note_write` | the body of a note |
+| `dms_text`, `dms_text_write` | a text file for its page (`uuid`): the text, its encoding, the digest; and the text written back (`body`, `expect`) |
 | `dms_move`, `dms_trash` | to another container, to the trash |
 | `dms_reindex` | aligns the tables with the disk, and says what does not add up |
 | `dms_tree` | one level of the explorer: `source: tags` and a `node` (a path), or `source: views`, a `view` and the `path` of values chosen in it; `container` narrows it |

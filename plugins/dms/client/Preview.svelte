@@ -38,8 +38,11 @@
   const mime = $derived(String(record?.mime ?? ''));
   const name = $derived(String(record?.original_name ?? ''));
   const ext = $derived(name.includes('.') ? name.split('.').pop()!.toLowerCase() : '');
-  const textUrl = $derived(how !== 'note' && how !== 'link' && TEXT.has(ext)
-    ? mediaUrl((value as { url?: string } | null)?.url) : null);
+  // A text file opens in its page: the file itself is in `file`
+  const textUrl = $derived(how === 'text'
+    ? mediaUrl((value as { file?: string } | null)?.file)
+    : how !== 'note' && how !== 'link' && TEXT.has(ext)
+      ? mediaUrl((value as { url?: string } | null)?.url) : null);
 
   let text = $state<string | null>(null);
   let cut = $state(false);

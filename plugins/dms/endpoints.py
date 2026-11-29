@@ -105,6 +105,19 @@ def dms_note_write(data):
     return _ok(store.write_body(_text(data, 'uuid'), data.get('body'), data.get('expect')))
 
 
+@endpoint('dms_text', access='Document.read')
+def dms_text(data):
+    """A text file for its page (`uuid`): the text, its encoding, the digest."""
+    return _ok(store.read_text(_text(data, 'uuid')))
+
+
+@endpoint('dms_text_write', access='Document.update')
+def dms_text_write(data):
+    """A text file written back (`uuid`, `body`), if its envelope is still the
+    one read (`expect`), in its encoding and with its line endings."""
+    return _ok(store.write_text(_text(data, 'uuid'), data.get('body'), data.get('expect')))
+
+
 @endpoint('dms_move', access='Document.update')
 def dms_move(data):
     return _ok(store.move(_text(data, 'uuid'), _text(data, 'container')))

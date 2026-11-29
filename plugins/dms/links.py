@@ -216,9 +216,10 @@ def record(data: Dict[str, Any]) -> Dict[str, Any]:
 def _open(row: Any, app: Any) -> Dict[str, Any]:
     """How a document of the fascicolo opens, as the card says (dms.open)."""
     from dms import card
-    url = row.url if row.kind == 'link' else app.media.url(f'{store.ROOT}:{row.path}')
-    url, how = card._opening({'kind': row.kind, 'url': url, 'uuid': row.uuid, 'mime': row.mime})
-    return {'url': url, 'how': how}
+    file = row.url if row.kind == 'link' else app.media.url(f'{store.ROOT}:{row.path}')
+    url, how = card._opening({'kind': row.kind, 'url': file, 'uuid': row.uuid, 'mime': row.mime,
+                              'format': row.format})
+    return dict({'url': url, 'how': how}, **({'file': file} if how == 'text' else {}))
 
 
 def _upload_places(opts: Dict[str, Any]) -> List[Dict[str, Any]]:

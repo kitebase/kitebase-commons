@@ -865,3 +865,61 @@ def test_the_format_is_the_extension_of_a_file_or_the_kind(app, containers):
     with app.get_session() as s:
         found = sorted(d.format for d in s.query(app.models['Document']))
     assert found == ['link', 'note', 'pdf']
+
+
+# ── Text files, written in place ──────────────────────────────────────────────
+
+def text_file(name, data):
+    reply = upload('accounts', name, data)
+    assert reply['status'] == 'success', reply
+    return reply['data']['uuid']
+
+
+def test_a_text_file_opens_as_text_and_carries_the_file_too(app, containers):
+    uuid = text_file('notes.txt', b'first line\nsecond line\n')
+    card = ok('dms_card', {'uuid': uuid})
+    assert card['open']['how'] == 'text' and card['open']['url'] == uuid
+    assert card['open']['file']
+    text = ok('dms_text', {'uuid': uuid})
+    assert text['body'] == 'first line\nsecond line\n' and text['encoding'] == 'utf-8'
+
+
+def test_a_text_file_is_written_in_its_encoding_and_line_endings(app, containers):
+    from dms import store
+    uuid = text_file('list.csv', 'Città;Udine\r\nPordenone;10\r\n'.encode('cp1252'))
+    text = ok('dms_text', {'uuid': uuid})
+    assert text['encoding'] == 'cp1252' and text['body'] == 'Città;Udine\nPordenone;10\n'
+    done = ok('dms_text_write', {'uuid': uuid, 'body': text['body'] + 'Gorizia;3\n',
+                                 'expect': text['digest']})
+    path = store.disk_of(app).root / rows(app)[uuid][1]
+    assert path.read_bytes() == 'Città;Udine\r\nPordenone;10\r\nGorizia;3\r\n'.encode('cp1252')
+    assert done['digest'] != text['digest']
+    assert store.disk_of(app).scan(verify=True).problems == []
+
+
+def test_a_text_file_changed_since_it_was_read_is_refused(app, containers):
+    uuid = text_file('a.txt', b'one\n')
+    text = ok('dms_text', {'uuid': uuid})
+    ok('dms_text_write', {'uuid': uuid, 'body': 'two\n', 'expect': text['digest']})
+    reply = call('dms_text_write', {'uuid': uuid, 'body': 'three\n', 'expect': text['digest']},
+                 is_admin=True)
+    assert reply['status'] != 'success' and reply['code'] == 409
+
+
+def test_what_the_encoding_cannot_hold_is_refused(app, containers):
+    uuid = text_file('b.csv', 'Città\n'.encode('cp1252'))
+    reply = call('dms_text_write', {'uuid': uuid, 'body': 'Città ☃\n'}, is_admin=True)
+    assert reply['status'] != 'success' and 'cp1252' in reply['message']
+
+
+def test_a_text_written_is_searched_by_its_new_words(app, containers):
+    uuid = text_file('c.txt', b'brackets\n')
+    text = ok('dms_text', {'uuid': uuid})
+    ok('dms_text_write', {'uuid': uuid, 'body': 'shelves\n', 'expect': text['digest']})
+    from dms import store
+    assert store.find_in_text('shelves') and not store.find_in_text('brackets')
+
+
+def test_only_a_text_file_is_edited_as_text(app, containers):
+    uuid = upload('accounts', 'scan.pdf')['data']['uuid']
+    assert call('dms_text', {'uuid': uuid}, is_admin=True)['status'] != 'success'

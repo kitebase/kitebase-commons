@@ -412,7 +412,7 @@ def describe(app: Any, store: fmt.Disk, row: Any, envelope: Dict[str, Any],
     and a signed URL to open it (a link's own URL for a link)."""
     out = {
         'id': row.id, 'uuid': row.uuid, 'kind': row.kind, 'container_id': row.container_id,
-        'path': row.path, 'mime': row.mime, 'size': row.size,
+        'path': row.path, 'mime': row.mime, 'size': row.size, 'format': row.format,
         'envelope': envelope, 'digest': fmt.digest(envelope),
     }
     if row.kind == 'link':
@@ -485,6 +485,89 @@ def write_body(uuid: str, body: str, expect: Optional[str] = None) -> Dict[str, 
         session.commit()
         index_text(store, row.path, envelope)
         return describe(app, store, row, envelope, body)
+
+
+# ── Text files, written in place ──────────────────────────────────────────────
+#
+# A text file is edited as text and written back as the bytes it was: the
+# same encoding and the same line endings, since the program that reads it
+# again (a spreadsheet for a csv) expects them.
+
+TEXT_FORMATS = ('txt', 'csv', 'md', 'json', 'xml', 'log', 'yaml', 'yml')
+
+# The largest text file the editor opens: beyond it the file is downloaded
+TEXT_MAX = 2_000_000
+
+
+def is_text(row: Any) -> bool:
+    return row.kind == 'file' and row.format in TEXT_FORMATS
+
+
+def _decoded(data: bytes) -> Tuple[str, str, str]:
+    """The text of a file with its encoding and line ending: UTF-8 (with its
+    mark when it has one) when it is, the Windows encoding otherwise."""
+    newline = '\r\n' if b'\r\n' in data else '\n'
+    for encoding in ('utf-8-sig' if data.startswith(b'\xef\xbb\xbf') else 'utf-8', 'cp1252'):
+        try:
+            return data.decode(encoding).replace('\r\n', '\n'), encoding, newline
+        except UnicodeDecodeError:
+            continue
+    return data.decode('cp1252', errors='replace').replace('\r\n', '\n'), 'cp1252', newline
+
+
+def _text_file(session: Any, store: fmt.Disk, uuid: str, action: str,
+               lock: bool = False) -> Tuple[Any, Dict[str, Any], bytes]:
+    row, envelope = _find(session, store, uuid, action, lock=lock)
+    if not is_text(row):
+        raise Invalid(_f('{title} is not a text file', title=row.title))
+    data = (store.root / row.path).read_bytes()
+    if len(data) > TEXT_MAX:
+        raise Invalid(_f('{title} is too large to edit here: download it', title=row.title))
+    return row, envelope, data
+
+
+def _text_answer(app: Any, row: Any, envelope: Dict[str, Any], data: bytes) -> Dict[str, Any]:
+    body, encoding, _ = _decoded(data)
+    return {'uuid': row.uuid, 'title': row.title, 'format': row.format, 'body': body,
+            'encoding': encoding, 'digest': fmt.digest(envelope),
+            'url': app.media.url(f'{ROOT}:{row.path}')}
+
+
+def read_text(uuid: str) -> Dict[str, Any]:
+    app = kitebase.utils.get_app()
+    store = disk_of(app)
+    with app.get_session() as session:
+        row, envelope, data = _text_file(session, store, uuid, 'read')
+        return _text_answer(app, row, envelope, data)
+
+
+def write_text(uuid: str, body: Any, expect: Optional[str] = None) -> Dict[str, Any]:
+    """Write a text file back, in its encoding and with its line endings.
+    `expect` is the digest read: a file changed meanwhile is refused."""
+    if not isinstance(body, str):
+        raise Invalid('The text of a file is text')
+    app = kitebase.utils.get_app()
+    store = disk_of(app)
+    with _locked(uuid), app.get_session() as session:
+        row, _, data = _text_file(session, store, uuid, 'update', lock=True)
+        _, encoding, newline = _decoded(data)
+        try:
+            new = body.replace('\r\n', '\n').replace('\n', newline).encode(encoding)
+        except UnicodeEncodeError as e:
+            raise Invalid(_f("'{char}' cannot be written in this file, whose encoding is {encoding}",
+                             char=e.object[e.start:e.end], encoding=encoding))
+        if len(new) > options(app)['max_size']:
+            raise Invalid(_('The text is larger than a document may be'))
+        try:
+            envelope = store.write_content(row.path, new, expect)
+        except fmt.Conflict as e:
+            raise Conflict(str(e))
+        except fmt.DiskError as e:
+            raise Invalid(str(e))
+        _apply(row, row_values(store, fmt.Found(row.path, envelope)))
+        session.commit()
+        index_text(store, row.path, envelope)
+        return _text_answer(app, row, envelope, new)
 
 
 def move(uuid: str, container: str) -> Dict[str, Any]:

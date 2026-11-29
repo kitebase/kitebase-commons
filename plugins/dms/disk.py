@@ -434,6 +434,22 @@ class Disk:
         self._write(target, envelope, body)
         return envelope
 
+    def write_content(self, path: str, data: bytes, expect: Optional[str] = None) -> Dict[str, Any]:
+        """Replace the content of a file, then its envelope with the new hash:
+        what the editor of a text file writes. A crash between the two leaves
+        a content the envelope's hash does not match, which the reindex
+        reports."""
+        target = self._abs(path)
+        envelope, _ = self._read(target)
+        if envelope['kind'] != 'file':
+            raise DiskError(f'Not a file: {path!r}')
+        if expect is not None and digest(envelope) != expect:
+            raise Conflict(f'The envelope of {path!r} changed since it was read')
+        _atomic_write(target, data)
+        envelope['sha256'] = _sha256_bytes(data)
+        self._write(target, envelope, '')
+        return envelope
+
     def _write(self, target: Path, envelope: Dict[str, Any], body: str) -> None:
         if envelope['kind'] == 'note':
             _atomic_write(target, join_note(envelope, body).encode('utf-8'))

@@ -10,6 +10,8 @@
     'Link a document': 'Collega un documento',
     'Unlink': 'Scollega',
     'Open': 'Apri',
+    'Edit the text': 'Modifica il testo',
+    'Download': 'Scarica',
     'Take this document out of the record? It stays where it is.':
       'Togliere questo documento dal record? Resta dove si trova.',
     'Error': 'Errore',
@@ -38,7 +40,7 @@
   import { applyResult } from '$kitebase/components/resultAction';
   import PanelPage from '$kitebase/components/PanelPage.svelte';
   import { stack as globalStack, type StackInstance } from '$kitebase/stack/stack.svelte';
-  import { ExternalLink, FileText, Link2, Link2Off, NotebookPen, Paperclip, Upload } from '@lucide/svelte';
+  import { Download, ExternalLink, FilePen, FileText, Link2, Link2Off, NotebookPen, Paperclip, Upload } from '@lucide/svelte';
 
   interface Doc {
     id: number;
@@ -50,7 +52,7 @@
     container: string;
     format: string | null;
     role: string | null;
-    open: { url: string; how: 'link' | 'note' | 'inline' | 'download' };
+    open: { url: string; how: 'link' | 'note' | 'text' | 'inline' | 'download'; file?: string };
     linked_at: string | null;
     linked_by: string | null;
   }
@@ -123,10 +125,14 @@
   function href(doc: Doc): string | null {
     if (doc.open.how === 'link') return /^(https?:|mailto:)/i.test(doc.open.url) ? doc.open.url : null;
     if (doc.open.how === 'note') return null;
+    // A text file: its page is for whoever uses the documents, the file for all
+    if (doc.open.how === 'text') return mediaUrl(doc.open.file);
     return mediaUrl(doc.open.url);
   }
 
   const openNote = (doc: Doc) => stack.push(PanelPage, { panelId: 'dms_note', uuid: doc.open.url });
+  const openText = (doc: Doc) =>
+    stack.push(PanelPage, { panelId: 'dms_text', uuid: doc.open.url }, () => changed());
 
   // The card, as beside the list of the documents: read again on the way
   // back, since a title, a type or a container may have changed there
@@ -191,7 +197,14 @@
               </span>
             </span>
             {#if data.can_card}
-              {#if doc.open.how === 'note'}
+              {#if doc.open.how === 'text'}
+                <button class="act" title={_('Edit the text')} aria-label={_('Edit the text')}
+                        onclick={() => openText(doc)}><FilePen size={14} /></button>
+                {#if link}
+                  <a class="act" href={link} download="" title={_('Download')}
+                     aria-label={_('Download')}><Download size={14} /></a>
+                {/if}
+              {:else if doc.open.how === 'note'}
                 <button class="act" title={_('Open')} aria-label={_('Open')}
                         onclick={() => openNote(doc)}><ExternalLink size={14} /></button>
               {:else if link}

@@ -151,13 +151,15 @@ def tag_keys(names: List[str]) -> List[Any]:
 # ── The card ──────────────────────────────────────────────────────────────────
 
 def _opening(doc: Dict[str, Any]) -> Tuple[str, str]:
-    """How the document opens: a link in its own tab, a note in its page
-    (`url` is then the uuid), a file the browser shows safely in a tab, any
-    other file saved (media serves it as an attachment)."""
+    """How the document opens: a link in its own tab, a note or a text file
+    in its page (`url` is then the uuid), a file the browser shows safely in
+    a tab, any other file saved (media serves it as an attachment)."""
     if doc['kind'] == 'link':
         return doc['url'], 'link'
     if doc['kind'] == 'note':
         return doc['uuid'], 'note'
+    if doc.get('format') in store.TEXT_FORMATS:
+        return doc['uuid'], 'text'
     return doc['url'], 'inline' if doc.get('mime') in media.INLINE_TYPES else 'download'
 
 
@@ -180,7 +182,9 @@ def card(uuid: str) -> Dict[str, Any]:
         'tags': tag_keys(env.get('tags') or []),
         'mime': doc.get('mime'), 'size': doc.get('size'),
         'original_name': env.get('original_name'), 'link': env.get('url'),
-        'open': {'url': url, 'how': how},
+        # A text file opens in its page; `file` is the file itself, to look
+        # at or to download
+        'open': dict({'url': url, 'how': how}, **({'file': doc['url']} if how == 'text' else {})),
         'digest': doc['digest'],
         # What the tab of the records linked reads it from (dms.links)
         'links': doc['uuid'],
