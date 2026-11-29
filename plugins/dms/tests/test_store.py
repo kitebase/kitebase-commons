@@ -856,3 +856,12 @@ def test_the_reindex_reads_again_only_what_it_lacks(app, containers, make_pdf):
     result = ok('dms_reindex', {})
     assert result['texts'] == 2 and 'texts read' in result['message']
     assert searched('delivery') == ['A'] and searched('shelving') == ['B']
+
+
+def test_the_format_is_the_extension_of_a_file_or_the_kind(app, containers):
+    upload('accounts', 'Scan 0001.PDF')
+    ok('dms_note_create', {'container': 'accounts', 'title': 'Memo', 'body': 'x'})
+    ok('dms_link_create', {'container': 'accounts', 'title': 'Site', 'url': 'https://example.com'})
+    with app.get_session() as s:
+        found = sorted(d.format for d in s.query(app.models['Document']))
+    assert found == ['link', 'note', 'pdf']

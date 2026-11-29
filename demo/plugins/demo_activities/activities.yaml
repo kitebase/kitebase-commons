@@ -32,7 +32,9 @@ views:
             help: Each message becomes a done activity of its record.
 
   # The history of the partner under the cursor, under the list: the form
-  # stays whole, and the history scrolls on its own however long it grows
+  # stays whole, and the history scrolls on its own however long it grows.
+  # In a tabs even alone, as in a form: the hook another plugin needs to put
+  # a sibling beside it
   partner_activities:
     type: plugin
     component: activities.timeline
@@ -59,27 +61,39 @@ pages:
 
   partner_list:
     panels:
-      - id: activities
+      - id: relations
         pos: bottom
         height: 320
         trigger: { event: row_click, pass: [id] }
-        $ref: views.partner_activities
+        type: tabs
+        tabs:
+          - id: activities
+            label: Activities
+            $ref: views.partner_activities
 
   customer_list:
     panels:
-      - id: activities
+      - id: relations
         pos: bottom
         height: 320
         trigger: { event: row_click, pass: [id] }
-        $ref: views.partner_activities
+        type: tabs
+        tabs:
+          - id: activities
+            label: Activities
+            $ref: views.partner_activities
 
   supplier_list:
     panels:
-      - id: activities
+      - id: relations
         pos: bottom
         height: 320
         trigger: { event: row_click, pass: [id] }
-        $ref: views.partner_activities
+        type: tabs
+        tabs:
+          - id: activities
+            label: Activities
+            $ref: views.partner_activities
 
   # What the user under the cursor has to do, for whoever reads every
   # activity: the generated list, with the agenda beside it

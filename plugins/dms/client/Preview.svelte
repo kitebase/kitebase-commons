@@ -4,6 +4,9 @@
   registerTranslations('it', {
     'No preview for this kind of file': 'Nessuna anteprima per questo tipo di file',
     'A note is read in its own page': 'Una nota si legge nella sua pagina',
+    'Loading...': 'Caricamento...',
+    'The file could not be read': 'Il file non si è potuto leggere',
+    'Only the beginning is shown': 'Si vede solo l\'inizio',
   });
 </script>
 
@@ -12,11 +15,16 @@
    * A look at the document beside its card. Registry ID: dms.preview, the
    * widget of the field that carries `{url, how}` (dms_card), as dms.open.
    * Only what the browser shows without running anything: a PDF in its
-   * viewer, an image; for anything else, a word. The file comes from its
-   * signed URL, as when it is opened.
+   * viewer, an image, a text file as plain text (its beginning, when long);
+   * for anything else, a word. The file comes from its signed URL, as when
+   * it is opened.
    */
   import { _ } from '$kitebase/i18n';
   import { mediaUrl } from '$kitebase/api/media';
+
+  // Read as text: what a person writes or a program exports
+  const TEXT = new Set(['txt', 'csv', 'md', 'json', 'xml', 'log', 'yaml', 'yml']);
+  const MAX_BYTES = 200_000;
 
   interface Props {
     value?: unknown;
@@ -28,6 +36,39 @@
   const how = $derived((value as { how?: string } | null)?.how);
   const src = $derived(how === 'inline' ? mediaUrl((value as { url?: string }).url) : null);
   const mime = $derived(String(record?.mime ?? ''));
+  const name = $derived(String(record?.original_name ?? ''));
+  const ext = $derived(name.includes('.') ? name.split('.').pop()!.toLowerCase() : '');
+  const textUrl = $derived(how !== 'note' && how !== 'link' && TEXT.has(ext)
+    ? mediaUrl((value as { url?: string } | null)?.url) : null);
+
+  let text = $state<string | null>(null);
+  let cut = $state(false);
+  let failed = $state(false);
+
+  /** UTF-8 when it is, the Windows encoding otherwise, as the server reads it. */
+  function decode(bytes: Uint8Array): string {
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+      return new TextDecoder('windows-1252').decode(bytes);
+    }
+  }
+
+  $effect(() => {
+    const url = textUrl;
+    text = null; cut = false; failed = false;
+    if (!url) return;
+    let gone = false;
+    fetch(url)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+      .then((buffer) => {
+        if (gone) return;
+        cut = buffer.byteLength > MAX_BYTES;
+        text = decode(new Uint8Array(buffer.slice(0, MAX_BYTES)));
+      })
+      .catch(() => { if (!gone) failed = true; });
+    return () => { gone = true; };
+  });
 </script>
 
 <div class="preview">
@@ -35,6 +76,17 @@
     <iframe {src} title={String(record?.title ?? '')}></iframe>
   {:else if src && mime.startsWith('image/')}
     <img {src} alt={String(record?.title ?? '')} />
+  {:else if textUrl}
+    {#if failed}
+      <p class="note">{_('The file could not be read')}</p>
+    {:else if text === null}
+      <p class="note">{_('Loading...')}</p>
+    {:else}
+      <div class="text">
+        {#if cut}<p class="note">{_('Only the beginning is shown')}</p>{/if}
+        <pre>{text}</pre>
+      </div>
+    {/if}
   {:else if how === 'note'}
     <p class="note">{_('A note is read in its own page')}</p>
   {:else}
@@ -56,4 +108,15 @@
   iframe { width: 100%; height: 100%; border: 0; background: var(--kb-bg); }
   img { max-width: 100%; max-height: 100%; object-fit: contain; }
   .note { margin: 1rem; color: var(--kb-text-subtle); font-size: 0.875rem; }
+  .text { width: 100%; height: 100%; overflow: auto; }
+  pre {
+    margin: 0;
+    padding: 0.75rem 1rem;
+    font-family: ui-monospace, monospace;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--kb-text);
+  }
 </style>

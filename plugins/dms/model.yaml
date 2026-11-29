@@ -147,6 +147,15 @@ tables:
         label: "Original name"
         editable: false
 
+      # What the document is at a glance, sorted and filtered like any
+      # column: the extension of a file (pdf, docx), or note, or link
+      - name: format
+        type: String
+        length: 10
+        index: True
+        label: "Format"
+        editable: false
+
       - name: mime
         type: String
         length: 100

@@ -235,6 +235,19 @@ Who sees what:
   without using the explorer.
 - From the card of a document, the tab Linked to shows the records the user
   reads, and Link to... offers the tables that take documents.
+- A document to link, and a record to link a document to, are chosen from a
+  list on the stack, with its search and filters, then only the role is asked.
+  Linking again says so, and what the role is now.
+- Beside a list, the fascicolo of the row clicked is a plugin component like
+  any other, `dms.record` with `props: {model: Partner}`: the demo puts it in a
+  tab of the panel that already shows the activities.
+- A title in the fascicolo opens the card of the document on the stack, as
+  beside the list of the documents; the icon at the end of the row opens the
+  file or the note. Whoever does not use the documents has no card: the title
+  opens the file.
+- A list may also open the fascicolo of its row on a page of its own, with a
+  command that calls `dms_record_open` (scope `row`): `dms_partners` declares it
+  on the lists of the partners.
 
 ## Endpoints
 
@@ -259,7 +272,8 @@ Who sees what:
 | `dms_record` | the fascicolo of a record (`model`, `id`): its documents the user sees, and what the user may do there |
 | `dms_record_link`, `dms_record_unlink` | link the document `uuid` (or the row `document_id`) to the record, with a `role`, or take it out |
 | `dms_record_upload` | a file from the record, through the upload route: into `container`, or the table's `upload_to`, then linked |
-| `dms_record_new`, `dms_record_pick` | the dialogs of the fascicolo: a file to upload, a document that exists to link |
+| `dms_record_new`, `dms_record_pick`, `dms_record_role` | the fascicolo's steps: the dialog of a file to upload; the list a document that exists is picked from; the role of the one picked |
+| `dms_record_open` | the command of a list: the fascicolo of its row (`table`, `id`) as a page on the stack |
 | `dms_document_links`, `dms_link_to` | the records a document (`uuid`) is linked to, and the dialog that links it to one |
 | `dms_link_targets` | the tables that take documents, with their roles |
 

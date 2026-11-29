@@ -28,14 +28,20 @@ pages:
 
     # The story of the row clicked, beside the list as beside the board
     panels: &opportunity_panels
-      - id: activities
+      # In a tabs even alone, as in a form: the hook another plugin needs
+      # to put a sibling beside the story
+      - id: relations
         pos: right
         width: 380
         trigger: { event: row_click, pass: [id] }
-        type: plugin
-        component: activities.timeline
-        props:
-          model: Opportunity
+        type: tabs
+        tabs:
+          - id: activities
+            label: Activities
+            type: plugin
+            component: activities.timeline
+            props:
+              model: Opportunity
 
   # A campaign and what it brought: the figures in the list, the
   # opportunities it is the origin of beside it, its activities below.

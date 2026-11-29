@@ -42,6 +42,21 @@ pages:
       type: plugin
       component: dms.note
 
+  # One document's card on the stack, as beside the list of the documents:
+  # what a title in a fascicolo opens
+  dms_document:
+    title: Document
+    content:
+      $ref: views.dms_card
+
+  # The fascicolo of a record on the stack, opened by a list's command
+  # (dms_record_open): the same component as the tab of a form
+  dms_record:
+    title: Documents
+    content:
+      type: plugin
+      component: dms.record
+
   # What a search by fields found (card.search: props filter and title)
   dms_search_results:
     title: Search results
@@ -214,7 +229,7 @@ views:
           endpoint: dms_reindex
     columns:
       - { field: title, title: Title }
-      - { field: kind, title: Format, width: 80 }
+      - { field: format, title: Format, width: 80 }
       - { field: type, title: Type, width: 110 }
       - { field: container_id, title: Container, width: 140 }
       - { field: size, title: Size, width: 90 }

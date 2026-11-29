@@ -193,6 +193,7 @@ def record(data: Dict[str, Any]) -> Dict[str, Any]:
                 'id': row.id, 'uuid': row.uuid, 'kind': row.kind, 'title': row.title,
                 'type': row.type, 'container_id': row.container_id,
                 'container': row.container.label or row.container_id, 'mime': row.mime,
+                'format': row.format,
                 'size': row.size, 'role': link.role,
                 'url': row.url if row.kind == 'link' else app.media.url(f'{store.ROOT}:{row.path}'),
                 'open': _open(row, app),
@@ -206,7 +207,10 @@ def record(data: Dict[str, Any]) -> Dict[str, Any]:
             # What the fascicolo offers: uploading needs a place to put the
             # file, linking one that exists needs the documents to choose from
             'can_upload': writable and bool(_upload_places(opts)),
-            'can_pick': writable and access.can('Document.read')}
+            'can_pick': writable and access.can('Document.read'),
+            # The card of a document is for whoever uses the documents; the
+            # others open the file itself
+            'can_card': access.can('Document.read')}
 
 
 def _open(row: Any, app: Any) -> Dict[str, Any]:
@@ -249,6 +253,19 @@ def _dialog(view_id: str, title: str, values: Dict[str, Any], roles: List[str],
     _role_field(view, roles)
     return {'action': 'form', 'title': title, 'view': view,
             'values': dict(defaults, **values), 'then': then}
+
+
+def open_record(data: Dict[str, Any]) -> Dict[str, Any]:
+    """The fascicolo of the row a list command names (`table`, `id`), as a
+    page on the stack: what the split beside the list shows, with room."""
+    model, record_id = data.get('table') or data.get('model'), data.get('id')
+    if record_id in (None, ''):
+        raise Invalid(_('Pick a row first'))
+    model, record_id = _record({'model': model, 'id': record_id})
+    _linkable(model)
+    check_readable(model, record_id)
+    return {'action': 'stack_push', 'panel': 'dms_record',
+            'props': {'model': model, 'id': record_id, 'heading': label(model, record_id)}}
 
 
 def upload_dialog(data: Dict[str, Any]) -> Dict[str, Any]:

@@ -22,3 +22,13 @@ views:
       - field: documents
         title: Docs
         width: 70
+    navigator:
+      commands:
+        # The fascicolo of the row on the stack, with room: the same as the
+        # tab of the form and the panel beside the list
+        - id: documents
+          label: Documents
+          help: The documents of this record, on a page of their own.
+          icon: folder-open
+          scope: row
+          endpoint: dms_record_open

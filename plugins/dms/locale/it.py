@@ -169,4 +169,6 @@ register_translations('it', {
     '{title} was already linked to {record}.': '{title} era già collegato a {record}.',
     '{title} was already linked to {record}: its role is now {role}.': '{title} era già collegato a {record}: ora il ruolo è {role}.',
     '{title} was already linked to {record}: it has no role now.': '{title} era già collegato a {record}: ora non ha un ruolo.',
+    'Pick a row first': 'Scegli prima una riga',
+    'The documents of this record, on a page of their own.': 'I documenti di questo record, in una pagina loro.',
 })

@@ -298,6 +298,13 @@ def dms_link_targets(data):
     return _ok(links.targets())
 
 
+@endpoint('dms_record_open', access=access.PER_TABLE)
+def dms_record_open(data):
+    """The command of a list: the fascicolo of its row (`table`, `id`) on the stack."""
+    from dms import links
+    return _ok(links.open_record(data))
+
+
 @endpoint('dms_record_new', access=access.PER_TABLE)
 def dms_record_new(data):
     """The dialog of a file uploaded from the record (`model`, `id`)."""

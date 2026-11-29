@@ -107,9 +107,20 @@ def row_values(store: fmt.Disk, found: fmt.Found) -> Dict[str, Any]:
         'title': str(env.get('title') or found.path.rsplit('/', 1)[-1])[:200],
         'type': env.get('type'), 'container_id': found.container, 'path': found.path,
         'url': env.get('url'), 'original_name': env.get('original_name'),
-        'mime': _mime(found), 'size': size, 'sha256': env.get('sha256'),
+        'mime': _mime(found), 'format': format_of(env, found.path),
+        'size': size, 'sha256': env.get('sha256'),
         'search_text': search_text(env),
     }
+
+
+def format_of(envelope: Dict[str, Any], path: str) -> Optional[str]:
+    """What a document is at a glance: a note, a link, or a file by the
+    extension it came with (the stored name may have lost it)."""
+    if envelope['kind'] != 'file':
+        return envelope['kind']
+    name = envelope.get('original_name') or path.rsplit('/', 1)[-1]
+    ext = Path(name).suffix.lstrip('.').lower()
+    return ext[:10] or None
 
 
 def search_text(envelope: Dict[str, Any]) -> Optional[str]:

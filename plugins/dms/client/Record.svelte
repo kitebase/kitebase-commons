@@ -9,6 +9,7 @@
     'Upload': 'Carica',
     'Link a document': 'Collega un documento',
     'Unlink': 'Scollega',
+    'Open': 'Apri',
     'Take this document out of the record? It stays where it is.':
       'Togliere questo documento dal record? Resta dove si trova.',
     'Error': 'Errore',
@@ -37,15 +38,17 @@
   import { applyResult } from '$kitebase/components/resultAction';
   import PanelPage from '$kitebase/components/PanelPage.svelte';
   import { stack as globalStack, type StackInstance } from '$kitebase/stack/stack.svelte';
-  import { FileText, Link2, Link2Off, NotebookPen, Paperclip, Upload } from '@lucide/svelte';
+  import { ExternalLink, FileText, Link2, Link2Off, NotebookPen, Paperclip, Upload } from '@lucide/svelte';
 
   interface Doc {
+    id: number;
     uuid: string;
     kind: 'file' | 'note' | 'link';
     title: string;
     type: string | null;
     container_id: string;
     container: string;
+    format: string | null;
     role: string | null;
     open: { url: string; how: 'link' | 'note' | 'inline' | 'download' };
     linked_at: string | null;
@@ -57,6 +60,7 @@
     writable: boolean;
     can_upload: boolean;
     can_pick: boolean;
+    can_card: boolean;
   }
 
   interface Props {
@@ -70,15 +74,19 @@
   let { model, recordId, trigger, onEvent }: Props = $props();
 
   const stack = getContext<StackInstance>('kb:stack') ?? globalStack;
+  // On the stack (dms_record_open) the page hands the table and the record in
+  // the trigger, with the record's name as the heading
+  const table = $derived(model ?? (trigger?.model as string | undefined));
+  const heading = $derived(trigger?.heading as string | undefined);
   const id = $derived(recordId ?? (trigger?.id as string | number | null | undefined));
-  const ready = $derived(!!model && id !== null && id !== undefined && id !== '');
+  const ready = $derived(!!table && id !== null && id !== undefined && id !== '');
 
   let data = $state<Fascicolo | null>(null);
   let error = $state<string | null>(null);
 
   async function load() {
     if (!ready) return;
-    const res = await api.endpoint('dms_record', { model, id });
+    const res = await api.endpoint('dms_record', { model: table, id });
     if (res.status === 'success') {
       data = res.data as Fascicolo;
       error = null;
@@ -88,7 +96,7 @@
   }
 
   $effect(() => {
-    void model; void id; void trigger;
+    void table; void id; void trigger;
     data = null;
     void load();
   });
@@ -99,7 +107,7 @@
   }
 
   async function command(op: string, title: string) {
-    const res = await api.endpoint(op, { model, id });
+    const res = await api.endpoint(op, { model: table, id });
     await applyResult(res, { title, stack, reload: changed });
     await load();
   }
@@ -107,7 +115,7 @@
   async function unlink(doc: Doc) {
     if (!(await msgbox.confirm(_('Take this document out of the record? It stays where it is.'),
                                doc.title))) return;
-    const res = await api.endpoint('dms_record_unlink', { model, id, uuid: doc.uuid });
+    const res = await api.endpoint('dms_record_unlink', { model: table, id, uuid: doc.uuid });
     if (res.status !== 'success') await applyResult(res, { title: doc.title, stack });
     changed();
   }
@@ -119,9 +127,15 @@
   }
 
   const openNote = (doc: Doc) => stack.push(PanelPage, { panelId: 'dms_note', uuid: doc.open.url });
+
+  // The card, as beside the list of the documents: read again on the way
+  // back, since a title, a type or a container may have changed there
+  const openCard = (doc: Doc) =>
+    stack.push(PanelPage, { panelId: 'dms_document', id: doc.id }, () => changed());
 </script>
 
 <div class="record">
+  {#if heading}<h2 class="heading">{heading}</h2>{/if}
   {#if !ready}
     <p class="note">{recordId === undefined ? _('Pick a row to see its documents')
                                             : _('Save the record to file its documents')}</p>
@@ -158,7 +172,9 @@
               {:else}<Paperclip size={15} />{/if}
             </span>
             <span class="main">
-              {#if doc.open.how === 'note'}
+              {#if data.can_card}
+                <button class="title" onclick={() => openCard(doc)}>{doc.title}</button>
+              {:else if doc.open.how === 'note'}
                 <button class="title" onclick={() => openNote(doc)}>{doc.title}</button>
               {:else if link}
                 <a class="title" href={link} target="_blank" rel="noopener noreferrer"
@@ -167,12 +183,23 @@
                 <span class="title">{doc.title}</span>
               {/if}
               <span class="meta">
+                {#if doc.format}<span class="format">{doc.format}</span>{/if}
                 {#if doc.role}<span class="role">{doc.role}</span>{/if}
                 <span>{doc.container}</span>
                 {#if doc.linked_at}<span>{doc.linked_at}</span>{/if}
                 {#if doc.linked_by}<span>{doc.linked_by}</span>{/if}
               </span>
             </span>
+            {#if data.can_card}
+              {#if doc.open.how === 'note'}
+                <button class="act" title={_('Open')} aria-label={_('Open')}
+                        onclick={() => openNote(doc)}><ExternalLink size={14} /></button>
+              {:else if link}
+                <a class="act" href={link} target="_blank" rel="noopener noreferrer"
+                   title={_('Open')} aria-label={_('Open')}
+                   download={doc.open.how === 'download' ? '' : undefined}><ExternalLink size={14} /></a>
+              {/if}
+            {/if}
             {#if data.writable}
               <button class="unlink" title={_('Unlink')} aria-label={_('Unlink')}
                       onclick={() => unlink(doc)}><Link2Off size={14} /></button>
@@ -193,6 +220,12 @@
   .note {
     color: var(--kb-text-subtle);
     font-size: 0.875rem;
+  }
+  .heading {
+    margin: 0 0 0.75rem;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--kb-text);
   }
   .error { color: var(--kb-danger); }
   .bar {
@@ -246,6 +279,11 @@
     color: var(--kb-text-subtle);
     font-size: 0.8rem;
   }
+  .format {
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    font-weight: 600;
+  }
   .role {
     display: inline-block;
     padding: 0 0.4rem;
@@ -253,6 +291,14 @@
     background: var(--kb-accent-subtle);
     color: var(--kb-accent);
   }
+  .act {
+    border: none;
+    background: none;
+    color: var(--kb-text-subtle);
+    cursor: pointer;
+    padding: 0.15rem;
+  }
+  .act:hover { color: var(--kb-accent); }
   .unlink {
     border: none;
     background: none;

@@ -25,14 +25,20 @@ pages:
         height: 320
         trigger: { event: row_click, pass: [id] }
         $ref: views.project_tasks
-      - id: activities
+      # In a tabs even alone, as in a form: the hook another plugin needs
+      # to put a sibling beside the story
+      - id: relations
         pos: right
         width: 380
         trigger: { event: row_click, pass: [id] }
-        type: plugin
-        component: activities.timeline
-        props:
-          model: Project
+        type: tabs
+        tabs:
+          - id: activities
+            label: Activities
+            type: plugin
+            component: activities.timeline
+            props:
+              model: Project
 
   # Every task of every project, closed ones included
   task_list:
@@ -48,14 +54,20 @@ pages:
           - Partner: {type: left, "on": "Task.assignee_id = Partner.id"}
         order_by: [Project.name, TaskStage.sequence, sequence]
     panels: &task_panels
-      - id: activities
+      # In a tabs even alone, as in a form: the hook another plugin needs
+      # to put a sibling beside the story
+      - id: relations
         pos: right
         width: 380
         trigger: { event: row_click, pass: [id] }
-        type: plugin
-        component: activities.timeline
-        props:
-          model: Task
+        type: tabs
+        tabs:
+          - id: activities
+            label: Activities
+            type: plugin
+            component: activities.timeline
+            props:
+              model: Task
 
   # The tasks of the person signed in, in every project: the partner the
   # user is (`User.partner_id`, in the login context). For a user linked to

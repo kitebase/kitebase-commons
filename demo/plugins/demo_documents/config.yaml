@@ -7,4 +7,4 @@ version: 0.0.1
 description: The documents of the demo's partners, through the DMS
 license: MIT
 author: "Claudio Driussi"
-depends_on: [demo_ui, dms_partners, demo_crm, demo_projects]
+depends_on: [demo_ui, dms_partners, demo_crm, demo_projects, demo_activities]

@@ -36,6 +36,109 @@ pages:
                 - type: plugin
                   component: dms.record
 
+  # The documents of the row clicked, beside its story: a tab in the panel
+  # the lists already have (demo_activities for the partners, crm and
+  # projects for the others)
+
+  partner_list:
+    panels:
+      - id: relations
+        tabs:
+          - id: documents
+            label: Documents
+            type: plugin
+            component: dms.record
+            props:
+              model: Partner
+
+  customer_list:
+    panels:
+      - id: relations
+        tabs:
+          - id: documents
+            label: Documents
+            type: plugin
+            component: dms.record
+            props:
+              model: Partner
+
+  supplier_list:
+    panels:
+      - id: relations
+        tabs:
+          - id: documents
+            label: Documents
+            type: plugin
+            component: dms.record
+            props:
+              model: Partner
+
+  opportunity_list:
+    panels:
+      - id: relations
+        tabs:
+          - id: documents
+            label: Documents
+            type: plugin
+            component: dms.record
+            props:
+              model: Opportunity
+
+  opportunity_board:
+    panels:
+      - id: relations
+        tabs:
+          - id: documents
+            label: Documents
+            type: plugin
+            component: dms.record
+            props:
+              model: Opportunity
+
+  project_list:
+    panels:
+      - id: relations
+        tabs:
+          - id: documents
+            label: Documents
+            type: plugin
+            component: dms.record
+            props:
+              model: Project
+
+  task_list:
+    panels:
+      - id: relations
+        tabs:
+          - id: documents
+            label: Documents
+            type: plugin
+            component: dms.record
+            props:
+              model: Task
+
+  my_tasks:
+    panels:
+      - id: relations
+        tabs:
+          - id: documents
+            label: Documents
+            type: plugin
+            component: dms.record
+            props:
+              model: Task
+
+  task_board:
+    panels:
+      - id: relations
+        tabs:
+          - id: documents
+            label: Documents
+            type: plugin
+            component: dms.record
+            props:
+              model: Task
+
 views:
 
   opportunity_table:
@@ -43,9 +146,41 @@ views:
       - field: documents
         title: Docs
         width: 70
+    navigator:
+      commands:
+        # The fascicolo of the row on the stack, with room: the same as the
+        # tab of the form and the panel beside the list
+        - id: documents
+          label: Documents
+          help: The documents of this record, on a page of their own.
+          icon: folder-open
+          scope: row
+          endpoint: dms_record_open
 
   project_table:
     columns:
       - field: documents
         title: Docs
         width: 70
+    navigator:
+      commands:
+        # The fascicolo of the row on the stack, with room: the same as the
+        # tab of the form and the panel beside the list
+        - id: documents
+          label: Documents
+          help: The documents of this record, on a page of their own.
+          icon: folder-open
+          scope: row
+          endpoint: dms_record_open
+
+  task_table:
+    navigator:
+      commands:
+        # The fascicolo of the row on the stack, with room: the same as the
+        # tab of the form and the panel beside the list
+        - id: documents
+          label: Documents
+          help: The documents of this record, on a page of their own.
+          icon: folder-open
+          scope: row
+          endpoint: dms_record_open

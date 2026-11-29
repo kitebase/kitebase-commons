@@ -120,7 +120,8 @@ def test_who_does_not_use_the_documents_reads_the_open_ones(world):
         ok('dms_record_link', {'uuid': world[key], 'model': 'Case', 'id': 1})
     reply = ok('dms_record', {'model': 'Case', 'id': 1}, VIEWER)
     assert [d['title'] for d in reply['documents']] == ['Invoice 12']
-    assert reply['writable'] is False
+    assert reply['writable'] is False and reply['can_card'] is False
+    assert ok('dms_record', {'model': 'Case', 'id': 1}, USER + CLERK)['can_card'] is True
     refused('dms_get', {'uuid': world['invoice']}, VIEWER)
 
 
@@ -304,3 +305,12 @@ def _row_id(uuid):
     app = kitebase.utils.get_app()
     with app.get_session() as s:
         return s.query(app.models['Document'].id).filter_by(uuid=uuid).scalar()
+
+
+def test_a_list_command_opens_the_fascicolo_on_the_stack(world):
+    page = ok('dms_record_open', {'table': 'Case', 'id': 1}, VIEWER)
+    assert page == {'action': 'stack_push', 'panel': 'dms_record',
+                    'props': {'model': 'Case', 'id': '1', 'heading': 'Rossi'}}
+    assert 'Pick a row' in refused('dms_record_open', {'table': 'Case'})['message']
+    refused('dms_record_open', {'table': 'Memo', 'id': 1})
+    refused('dms_record_open', {'table': 'Case', 'id': 1}, USER)
