@@ -87,10 +87,6 @@ for printing that is an operation in itself: checked before the loop, and the
 Print button does not offer the report to whoever lacks it. `table` says where a
 report is offered, not what it reads.
 
-The design, point by point, is in the Kitebase workspace documentation
-(`docs/pending/reporting.md`, and `docs/pending/media.md` for files and
-resources).
-
 ### The standard header
 
 `andrep/` here holds `standard_header` and `standard_header_landscape`: the
