@@ -1,0 +1,20 @@
+pages:
+
+  taxcode_form:
+    content:
+      layout:
+        - id: identity
+          columns:
+            - id: main
+              fields:
+                - name: nature
+                  widget: combobox
+                  $after: rate
+                  width: 40%
+
+  taxcode_list:
+    content:
+      columns:
+        - field: nature
+          title: Nature
+          width: 90

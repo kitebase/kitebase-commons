@@ -1,0 +1,30 @@
+# The codes in the forms of products, merged by the ids products declares.
+
+pages:
+
+  product_form:
+    content:
+      layout:
+        - id: taxes
+          type: section
+          label: Taxes
+          columns:
+            - id: main
+              fields:
+                - name: sale_tax_id
+                  width: 50%
+                - name: purchase_tax_id
+                  width: 50%
+
+  productcategory_form:
+    content:
+      layout:
+        - id: defaults
+          columns:
+            - id: main
+              fields:
+                - filler:
+                - name: sale_tax_id
+                  width: 50%
+                - name: purchase_tax_id
+                  width: 50%

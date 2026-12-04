@@ -1,0 +1,7 @@
+# Translations of the guide, kept in step with the English by `kitebase sync-help`.
+# Translate the value under the language; an empty one shows the English.
+# `en_old` is the English the translation was made on: review it, then remove the line.
+
+tables.TaxCode.columns.nature:
+  en: The nature the electronic invoice asks of a line taxed at zero, N1 to N7.
+  it: 'La natura che la fattura elettronica chiede a una riga con aliquota zero, da N1 a N7.'

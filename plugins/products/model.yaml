@@ -1,0 +1,182 @@
+# The base ring of the products: what every consumer computes on, and nothing
+# a single consumer reads. A property of one consumer (made in house, tracked
+# in stock, billed by the hour) is a nullable column that consumer's plugin
+# adds here with the deep merge, next to the mechanism that reads it.
+
+tables:
+
+  # A unit a quantity is counted in. Its code is what people type and what an
+  # import matches; `decimals` is how finely a quantity in it is counted.
+  UoM:
+    name: uoms
+    label: "Unit of measure"
+    help: |
+      A unit quantities are counted in: pieces, kilograms, hours. The code is
+      what is typed and printed; the decimals say how finely a quantity in it
+      is counted.
+    tags: [reference]
+    code_field: code
+    columns:
+      - name: id
+        type: ID
+
+      - name: code
+        type: UpperCode
+        length: 10
+        unique: true
+        nullable: false
+        label: "Code"
+
+      - name: name
+        type: Name
+        label: "Name"
+
+      - name: decimals
+        type: Integer
+        default: 0
+        nullable: false
+        label: "Decimals"
+        help: "How many decimals a quantity in this unit has: 0 for pieces, 3 for kilograms."
+
+  # A tree: each category may sit under another, and a filter on a category
+  # asks for its branch (`under`). One category per product, because a sum by
+  # group wants each product in one group only; more ways of grouping are
+  # tags, or columns an application declares.
+  ProductCategory:
+    name: product_categories
+    label: "Product category"
+    help: |
+      Where a product sits in the classification, a tree: a filter on a
+      category takes its whole branch. The units filled in here are proposed
+      to a new product of the category.
+    tags: [reference]
+    tree: parent_id
+    code_field: code
+    display_field: full_name
+    columns:
+      - name: id
+        type: ID
+
+      - name: code
+        type: Code
+        unique: true
+        nullable: false
+        label: "Code"
+
+      - name: name
+        type: Description
+        label: "Name"
+
+      - name: parent_id
+        label: "Parent"
+        help: "The category this one sits under; empty for a root."
+        foreign_key:
+          target: ProductCategory.id
+          relation: parent
+          backref: children
+
+      # The path of names from the root, "Paper / Coated": what a combobox
+      # shows and a search matches. Kept on every write (paths.py), the
+      # branch's too when a node is renamed or moved.
+      - name: full_name
+        type: String
+        length: 255
+        editable: false
+        label: "Category"
+
+      # Proposed to a new product of the category (products_category_defaults)
+      - name: uom_id
+        label: "Unit"
+        foreign_key:
+          target: UoM.id
+          relation: uom
+          backref: categories
+
+      - name: alt_uom_id
+        label: "Alternative unit"
+        foreign_key:
+          target: UoM.id
+          relation: alt_uom
+          backref: categories_alt
+
+      - name: alt_factor
+        type: Numeric
+        precision: 15
+        scale: 6
+        label: "Factor"
+        help: "How many units one alternative unit is worth."
+
+  Product:
+    name: products
+    label: "Product"
+    help: |
+      What is sold or bought, goods or a service. The code is what people
+      type and print; every document points at the product, never at its
+      code, so a code can be changed.
+    tags: [master]
+    mixins: [TimeStamp, Archivable]
+    code_field: code
+    columns:
+      - name: id
+        type: ID
+
+      - name: code
+        type: Code
+        unique: true
+        nullable: false
+        label: "Code"
+
+      - name: name
+        type: Name
+        label: "Name"
+
+      - name: description
+        type: Text
+        label: "Description"
+
+      # `goods` | `service`: a closed set owned by the code, the one
+      # discriminator every consumer reads. It says what is counted, not what
+      # is allowed: whether stock may go negative is the warehouse's call.
+      # Write the test on the goods side, so a kind added later falls where
+      # the rules written before it expect.
+      - name: kind
+        type: ShortStr
+        default: "'goods'"
+        nullable: false
+        label: "Kind"
+        choices:
+          - { value: goods, label: Goods }
+          - { value: service, label: Service }
+
+      - name: category_id
+        label: "Category"
+        index: true
+        foreign_key:
+          target: ProductCategory.id
+          relation: category
+          backref: products
+
+      # Everything that is summed or valued lives in this unit: quantity,
+      # stock, cost, price. The alternative is only how a line was written.
+      - name: uom_id
+        label: "Unit"
+        foreign_key:
+          target: UoM.id
+          relation: uom
+          backref: products
+
+      # One alternative unit with its factor, in one direction only:
+      # 1 alternative unit = `alt_factor` units (1 ream = 500 sheets).
+      - name: alt_uom_id
+        label: "Alternative unit"
+        foreign_key:
+          target: UoM.id
+          relation: alt_uom
+          backref: products_alt
+
+      - name: alt_factor
+        type: Numeric
+        precision: 15
+        scale: 6
+        label: "Factor"
+        help: "How many units one alternative unit is worth: 500 when a ream holds 500 sheets."

@@ -1,0 +1,9 @@
+# The catalogue of the demo: the products plugin with the Italian tax codes,
+# a small stationery shop to filter by branch, and the menu that surfaces it.
+# The plugins are menu-silent like the rest of the commons.
+name: demo_products
+version: 0.0.1
+description: A small stationery catalogue, through the products and taxes plugins
+license: MIT
+author: "Claudio Driussi"
+depends_on: [demo_ui, products, taxes_products, taxes_it]

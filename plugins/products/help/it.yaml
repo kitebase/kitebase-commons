@@ -1,0 +1,57 @@
+# Translations of the guide, kept in step with the English by `kitebase sync-help`.
+# Translate the value under the language; an empty one shows the English.
+# `en_old` is the English the translation was made on: review it, then remove the line.
+
+tables.UoM:
+  en: |-
+    A unit quantities are counted in: pieces, kilograms, hours. The code is
+    what is typed and printed; the decimals say how finely a quantity in it
+    is counted.
+  it: |-
+    Un'unità in cui si contano le quantità: pezzi, chili, ore. Il codice è
+    ciò che si digita e si stampa; i decimali dicono con che finezza si conta
+    una quantità in quell'unità.
+
+tables.UoM.columns.decimals:
+  en: 'How many decimals a quantity in this unit has: 0 for pieces, 3 for kilograms.'
+  it: 'Quanti decimali ha una quantità in questa unità: 0 per i pezzi, 3 per i chili.'
+
+tables.ProductCategory:
+  en: |-
+    Where a product sits in the classification, a tree: a filter on a
+    category takes its whole branch. The units filled in here are proposed
+    to a new product of the category.
+  it: |-
+    Dove sta un prodotto nella classificazione, un albero: un filtro su una
+    categoria ne prende tutto il ramo. Le unità indicate qui si propongono ai
+    nuovi prodotti della categoria.
+
+tables.ProductCategory.columns.parent_id:
+  en: The category this one sits under; empty for a root.
+  it: La categoria sotto cui sta questa; vuota per una radice.
+
+tables.ProductCategory.columns.alt_factor:
+  en: How many units one alternative unit is worth.
+  it: 'Quante unità vale un''unità alternativa.'
+
+tables.Product:
+  en: |-
+    What is sold or bought, goods or a service. The code is what people
+    type and print; every document points at the product, never at its
+    code, so a code can be changed.
+  it: |-
+    Ciò che si vende o si compra, un bene o un servizio. Il codice è ciò che
+    si digita e si stampa; ogni documento punta al prodotto, mai al suo
+    codice, quindi un codice si può cambiare.
+
+tables.Product.columns.alt_factor:
+  en: 'How many units one alternative unit is worth: 500 when a ream holds 500 sheets.'
+  it: 'Quante unità vale un''unità alternativa: 500 se una risma ha 500 fogli.'
+
+pages.product_list:
+  en: The products. Filter on the category with "is under" to take a whole branch of the tree.
+  it: 'I prodotti. Filtra la categoria con "è sotto" per prendere un ramo intero dell''albero.'
+
+pages.productcategory_list:
+  en: The categories, each with the path that says where it sits in the tree. The units filled in are proposed to the new products of the category.
+  it: 'Le categorie, ognuna col percorso che dice dove sta nell''albero. Le unità indicate si propongono ai nuovi prodotti della categoria.'

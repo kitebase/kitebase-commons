@@ -1,0 +1,35 @@
+# Two defaults, since sales and purchases may differ. A code on the product is
+# where a line starts from; the regime of the partner and of the document may
+# change it, and that is the documents' business.
+
+tables:
+
+  Product:
+    columns:
+      - name: sale_tax_id
+        label: "Sales tax"
+        foreign_key:
+          target: TaxCode.id
+          relation: sale_tax
+          backref: products_sale
+      - name: purchase_tax_id
+        label: "Purchase tax"
+        foreign_key:
+          target: TaxCode.id
+          relation: purchase_tax
+          backref: products_purchase
+
+  ProductCategory:
+    columns:
+      - name: sale_tax_id
+        label: "Sales tax"
+        foreign_key:
+          target: TaxCode.id
+          relation: sale_tax
+          backref: categories_sale
+      - name: purchase_tax_id
+        label: "Purchase tax"
+        foreign_key:
+          target: TaxCode.id
+          relation: purchase_tax
+          backref: categories_purchase

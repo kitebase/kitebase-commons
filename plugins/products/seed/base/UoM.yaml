@@ -1,0 +1,9 @@
+- { code: PCS, name: Piece, decimals: 0 }
+- { code: BOX, name: Box, decimals: 0 }
+- { code: KG, name: Kilogram, decimals: 3 }
+- { code: G, name: Gram, decimals: 0 }
+- { code: M, name: Metre, decimals: 2 }
+- { code: M2, name: Square metre, decimals: 2 }
+- { code: M3, name: Cubic metre, decimals: 3 }
+- { code: L, name: Litre, decimals: 3 }
+- { code: H, name: Hour, decimals: 2 }

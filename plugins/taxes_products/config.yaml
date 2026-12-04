@@ -1,0 +1,12 @@
+# The tax codes of a product: a bridge between two plugins that do not know
+# each other. A product and its category get a default code for sales and one
+# for purchases; a category proposes them to its products, as it does its
+# units. Which code a line ends up with is decided when a document computes
+# it, from these defaults and the regime of the partner.
+name: taxes_products
+version: 0.0.1
+description: Default tax codes on products and their categories
+license: MIT
+author: "Claudio Driussi"
+url: https://claudiodriussi.it
+depends_on: [taxes, products]

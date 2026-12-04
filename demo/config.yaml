@@ -23,7 +23,8 @@ author: "Claudio Driussi"
 # domain names a role code.
 plugins:
   - path: ../plugins
-    include: [office, persons, partners, activities, crm, projects, dms_partners]
+    include: [office, persons, partners, activities, crm, projects, dms_partners,
+              products, taxes_products, taxes_it]
   - plugins
 
 # db engine for sqlalchemy

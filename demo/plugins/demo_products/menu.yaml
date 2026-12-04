@@ -1,0 +1,7 @@
+# Catalogue: the products first, then what they are classified and counted by.
+menu_items:
+  catalog:            { label: Catalogue,          icon: package,  order: 25 }
+  products:           { label: Products,           icon: box,      parent: catalog, order: 10, action: stack_push, panel: product_list }
+  product_categories: { label: Product categories, icon: network,  parent: catalog, order: 20, action: stack_push, panel: productcategory_list }
+  uoms:               { label: Units of measure,   icon: ruler,    parent: catalog, order: 30, action: stack_push, panel: uom_list }
+  tax_codes:          { label: Tax codes,          icon: percent,  parent: catalog, order: 40, action: stack_push, panel: taxcode_list }

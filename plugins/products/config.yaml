@@ -1,0 +1,13 @@
+# Products: what a business sells and buys, as one table every process points
+# at. The base only: identity and code, kind, unit of measure with one
+# alternative, and a category in a tree. Prices, taxes, stock and the rest
+# belong to the plugins that use them, which add their columns here.
+#
+# See README.md.
+name: products
+version: 0.0.1
+description: Products, their units of measure and a tree of categories
+license: MIT
+author: "Claudio Driussi"
+url: https://claudiodriussi.it
+depends_on: [common]

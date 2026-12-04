@@ -1,0 +1,11 @@
+# A tree two levels deep, born with the table: filter the products on Paper
+# with "is under" and the copy paper comes along with the card.
+- { id: 1, code: PAPER, name: Paper, uom_id.code: PCS, sale_tax_id.code: '22', purchase_tax_id.code: '22' }
+- { code: COPY, name: Copy paper, parent_id: 1, uom_id.code: PCS, alt_uom_id.code: BOX, alt_factor: 2500,
+    sale_tax_id.code: '22', purchase_tax_id.code: '22' }
+- { code: CARD, name: Card, parent_id: 1, uom_id.code: PCS, sale_tax_id.code: '22', purchase_tax_id.code: '22' }
+- { id: 2, code: WRITE, name: Writing, uom_id.code: PCS, sale_tax_id.code: '22', purchase_tax_id.code: '22' }
+- { code: PENS, name: Pens, parent_id: 2, uom_id.code: PCS, alt_uom_id.code: BOX, alt_factor: 12,
+    sale_tax_id.code: '22', purchase_tax_id.code: '22' }
+- { code: MARK, name: Markers, parent_id: 2, uom_id.code: PCS, sale_tax_id.code: '22', purchase_tax_id.code: '22' }
+- { code: SERV, name: Services, uom_id.code: H, sale_tax_id.code: '22', purchase_tax_id.code: '22' }

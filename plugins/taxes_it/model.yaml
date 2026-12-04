@@ -1,0 +1,34 @@
+tables:
+
+  TaxCode:
+    columns:
+      # The nature of the electronic invoice (FatturaPA), required on a line
+      # taxed at zero. Bound to the category, not in place of it: the category
+      # is what any rule reads, the nature what the invoice says.
+      - name: nature
+        type: ShortStr
+        length: 5
+        label: "Nature"
+        help: "The nature the electronic invoice asks of a line taxed at zero, N1 to N7."
+        choices:
+          - { value: N1, label: "N1 Excluded (art. 15)" }
+          - { value: N2.1, label: "N2.1 Not subject (art. 7 to 7-septies)" }
+          - { value: N2.2, label: "N2.2 Not subject, other cases" }
+          - { value: N3.1, label: "N3.1 Non-taxable, exports" }
+          - { value: N3.2, label: "N3.2 Non-taxable, intra-community supplies" }
+          - { value: N3.3, label: "N3.3 Non-taxable, supplies to San Marino" }
+          - { value: N3.4, label: "N3.4 Non-taxable, treated as exports" }
+          - { value: N3.5, label: "N3.5 Non-taxable, declarations of intent" }
+          - { value: N3.6, label: "N3.6 Non-taxable, other cases" }
+          - { value: N4, label: "N4 Exempt" }
+          - { value: N5, label: "N5 Margin scheme" }
+          - { value: N6.1, label: "N6.1 Reverse charge, scrap" }
+          - { value: N6.2, label: "N6.2 Reverse charge, gold and silver" }
+          - { value: N6.3, label: "N6.3 Reverse charge, subcontracting in construction" }
+          - { value: N6.4, label: "N6.4 Reverse charge, buildings" }
+          - { value: N6.5, label: "N6.5 Reverse charge, mobile phones" }
+          - { value: N6.6, label: "N6.6 Reverse charge, electronic products" }
+          - { value: N6.7, label: "N6.7 Reverse charge, construction services" }
+          - { value: N6.8, label: "N6.8 Reverse charge, energy sector" }
+          - { value: N6.9, label: "N6.9 Reverse charge, other cases" }
+          - { value: N7, label: "N7 VAT paid in another EU state" }

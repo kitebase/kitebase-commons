@@ -1,0 +1,14 @@
+- { code: CP-A4-80, name: Copy paper A4 80 g, category_id.code: COPY, uom_id.code: PCS,
+    alt_uom_id.code: BOX, alt_factor: 2500, sale_tax_id.code: '22', purchase_tax_id.code: '22' }
+- { code: CP-A3-80, name: Copy paper A3 80 g, category_id.code: COPY, uom_id.code: PCS,
+    alt_uom_id.code: BOX, alt_factor: 1250, sale_tax_id.code: '22', purchase_tax_id.code: '22' }
+- { code: CD-A4-200, name: Card A4 200 g, category_id.code: CARD, uom_id.code: PCS,
+    sale_tax_id.code: '22', purchase_tax_id.code: '22' }
+- { code: PN-BLUE, name: Ballpoint pen blue, category_id.code: PENS, uom_id.code: PCS,
+    alt_uom_id.code: BOX, alt_factor: 12, sale_tax_id.code: '22', purchase_tax_id.code: '22' }
+- { code: PN-RED, name: Ballpoint pen red, category_id.code: PENS, uom_id.code: PCS,
+    alt_uom_id.code: BOX, alt_factor: 12, sale_tax_id.code: '22', purchase_tax_id.code: '22' }
+- { code: MK-YEL, name: Highlighter yellow, category_id.code: MARK, uom_id.code: PCS,
+    sale_tax_id.code: '22', purchase_tax_id.code: '22' }
+- { code: SV-BIND, name: Binding service, kind: service, category_id.code: SERV, uom_id.code: H,
+    sale_tax_id.code: '22', purchase_tax_id.code: '22' }

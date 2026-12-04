@@ -1,0 +1,61 @@
+tables:
+
+  # A tax code is not a number: a rate, a category every country shares, and
+  # the article that explains why a line is not taxed. Archived when it falls
+  # out of use: the documents that carry it keep it.
+  TaxCode:
+    name: tax_codes
+    label: "Tax code"
+    help: |
+      A code a line is taxed with: its rate, its category, and for a line not
+      taxed the legal reference that says why, printed in its place.
+    tags: [reference]
+    mixins: [Archivable]
+    code_field: code
+    columns:
+      - name: id
+        type: ID
+
+      - name: code
+        type: UpperCode
+        length: 10
+        unique: true
+        nullable: false
+        label: "Code"
+
+      - name: name
+        type: Name
+        label: "Name"
+
+      - name: rate
+        type: Percent
+        default: 0
+        nullable: false
+        label: "Rate"
+
+      # The closed set of the European standard EN 16931 (UBL, Peppol): the
+      # concepts hold everywhere, and whoever exchanges invoices finds the
+      # codes ready. Write a rule on the side of `S`, the standard rate: a
+      # regime maps the taxed lines and leaves the others as they are.
+      - name: category
+        type: ShortStr
+        length: 2
+        default: "'S'"
+        nullable: false
+        label: "Category"
+        choices:
+          - { value: S, label: Standard rate }
+          - { value: Z, label: Zero rated }
+          - { value: E, label: Exempt }
+          - { value: AE, label: Reverse charge }
+          - { value: K, label: Intra-community supply }
+          - { value: G, label: Export }
+          - { value: O, label: Outside the scope }
+
+      # Asked of an exempt line by the VAT directive (art. 226) and by most
+      # laws: the article that explains it, printed instead of the name.
+      - name: legal_reference
+        type: String
+        length: 255
+        label: "Legal reference"
+        help: "Why a line with this code is not taxed: the article that says so, printed in place of the name."

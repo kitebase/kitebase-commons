@@ -1,0 +1,57 @@
+# The pages of the tax codes. Menu-silent like the rest of the commons.
+
+pages:
+
+  taxcode_list:
+    title: Tax codes
+    help: The codes a line is taxed with. A code out of use is archived, and the documents that carry it keep it.
+    content:
+      type: table
+      source:
+        model: TaxCode
+        order_by: [code]
+      columns:
+        - field: code
+          title: Code
+          width: 100
+        - field: name
+          title: Name
+        - field: rate
+          title: Rate
+          width: 90
+        - field: category
+          title: Category
+          width: 160
+      navigator:
+        commands:
+          - id: archive
+            label: Archive
+            scope: global
+            key: a
+            endpoint: archivable
+
+  taxcode_form:
+    title: Tax code
+    content:
+      type: form
+      source:
+        model: TaxCode
+        id: $props.id
+      layout:
+        - id: identity
+          type: section
+          columns:
+            - id: main
+              fields:
+                - name: code
+                  width: 20%
+                - name: name
+                  width: 80%
+                - name: category
+                  widget: combobox
+                  width: 40%
+                - name: rate
+                  width: 20%
+                - filler:
+                - name: legal_reference
+                  width: 100%

@@ -1,0 +1,20 @@
+# Translations of the guide, kept in step with the English by `kitebase sync-help`.
+# Translate the value under the language; an empty one shows the English.
+# `en_old` is the English the translation was made on: review it, then remove the line.
+
+tables.TaxCode:
+  en: |-
+    A code a line is taxed with: its rate, its category, and for a line not
+    taxed the legal reference that says why, printed in its place.
+  it: |-
+    Un codice con cui si tassa una riga: la sua aliquota, la sua categoria e, per
+    una riga non tassata, il riferimento normativo che dice perché, stampato al
+    suo posto.
+
+tables.TaxCode.columns.legal_reference:
+  en: 'Why a line with this code is not taxed: the article that says so, printed in place of the name.'
+  it: 'Perché una riga con questo codice non è tassata: l''articolo che lo dice, stampato al posto del nome.'
+
+pages.taxcode_list:
+  en: The codes a line is taxed with. A code out of use is archived, and the documents that carry it keep it.
+  it: 'I codici con cui si tassano le righe. Un codice non più in uso si archivia, e i documenti che lo portano lo tengono.'

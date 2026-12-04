@@ -1,0 +1,148 @@
+# The pages of the products. Menu-silent like the rest of the commons: where
+# the lists surface is the application's call. Lowercase `{model}_form`, so
+# each is the form its lists open.
+
+pages:
+
+  # Every product, archived ones left out by the Archivable behavior. A rule
+  # on the category with "is under" takes a whole branch.
+  product_list:
+    title: Products
+    help: The products. Filter on the category with "is under" to take a whole branch of the tree.
+    content:
+      $ref: views.product_table
+      source:
+        model: Product
+        joins:
+          - ProductCategory: {type: left, "on": "Product.category_id = ProductCategory.id"}
+          - UoM: {type: left, "on": "Product.uom_id = UoM.id"}
+        order_by: [code]
+
+  # The tree as a list: the path of names says where each category sits
+  productcategory_list:
+    title: Product categories
+    help: The categories, each with the path that says where it sits in the tree. The units filled in are proposed to the new products of the category.
+    content:
+      type: table
+      source:
+        model: ProductCategory
+        joins:
+          - UoM: {type: left, "on": "ProductCategory.uom_id = UoM.id"}
+        order_by: [full_name]
+      columns:
+        - field: full_name
+          title: Category
+        - field: code
+          title: Code
+          width: 120
+        - field: UoM.code as unit
+          title: Unit
+          width: 110
+
+  # The category comes first: choosing it proposes the units (and what other
+  # plugins register) to a new product, and fills the empty ones of a saved one.
+  product_form:
+    title: Product
+    content:
+      type: form
+      source:
+        model: Product
+        id: $props.id
+      layout:
+        - id: identity
+          type: section
+          columns:
+            - id: main
+              fields:
+                - name: code
+                  width: 25%
+                - name: name
+                  width: 75%
+                - name: category_id
+                  width: 50%
+                  on_change:
+                    endpoint: products_category_defaults
+                    pass: [id, category_id]
+                - name: kind
+                  widget: combobox
+                  width: 25%
+                - filler:
+                - name: description
+                  widget: textarea
+                  width: 100%
+        - id: units
+          type: section
+          label: Units
+          columns:
+            - id: main
+              fields:
+                - name: uom_id
+                  width: 25%
+                - name: alt_uom_id
+                  width: 25%
+                - name: alt_factor
+                  width: 25%
+
+  productcategory_form:
+    title: Product category
+    content:
+      type: form
+      source:
+        model: ProductCategory
+        id: $props.id
+      layout:
+        - id: identity
+          type: section
+          columns:
+            - id: main
+              fields:
+                - name: code
+                  width: 25%
+                - name: name
+                  width: 75%
+                - name: parent_id
+                  width: 50%
+                - name: full_name
+                  width: 50%
+        - id: defaults
+          type: section
+          label: Proposed to its products
+          columns:
+            - id: main
+              fields:
+                - name: uom_id
+                  width: 25%
+                - name: alt_uom_id
+                  width: 25%
+                - name: alt_factor
+                  width: 25%
+
+views:
+
+  # The list of products, which an application's lists take with $ref, each
+  # with its own `source`: joined to ProductCategory and UoM, as product_list
+  # is, for the category and the unit. Other plugins add their columns and
+  # commands here.
+  product_table:
+    type: table
+    columns:
+      - field: code
+        title: Code
+        width: 140
+      - field: name
+        title: Name
+      - field: ProductCategory.full_name as category
+        title: Category
+      - field: kind
+        title: Kind
+        width: 100
+      - field: UoM.code as unit
+        title: Unit
+        width: 90
+    navigator:
+      commands:
+        - id: archive
+          label: Archive
+          scope: global
+          key: a
+          endpoint: archivable

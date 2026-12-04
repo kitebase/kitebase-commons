@@ -1,0 +1,13 @@
+# Taxes: the codes a line is taxed with. The base only: a code, its rate, its
+# category and the legal reference that explains an exemption. What a
+# country adds (Italy's nature of a zero-rated line), how a code reaches a
+# line, and the regimes that change it are other plugins.
+#
+# See README.md.
+name: taxes
+version: 0.0.1
+description: Tax codes, with a rate, a category and the legal reference of an exemption
+license: MIT
+author: "Claudio Driussi"
+url: https://claudiodriussi.it
+depends_on: [common]
