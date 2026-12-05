@@ -72,7 +72,7 @@ dms:
 
 api:
   prefix: "kitebase"
-  port: 8303           # devtest 8300, demo 8302
+  port: 8302           # devtest 8300; the demos of the commons from 8301, apps from 8401
 
 client:
   role: app

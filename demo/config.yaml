@@ -41,7 +41,7 @@ media:
 # API configuration
 api:
   prefix: "kitebase"
-  port: 8302           # devtest 8300, artmob 8301, demo 8302
+  port: 8301           # devtest 8300; the demos of the commons from 8301, apps from 8401
 
 # What kitebase is here: the application itself, so its client owns "/" and logs
 # people in (kitebase.clientui). An admin of a host would say `role: admin`.

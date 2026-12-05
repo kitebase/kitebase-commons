@@ -1,7 +1,7 @@
 # documents: the DMS on its own, with its own virtual environment.
 #
 #   uv sync                  create .venv and install
-#   uv run server_fastapi.py the server, on port 8303
+#   uv run server_fastapi.py the server, on port 8302
 #
 # It runs against the kitebase checkout beside it, editable. Outside the
 # workspace the path below does not resolve: point it at a tag of the kitebase

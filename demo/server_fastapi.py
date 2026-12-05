@@ -52,7 +52,7 @@ srv.serve_client_fastapi(app, os.path.dirname(os.path.abspath(__file__)), plugin
 if __name__ == "__main__":
     import uvicorn
 
-    port = plugins.config.get("api", {}).get("port", 8302)
+    port = plugins.config.get("api", {}).get("port", 8301)
     print(f"\n🚀 Kitebase commons demo on port {port}")
     print(f"📖 OpenAPI docs: http://localhost:{port}/docs\n")
     uvicorn.run(app, host="0.0.0.0", port=port, log_level="info")

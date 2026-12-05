@@ -49,6 +49,6 @@ srv.serve_client_flask(app, os.path.dirname(os.path.abspath(__file__)), plugins.
 
 
 if __name__ == "__main__":
-    port = plugins.config.get("api", {}).get("port", 8302)
+    port = plugins.config.get("api", {}).get("port", 8301)
     print(f"\n🚀 Kitebase commons demo (Flask) on port {port}\n")
     app.run(host="0.0.0.0", port=port)

@@ -77,7 +77,7 @@ point the source in `pyproject.toml` at a tag of the kitebase repository.
 cd demo
 uv sync                          # .venv, and kitebase in it
 uv run kite.py                   # generates model.py, creates the DB, smoke test
-uv run server_flask.py           # or server_fastapi.py — http://localhost:8302
+uv run server_flask.py           # or server_fastapi.py — http://localhost:8301
 ```
 
 Dev credentials: `admin` / `admin`.
@@ -86,7 +86,7 @@ Its admin client is the generic shell, built from a `kitebase-ui` checkout,
 which is told where this app is and needs to know nothing else:
 
 ```bash
-KITEBASE_APP_ROOT=/path/to/commons/demo pnpm --filter shell dev
+KITEBASE_APP_ROOT=/path/to/commons/demo pnpm --filter shell dev   # localhost:5301
 ```
 
 ## The documents app
@@ -101,8 +101,8 @@ to Anna, one to Ben, and Clara who sees only the open one.
 cd documents
 uv sync
 uv run kite.py                   # model.py, the DB, the users and a small archive
-uv run server_fastapi.py         # or server_flask.py — http://localhost:8303
-KITEBASE_APP_ROOT=/path/to/commons/documents pnpm --filter shell dev
+uv run server_fastapi.py         # or server_flask.py — http://localhost:8302
+KITEBASE_APP_ROOT=/path/to/commons/documents pnpm --filter shell dev   # localhost:5302
 ```
 
 Dev credentials: `admin` / `admin`, and `anna`, `ben`, `clara`, each with the

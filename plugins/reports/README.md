@@ -210,7 +210,7 @@ column is printed; rendering runs in a worker with a timeout.
 download route:
 
 ```bash
-curl -X POST localhost:8302/kitebase/download/reports.run \
+curl -X POST localhost:8301/kitebase/download/reports.run \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"report": "demo_ui.phonebook", "ids": [3, 1], "format": "pdf"}' -o phonebook.pdf
 ```
