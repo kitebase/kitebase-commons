@@ -14,7 +14,7 @@ reasons, which is why they are separate repositories.
 ```
 plugins/          the shared root — one directory per subject, each a plugin
   common/           reusable types (ID, Money, Address, Archivable…) + Config
-  users/            User, UserLog
+  users/            User
   partners/         Partner — one subject table, roles as a set
   persons/          natural-person facet of Partner, opt-in
   reports/          printing through AndRep — under construction

@@ -39,31 +39,3 @@ tables:
         # A boolean the authentication context reads: three states would mean
         # a user who is neither administrator nor not.
         nullable: false
-
-  # What was done, kept apart from who may do it: a log line outlives the user
-  # it refers to, which is why the reference below is severed rather than
-  # cascaded, and why this table has no foreign key anyone else depends on.
-  UserLog:
-    name: user_logs
-    mixins: [TimeStamp]
-    columns:
-      - name: id
-        type: ID
-
-      - name: level
-        type: String
-
-      - name: message
-        type: String
-
-      # Nullable is the default, but here it is load-bearing rather than
-      # incidental: deleting a user sets this to NULL, so the column cannot be
-      # made mandatory later without breaking the referential action.
-      - name: user_id
-        nullable: true
-        foreign_key:
-          target: User.id
-          ondelete: SET NULL
-
-      - name: endpoint
-        type: Json
