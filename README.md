@@ -12,14 +12,32 @@ reasons, which is why they are separate repositories.
 ## Layout
 
 ```
-plugins/          the shared root — one directory per subject, each a plugin
-  common/           reusable types (ID, Money, Address, Archivable…) + Config
-  users/            User
-  partners/         Partner — one subject table, roles as a set
-  persons/          natural-person facet of Partner, opt-in
-  reports/          printing through AndRep — under construction
-demo/             reference app: the office plugins together
-documents/        the document archive (dms) on its own
+plugins/            the shared root: one directory per subject, each a plugin
+  common/             reusable types (ID, Money, Address, Archivable...) and Config
+  users/              who signs in, and the change of a password
+  acl/                roles declared by the plugins, and what each one grants
+  settings/           settings declared by the plugins, changed by the installation
+  transient/          rows that expire by themselves
+  jobs/               long work that says where it is, and can be stopped
+  concurrency/        saves that never overwrite each other in silence
+  tags/               free labels on any table, from a vocabulary the users grow
+  tables/             every table through its generated list and form, and a seed
+  reports/            printing through AndRep
+  smtp/               outgoing mail, with the log of what was sent
+  partners/           one subject table for every business partner, roles as a set
+  persons/            the natural person facet of Partner, opt-in
+  products/           products, units of measure, a tree of categories
+  taxes/              tax codes, rate, category, legal reference
+  taxes_it/           Italian VAT: natures and a starting set of codes
+  taxes_products/     default tax codes on products and their categories
+  activities/         activities on any record, and the history they make
+  crm/                opportunities through the stages of a pipeline
+  projects/           projects and their tasks on the project's own stages
+  dms/                documents across the filesystem, indexed in the database
+  dms_partners/       the documents of a partner
+  office/             users, printing, mail and the tables browser, together
+demo/               reference app: the office plugins together
+documents/          the document archive (dms) on its own
 ```
 
 `plugins/` is a plugin **root** in the Kitebase sense: every directory below it
@@ -31,6 +49,24 @@ Boundaries between subjects are enforced by `depends_on:` in each plugin's
 `config.yaml`, not by repository boundaries. If a subject ever outgrows this
 repository, `git subtree split --prefix=plugins/<name>` extracts it with its
 history intact.
+
+## How big a plugin is
+
+A plugin does one thing and holds only what that thing needs. `users` is the
+people who sign in and the change of a password, nothing more; `crm` is large
+because opportunities, pipelines and campaigns are worth nothing apart. Size is
+not a goal: it follows from how closely the parts belong together.
+
+The test for a cut: would an application want one part without the other? Then
+they are two plugins. When two of them meet, the link lives in neither:
+
+- **a bridge** holds only the link: `dms_partners`, `taxes_products`;
+- **a facet** adds to a table for whoever chooses it: `persons` on `Partner`;
+- **a national variant** sits beside the general plugin: `taxes_it` beside `taxes`;
+- **a group** is a plugin of dependencies only, to load several together: `office`.
+
+A table that waits in a plugin for a use nobody has yet is the thing to avoid:
+it stays, unread, and blurs the edge of the plugin that carries it.
 
 ## Using the plugins from an application
 
