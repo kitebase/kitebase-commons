@@ -18,6 +18,8 @@ demo/media/
 documents/model.py
 documents/clientui/
 documents/*.sqlite
+*.sqlite-wal
+*.sqlite-shm
 documents/*.log
 documents/data/
 documents/media/
