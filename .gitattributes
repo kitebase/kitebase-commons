@@ -1,0 +1,2 @@
+# AndRep templates are JSON
+*.arjson linguist-language=JSON

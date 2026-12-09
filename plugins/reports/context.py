@@ -16,7 +16,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Dict, List, Sequence
 
-from andrep import ResourceError, register_view
+from andrep import TEMPLATE_SUFFIX, ResourceError, register_view
 from andrep.adapters import VALUE
 from andrep.adapters.sqlalchemy import SQLAlchemyView
 from andrep.resources import DefaultResolver
@@ -74,7 +74,7 @@ class LayeredLoader:
 
         self._check(name)
         for layer in reversed(self.layers):
-            path = layer / f'{name}.json'
+            path = layer / f'{name}{TEMPLATE_SUFFIX}'
             if path.is_file():
                 # No symlink out of the layer: a name stays inside it.
                 if not path.resolve().is_relative_to(layer.resolve()):
@@ -88,7 +88,7 @@ class LayeredLoader:
         for layer in self.layers:
             if not layer.is_dir():
                 continue
-            for path in layer.glob('*.json'):
+            for path in layer.glob(f'*{TEMPLATE_SUFFIX}'):
                 if path.stem.startswith(tuple(prefixes)) and _NAME.match(path.stem):
                     found.add(path.stem)
         return sorted(found)

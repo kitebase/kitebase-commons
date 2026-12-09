@@ -149,33 +149,33 @@ def app(tmp_path_factory):
     (shop / 'views.yaml').write_text(yaml.safe_dump(SHOP_VIEWS), encoding='utf-8')
 
     andrep = shop / 'andrep'
-    write_json(andrep / 'customers.json', make_template(
+    write_json(andrep / 'customers.arjson', make_template(
         {'band': ['[row.full_name]', '[row.last_name]', "[', '.join(o.number for o in row.orders)]"],
          'page_footer': ['[_r.count]']}, name='Customers'))
-    write_json(andrep / 'customers_wide.json', make_template({'band': ['[row.id]']}))
-    write_json(andrep / 'shop.customers_short.json', make_template({'band': ['[row.id]']}))
-    write_json(andrep / 'cards.json', make_template({'band': ['[row.id]']}))
-    write_json(andrep / 'ledger.json', make_template(
+    write_json(andrep / 'customers_wide.arjson', make_template({'band': ['[row.id]']}))
+    write_json(andrep / 'shop.customers_short.arjson', make_template({'band': ['[row.id]']}))
+    write_json(andrep / 'cards.arjson', make_template({'band': ['[row.id]']}))
+    write_json(andrep / 'ledger.arjson', make_template(
         {'band': ["[', '.join(o.number for o in row.orders)]"]}))
-    write_json(andrep / 'clash.json', make_template({'band': ['x']}))
-    write_json(andrep / 'users.json', make_template({'band': ['[row.username]', '[row.password]']}))
-    write_json(andrep / 'side_customer.json', make_template({'band': ['[side]']}))
-    write_json(andrep / 'side_supplier.json', make_template({'band': ['[side]']}))
-    write_json(andrep / 'resources.json', make_template({'band': ["[ref | load]"]}))
+    write_json(andrep / 'clash.arjson', make_template({'band': ['x']}))
+    write_json(andrep / 'users.arjson', make_template({'band': ['[row.username]', '[row.password]']}))
+    write_json(andrep / 'side_customer.arjson', make_template({'band': ['[side]']}))
+    write_json(andrep / 'side_supplier.arjson', make_template({'band': ['[side]']}))
+    write_json(andrep / 'resources.arjson', make_template({'band': ["[ref | load]"]}))
     (andrep / 'logo.txt').write_text('a public asset', encoding='utf-8')
-    write_json(andrep / 'other.json', make_template({'band': ['other']}))
+    write_json(andrep / 'other.arjson', make_template({'band': ['other']}))
     std = [{'rule': 'InsBefore', 'target': 'standard_header'}]
-    write_json(andrep / 'customers_headed.json', make_template(
+    write_json(andrep / 'customers_headed.arjson', make_template(
         {'band': ['[row.id]']}, composition=std))
     landscape = [{'rule': 'InsBefore', 'target': 'standard_header_landscape'}]
-    write_json(andrep / 'customers_landscape.json', make_template(
+    write_json(andrep / 'customers_landscape.arjson', make_template(
         {'band': ['[row.id]']}, composition=landscape))
     (root / 'secret.txt').write_text('outside every root', encoding='utf-8')
 
     installation = root / '_andrep'
-    write_json(installation / 'customers_wide.json', make_template({'band': ['[row.last_name]']}))
-    write_json(installation / 'customers_store.json', make_template({'band': ['[row.first_name]']}))
-    write_json(installation / 'standard_header_landscape.json',
+    write_json(installation / 'customers_wide.arjson', make_template({'band': ['[row.last_name]']}))
+    write_json(installation / 'customers_store.arjson', make_template({'band': ['[row.first_name]']}))
+    write_json(installation / 'standard_header_landscape.arjson',
                make_template({'page_header': ['installed header [_r.name[0]]']}))
 
     (root / 'config.yaml').write_text(yaml.safe_dump({

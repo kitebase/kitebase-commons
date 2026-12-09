@@ -1,6 +1,6 @@
 """The phone book of the partners: the demo's report, and the smallest example
 of one. The loop reads the records and emits the bands; the template
-(andrep/phonebook.json) decides what each band shows. Its spreadsheet is a
+(andrep/phonebook.arjson) decides what each band shows. Its spreadsheet is a
 plain table, written by a post-processor instead of one row per band."""
 from andrep import AndRepRenderer
 

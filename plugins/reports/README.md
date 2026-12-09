@@ -59,13 +59,13 @@ records in the order of the ids, with the relations named in `load` read
 together; the template reads what it needs from them.
 
 ```
-myplugin/andrep/products.json
-myplugin/andrep/products_a.json
-_andrep/products_a.json           # the installation layer wins
-_andrep/products_store.json       # a variant born in production
+myplugin/andrep/products.arjson
+myplugin/andrep/products_a.arjson
+_andrep/products_a.arjson           # the installation layer wins
+_andrep/products_store.arjson       # a variant born in production
 ```
 
-The plugin's name in front (`myplugin.products_a.json`) is optional, for when two
+The plugin's name in front (`myplugin.products_a.arjson`) is optional, for when two
 plugins would collide in `_andrep/`.
 
 A loop declares what it needs and nothing about permissions. It runs on a
