@@ -68,6 +68,12 @@ _andrep/products_store.arjson       # a variant born in production
 The plugin's name in front (`myplugin.products_a.arjson`) is optional, for when two
 plugins would collide in `_andrep/`.
 
+The fixed texts of a template are in the language of the request through a copy:
+`myplugin/andrep/it/products.arjson` wins over `myplugin/andrep/products.arjson`
+for a request in Italian. The layer decides before the language, so
+`_andrep/products.arjson` wins over both. What the loop writes (the title, the
+labels it emits) is translated with the catalog, like the rest of the app.
+
 A loop declares what it needs and nothing about permissions. It runs on a
 session that checks every read against the user's (`access.guard_session` of
 Kitebase), relations loaded by the template included: a table the user cannot

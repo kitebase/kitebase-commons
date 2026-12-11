@@ -4,6 +4,8 @@ of one. The loop reads the records and emits the bands; the template
 plain table, written by a post-processor instead of one row per band."""
 from andrep import AndRepRenderer
 
+from kitebase.i18n import _
+
 from reports.registry import load_records, report, report_post
 
 
@@ -28,8 +30,8 @@ def phonebook_sheet(records, book):
     """One contact per row under a header: the detail bands, in the order of
     the template's cells, and nothing of the page."""
     sheet = book.active
-    sheet.title = 'Contacts'
-    sheet.append(['Name', 'City', 'Phone', 'Email'])
+    sheet.title = _('Contacts')
+    sheet.append([_('Name'), _('City'), _('Phone'), _('Email')])
     for record in records:
         if record['band'] == 'band':
             sheet.append(record['values'])

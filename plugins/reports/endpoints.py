@@ -57,7 +57,7 @@ import kitebase.context
 from kitebase import access
 from kitebase.endpoints import FileResult, endpoint
 from kitebase.errors import Invalid
-from kitebase.i18n import _, _f
+from kitebase.i18n import _, _f, current_locale
 from kitebase.outbound import to_client
 
 from reports import registry
@@ -145,7 +145,7 @@ def render(data: Dict[str, Any]) -> Tuple[registry.Report, FileResult, Any]:
             raise _denied(report, permission)
 
     app = kitebase.utils.get_app()
-    loader = LayeredLoader(plugin_layers(app.plugins))
+    loader = LayeredLoader(plugin_layers(app.plugins), current_locale())
     known = variants(report, loader)
     template = data.get('template') or (
         report.short_name if report.short_name in known else (known[0] if known else None))
@@ -329,7 +329,7 @@ def print_menu(data: Dict[str, Any]) -> Dict[str, Any]:
         raise Invalid(_('No rows to print'))
 
     app = kitebase.utils.get_app()
-    loader = LayeredLoader(plugin_layers(app.plugins))
+    loader = LayeredLoader(plugin_layers(app.plugins), current_locale())
     templates = variants(report, loader)
     if not templates:
         raise Invalid(_f("Report '{report}' has no template", report=report.name))

@@ -7,7 +7,9 @@ Three adapters, the only place that knows both sides:
   secret ones: `[row.password]` on a user is an error in the cell, not the hash.
 - LayeredLoader: the templates of the plugins' `andrep/` folders, in
   dependency order, with the installation's `_andrep/` on top. A report's
-  variants are every file whose name starts with the report's name.
+  variants are every file whose name starts with the report's name. A layer
+  may hold a copy of a template in the language of the request (`andrep/it/`),
+  which wins over the one beside it but not over a higher layer.
 - PublicResolver: the resources a template may print, named roots only and
   never the network.
 """
@@ -59,38 +61,55 @@ register_view(Base, KitebaseView)
 
 
 class LayeredLoader:
-    """Templates by file name, from layers listed lowest first: the last wins."""
+    """Templates by file name, from layers listed lowest first: the last wins.
 
-    def __init__(self, layers: Sequence[Path]):
+    Inside a layer the folder of `language` comes before the layer itself:
+    `it-IT` looks in `it-IT/`, then `it/`. The layer decides before the
+    language, so an installation's own template wins in whatever language it
+    is written.
+    """
+
+    def __init__(self, layers: Sequence[Path], language: str = ''):
         self.layers: List[Path] = [Path(p) for p in layers]
+        self.languages: List[str] = []
+        for code in (language, language.replace('_', '-').split('-')[0]):
+            if code and _NAME.match(code) and code not in self.languages:
+                self.languages.append(code)
 
     @staticmethod
     def _check(name: str) -> None:
         if not isinstance(name, str) or not _NAME.match(name) or '..' in name:
             raise ValueError(f"template name {name!r} is not a file name")
 
+    def _folders(self, layer: Path) -> List[Path]:
+        """Where `layer` keeps its templates, the most specific first."""
+        return [layer / code for code in self.languages] + [layer]
+
     def load(self, name: str) -> dict:
         import json
 
         self._check(name)
         for layer in reversed(self.layers):
-            path = layer / f'{name}{TEMPLATE_SUFFIX}'
-            if path.is_file():
-                # No symlink out of the layer: a name stays inside it.
-                if not path.resolve().is_relative_to(layer.resolve()):
-                    raise ValueError(f"template {name!r} resolves outside {layer}")
-                return json.loads(path.read_text(encoding='utf-8'))
+            for folder in self._folders(layer):
+                path = folder / f'{name}{TEMPLATE_SUFFIX}'
+                if path.is_file():
+                    # No symlink out of the folder: a name stays inside it.
+                    if not path.resolve().is_relative_to(folder.resolve()):
+                        raise ValueError(f"template {name!r} resolves outside {folder}")
+                    return json.loads(path.read_text(encoding='utf-8'))
         raise FileNotFoundError(f"template {name!r} not found")
 
     def variants(self, prefixes: Sequence[str]) -> List[str]:
-        """The names of the templates starting with one of `prefixes`, sorted."""
+        """The names of the templates starting with one of `prefixes`, sorted:
+        those of every layer, in the request's language or not."""
         found = set()
         for layer in self.layers:
-            if not layer.is_dir():
-                continue
-            for path in layer.glob(f'*{TEMPLATE_SUFFIX}'):
-                if path.stem.startswith(tuple(prefixes)) and _NAME.match(path.stem):
-                    found.add(path.stem)
+            for folder in self._folders(layer):
+                if not folder.is_dir():
+                    continue
+                for path in folder.glob(f'*{TEMPLATE_SUFFIX}'):
+                    if path.stem.startswith(tuple(prefixes)) and _NAME.match(path.stem):
+                        found.add(path.stem)
         return sorted(found)
 
 

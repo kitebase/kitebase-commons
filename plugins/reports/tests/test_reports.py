@@ -24,6 +24,7 @@ import kitebase.source  # noqa: E402
 import kitebase.utils  # noqa: E402
 from kitebase import access  # noqa: E402
 from kitebase.endpoints import FileResult  # noqa: E402
+from kitebase.i18n import use_locale  # noqa: E402
 from kitebase.server_utils import handle_download, handle_generic_endpoint  # noqa: E402
 
 from helpers import make_template  # noqa: E402
@@ -172,11 +173,20 @@ def app(tmp_path_factory):
         {'band': ['[row.id]']}, composition=landscape))
     (root / 'secret.txt').write_text('outside every root', encoding='utf-8')
 
+    # The Italian copies: one beside its English template, one that exists only
+    # in Italian, one under a template the installation replaces
+    write_json(andrep / 'it' / 'customers_headed.arjson', make_template(
+        {'band': ['cliente [row.id]']}, composition=std))
+    write_json(andrep / 'it' / 'customers_it.arjson', make_template({'band': ['[row.id]']}))
+    write_json(andrep / 'it' / 'customers_wide.arjson', make_template({'band': ['[row.id]']}))
+
     installation = root / '_andrep'
     write_json(installation / 'customers_wide.arjson', make_template({'band': ['[row.last_name]']}))
     write_json(installation / 'customers_store.arjson', make_template({'band': ['[row.first_name]']}))
     write_json(installation / 'standard_header_landscape.arjson',
                make_template({'page_header': ['installed header [_r.name[0]]']}))
+    write_json(installation / 'it' / 'standard_header.arjson',
+               make_template({'page_header': ['intestazione [_r.name[0]]']}))
 
     (root / 'config.yaml').write_text(yaml.safe_dump({
         'name': 'shopapp',
@@ -361,6 +371,39 @@ def test_the_standard_header_comes_from_the_reports_plugin(app):
 def test_the_installation_restyles_a_shared_part(app):
     html = html_of(app, 'customers_landscape')
     assert 'installed header Example Trading Ltd' in html
+
+
+# ── Languages ─────────────────────────────────────────────────────────────────
+
+def test_the_variants_of_the_language_join_the_others(app):
+    from reports.context import LayeredLoader, plugin_layers
+    from reports.endpoints import variants
+    from reports import registry
+
+    report = registry.get('shop.customers')
+    english = variants(report, LayeredLoader(plugin_layers(app.plugins)))
+    italian = variants(report, LayeredLoader(plugin_layers(app.plugins), 'it-IT'))
+    assert 'customers_it' not in english
+    assert italian == sorted(english + ['customers_it'])
+
+
+def test_the_copy_in_the_language_wins_inside_its_layer(app):
+    with use_locale('it'):
+        html = html_of(app, 'customers_headed')
+    assert 'cliente 1' in html
+    assert 'intestazione Example Trading Ltd' in html   # the composed part too
+
+
+def test_without_a_copy_the_template_prints_as_written(app):
+    with use_locale('it'):
+        assert rows(run(app, report='shop.customers', ids=[1], template='customers',
+                        format='json')) == [['Ada Byron', 'Byron', 'A1, A2']]
+
+
+def test_a_higher_layer_wins_over_the_language(app):
+    with use_locale('it'):
+        assert rows(run(app, report='shop.customers', ids=[1], template='customers_wide',
+                        format='json')) == [['Byron']]
 
 
 @pytest.mark.parametrize('template', ['other', '../config', 'users', '/etc/passwd'])
