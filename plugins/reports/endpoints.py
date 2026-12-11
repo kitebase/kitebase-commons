@@ -33,7 +33,9 @@ Where a plugin registers a destination (registry.register_destination), the
 dialog asks for one too, and its `then` calls `reports.deliver`: downloading
 answers the same download step as above, another destination makes the print
 (`render`, the same checks as `reports.run`) and hands it to the plugin, whose
-answer is the next step.
+answer is the next step. A plugin that prints for itself calls `render` too:
+besides the file it gets the renderer, which after a PDF knows its last page
+(`r.last_page`), so a print that continues another can start after it.
 
 The PDF opens in a tab, from which it is printed. HTML, JSON and the
 spreadsheet are saved: HTML made from data, opened as a blob, would run with
@@ -123,9 +125,9 @@ def run(data: Dict[str, Any]) -> Any:
     return render(data)[1]
 
 
-def render(data: Dict[str, Any]) -> Tuple[registry.Report, FileResult]:
+def render(data: Dict[str, Any]) -> Tuple[registry.Report, FileResult, Any]:
     """The print `data` asks for, with every check of `reports.run`: the report,
-    and the file made."""
+    the file made, and the renderer that made it."""
     report = registry.get(data.get('report') or '')
     if report is None:
         raise Invalid(_f("Unknown report: '{report}'", report=data.get('report')))
@@ -182,7 +184,7 @@ def render(data: Dict[str, Any]) -> Tuple[registry.Report, FileResult]:
         finally:
             registry.current_session.reset(token)
 
-    return report, FileResult(content, f'{template}_{today():%Y%m%d}.{ext}', mime, disposition)
+    return report, FileResult(content, f'{template}_{today():%Y%m%d}.{ext}', mime, disposition), r
 
 
 @endpoint('reports.deliver', access='reports.run')
@@ -201,7 +203,7 @@ def deliver(data: Dict[str, Any]) -> Dict[str, Any]:
             raise access.AccessDenied(permission, _f(
                 "You cannot send a print to '{destination}': it needs {permission}",
                 destination=_(destination.label), permission=permission))
-    report, file = render(rest)
+    report, file, _r = render(rest)
     return {'status': 'success', 'code': 200, 'data': destination.deliver(report, rest, file)}
 
 
