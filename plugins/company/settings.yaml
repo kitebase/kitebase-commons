@@ -1,0 +1,69 @@
+# The details of who runs the system. Settings of the archive of the data:
+# with several archives in one installation each has its own.
+#
+# The address takes the names of the `Address` type of common, so the code
+# that writes an address reads the same five keys from a partner and from here.
+settings:
+  company:
+    label: Your details
+    help: "Who runs the system: the name, the address and the identifiers its documents carry"
+    items:
+      - name: name
+        type: Name
+        label: Legal name
+        help: "The name the law knows, as it goes on invoices and official books"
+      - name: trade_name
+        type: Name
+        label: Business name
+        help: "The name people know, when it differs from the legal one"
+      - name: address
+        type: Description
+        label: Address
+        help: "Street and number"
+      - name: city
+        type: ShortStr
+        label: City
+        help: "The town of the address"
+      - name: state
+        type: ShortStr
+        label: Province or state
+        help: "The province, county or state, as the country writes it"
+      - name: zip
+        type: ShortStr
+        label: Postal code
+        help: "The postal code of the address"
+      - name: country
+        type: ShortStr
+        label: Country
+        help: "The two-letter code of the country, as IT or DE"
+      - name: vat_number
+        type: ShortStr
+        label: VAT number
+        help: "The number the tax office gives for VAT, without the country prefix"
+      - name: tax_code
+        type: ShortStr
+        label: Tax code
+        help: "The tax identification number, when the country has one apart from the VAT number"
+      - name: email
+        type: Email
+        label: Email
+        help: "The address the documents give for writing to you"
+      - name: phone
+        type: Phone
+        label: Phone
+        help: "The number the documents give for calling you"
+      - name: website
+        type: URL
+        label: Website
+        help: "The site the documents point to"
+
+# The form of the group. The plugin brings the page; the application puts it
+# in its menu.
+pages:
+  company_settings:
+    title: Your details
+    access: Setting.read
+    content:
+      type: plugin
+      component: settings.group
+      props: { group: company }

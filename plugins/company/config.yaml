@@ -1,0 +1,17 @@
+# Company: who runs the system, the subject its documents speak for.
+#
+# A group of settings, `company`, with what every country asks: the legal
+# name, the address, the tax identifiers, the contacts. A country plugin adds
+# its own items to the same group (in Italy the REA, the share capital, the
+# tax regime), and the code that needs them reads the whole group with
+# `company.identity()`. The headers of the prints are text of their own
+# (`reports.header`): a header is often shorter than the official data.
+#
+# See README.md.
+name: company
+version: 0.0.1
+description: Who runs the system, kept as settings
+license: MIT
+author: "Claudio Driussi"
+url: https://claudiodriussi.it
+depends_on: [common, settings]
