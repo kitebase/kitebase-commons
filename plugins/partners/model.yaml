@@ -172,6 +172,7 @@ tables:
   # inside the `roles` of existing partners with nothing left to name it.
   PartnerRole:
     name: partner_roles
+    display_field: label
     label: "Partner role"
     help: |
       The roles a partner may hold. Each row's code is what is stored inside
@@ -204,6 +205,7 @@ tables:
   # UI, and a function in use is never deleted.
   PartnerFunction:
     name: partner_functions
+    display_field: label
     label: "Contact function"
     help: |
       The functions a contact may hold inside its partner: technical office,
