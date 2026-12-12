@@ -1,7 +1,7 @@
 # The shapes every application turns out to need, named once.
 #
 # Without them each application decides again how long a code is, whether a name
-# is indexed, how money is rounded — and decides it differently in each table,
+# is indexed, how money is rounded, and decides it differently in each table,
 # because the decision is made where the column is written. Here a column says
 # *what it is*, and how it is stored is one line, in one place: raise `ShortStr`
 # to 64 and every code in every application follows.
@@ -37,19 +37,17 @@ types:
     primary_key: True
     autoincrement: True
     label: "ID"
-    doc: The primary key for the table.
 
   ShortID:
     base: String
     length: 32
     primary_key: True
     label: "ID"
-    doc: The primary key for the table.
 
   # A chain, one decision per link: `ShortStr` fixes a width, `Code` adds the
   # index, `UpperStr` the case. A column then names the combination it wants
   # instead of restating it, and a decision added to a link reaches everything
-  # below it — which is also how an application extends the vocabulary, by
+  # below it, which is also how an application extends the vocabulary, by
   # hanging its own link off the one that already says most of what it means.
   ShortStr:
     base: String
@@ -59,14 +57,15 @@ types:
     base: ShortStr
     index: True
 
-  # A key nobody types, kept as text in the canonical 36-character form. It is
-  # minted on insert by the server (`$uuid`) unless the client brings its own,
-  # as offline devices do. Not editable, because a key that changes is a
-  # different record. Not SQLAlchemy's `UUID`: that is the native type, which
-  # takes uuid.UUID objects only, so every JSON string would need converting.
-  # A column that only *cites* such a key is not one: it neither mints nor is
-  # unique, so it declares its own shape.
   UuidStr:
+    doc: >
+      A key nobody types, kept as text in the canonical 36-character form. It is
+      minted on insert by the server (`$uuid`) unless the client brings its own,
+      as offline devices do. Not editable, because a key that changes is a
+      different record. Not SQLAlchemy's `UUID`: that is the native type, which
+      takes uuid.UUID objects only, so every JSON string would need converting.
+      A column that only cites such a key is not one: it neither mints nor is
+      unique, so it declares its own shape.
     base: String
     length: 36
     default: $uuid
@@ -74,10 +73,11 @@ types:
     editable: False
     unique: True
 
-  # For identifiers whose alphabet is upper case anyway — tax and VAT numbers,
-  # ISO codes: the value is normalised on write, searches included, so the code
-  # around them never has to convert.
   UpperStr:
+    doc: >
+      For identifiers whose alphabet is upper case anyway, tax and VAT numbers,
+      ISO codes: the value is normalised on write, searches included, so the code
+      around them never has to convert.
     base: ShortStr
     case: upper
 
@@ -85,16 +85,18 @@ types:
     base: UpperStr
     index: True
 
-  # A set of short codes from a vocabulary: a list in Python and on the wire,
-  # ",C,S," in the database (the core's CodeSet). Room for a few dozen codes;
-  # the column names where they come from with `choices_endpoint`.
   ShortSet:
+    doc: >
+      A set of short codes from a vocabulary: a list in Python and on the wire,
+      ",C,S," in the database (the core's CodeSet). Room for a few dozen codes;
+      the column names where they come from with `choices_endpoint`.
     base: CodeSet
     length: 255
 
-  # Not nullable by its own definition: this is the type of what a record cannot
-  # be without — say `Description` and the column is required without saying so.
   Description:
+    doc: >
+      Not nullable by its own definition: the type of what a record cannot be
+      without. Say `Description` and the column is required without saying so.
     base: String
     nullable: False
 
@@ -103,18 +105,19 @@ types:
     index: True
 
   Password:
+    doc: >
+      Never leaves the server, and is hashed on the way in. Empty on write means
+      "unchanged": the client has no way of echoing back what it cannot read. The
+      rules a new password must pass (common/validators.py) are set in the
+      application's config.yaml under `password_policy:`.
     base: String
     nullable: False
     widget: password
     label: "Password"
     help: |
       Please insert a robust password and keep it safe
-    # Never leaves the server, and is hashed on the way in. Empty on write means
-    # "unchanged" — the client has no way of echoing back what it cannot read.
     secret: true
     on_write: password_hash
-    # The rules a new password must pass (common/validators.py), set in the
-    # application's config.yaml under `password_policy:`.
     validate: password_policy
 
   Email:
@@ -122,10 +125,11 @@ types:
     widget: email
     validate: email_validator
 
-  # Files the row refers to. The column stores `root:path`, the bytes stay in
-  # the root; the core reads `media:` and the column names its `root:` among
-  # those of config.yaml (kitebase.media).
   Image:
+    doc: >
+      A picture the row refers to. The column stores `root:path`, the bytes stay
+      in the root; the core reads `media:` and the column names its `root:` among
+      those of config.yaml (kitebase.media).
     base: String
     length: 255
     media: image
@@ -137,17 +141,20 @@ types:
     # The longest side the browser reduces a photo to before sending it.
     resize: 2048
 
-  # Which files it takes is the column's to say: `accept: [pdf]`.
   File:
+    doc: >
+      A file the row refers to, stored as Image is. Which files it takes is the
+      column's to say: `accept: [pdf]`.
     base: String
     length: 255
     media: file
     max_size: 20MB
     help_how: One file per field. Drag it in or choose it, and it is kept when you save the form.
 
-  # A folder of files, found on disk: computed from the record, never stored,
-  # so its root needs a layout of the record alone (by_record).
   Files:
+    doc: >
+      A folder of files, found on disk: computed from the record, never stored,
+      so its root needs a layout of the record alone (by_record).
     base: String
     media: files
     virtual: true
@@ -193,10 +200,33 @@ types:
     doc: "Path to an uploaded file or a resource."
 
   Money:
+    doc: >
+      An amount: a total, a line of an entry, the value of a stock movement.
+      Thirteen whole digits, for the year-end totals in a currency of small
+      units; fifteen in all, what a number of the client keeps exact. A unit
+      price or a rate wants more decimals and a type of its own; a line total is
+      rounded to Money, so the rounding shows on the line and not in the sums.
     base: Numeric
     widget: currency
-    precision: 10
+    precision: 15
     scale: 2
+
+  UnitPrice:
+    doc: >
+      A price or a cost for one unit: a screw at 0.0035, an average cost of the
+      stock. Never a total: quantity times price is rounded to Money on the line.
+    base: Numeric
+    widget: currency
+    precision: 15
+    scale: 6
+
+  ExchangeRate:
+    doc: >
+      How many units of one currency a unit of another is worth, as the central
+      banks publish it (1 EUR = 1.0856 USD, = 163.45 JPY).
+    base: Numeric
+    precision: 15
+    scale: 6
 
   Percent:
     base: Numeric
@@ -209,12 +239,13 @@ types:
     precision: 12
     scale: 3
 
-  # The place of a row among its siblings, the order a reader gave them by
-  # hand: a collection that declares it renumbers it 1, 2, 3 when it saves.
-  # A number of service, not of the domain: it changes as rows move, so it is
-  # `hidden` (generated forms and lists leave it out) and nobody queries it.
-  # A line number to quote outside is another column, one that never moves.
   Sequence:
+    doc: >
+      The place of a row among its siblings, the order a reader gave them by
+      hand: a collection that declares it renumbers it 1, 2, 3 when it saves. A
+      number of service, not of the domain: it changes as rows move, so it is
+      hidden (generated forms and lists leave it out) and nobody queries it. A
+      line number to quote outside is another column, one that never moves.
     base: Integer
     label: "Sequence"
     default: 0
@@ -222,11 +253,12 @@ types:
     hidden: True
     query_rank: none
 
-  # When a row appeared and when it was last touched. Two columns nobody wants
-  # to declare and everybody wants to have — the first question asked of any
-  # record that looks wrong.
   TimeStamp:
     label: "Timestamp"
+    doc: >
+      When a row appeared and when it was last touched. Two columns nobody wants
+      to declare and everybody wants to have: the first question asked of any
+      record that looks wrong.
     columns:
       # `$now` and not `datetime.now`: the same instant, read through the
       # timezone the app declares rather than the one the process happens to
@@ -254,11 +286,12 @@ types:
         query_rank: more
         duplicate: False
 
-  # Five columns that always travel together, declared once: every table that
-  # has an address has the same one, and widening it here reaches them all.
-  # `prefix:` lets a single table carry two of them — home_city, work_city.
   Address:
     label: "Address"
+    doc: >
+      Five columns that always travel together, declared once: every table that
+      has an address has the same one, and widening it here reaches them all.
+      `prefix:` lets a single table carry two of them, home_city and work_city.
     columns:
       - name: address
         type: String
@@ -271,12 +304,13 @@ types:
       - name: country
         type: String
 
-  # Retiring a row instead of deleting it — the history that points at it stays
-  # readable. More than a column: the Python class of the same name is a query
-  # behaviour, registered once at startup, so every table carrying the mixin
-  # hides its archived rows without a single view asking for it.
   Archivable:
     label: "Archivable"
+    doc: >
+      Retiring a row instead of deleting it: the history that points at it stays
+      readable. More than a column: the Python class of the same name is a query
+      behaviour, registered once at startup, so every table carrying the mixin
+      hides its archived rows without a single view asking for it.
     columns:
       # `query_rank: more`: the archive command is how a list chooses active,
       # archived or all; a condition on the flag is the rare case.
@@ -287,12 +321,13 @@ types:
         label: "Active"
         query_rank: more
 
-  # What makes a table able to log in. Kept as one unit because authentication
-  # reads all of it — the application points its `authentication` config at any
-  # table carrying this, and system users and application users can be separate
-  # tables without either growing its own idea of what a login is.
   Credentials:
     label: "Authentication Credentials"
+    doc: >
+      What makes a table able to log in. Kept as one unit because authentication
+      reads all of it: the application points its `authentication` config at any
+      table carrying this, and system users and application users can be separate
+      tables without either growing its own idea of what a login is.
     columns:
       - name: username
         type: ShortStr
