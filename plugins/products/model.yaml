@@ -41,7 +41,7 @@ tables:
   # A tree: each category may sit under another, and a filter on a category
   # asks for its branch (`under`). One category per product, because a sum by
   # group wants each product in one group only; more ways of grouping are
-  # tags, or columns an application declares.
+  # the tags (ProductTag), or columns an application declares.
   ProductCategory:
     name: product_categories
     label: "Product category"
@@ -180,3 +180,20 @@ tables:
         scale: 6
         label: "Factor"
         help: "How many units one alternative unit is worth: 500 when a ream holds 500 sheets."
+
+  ProductTag:
+    name: product_tags
+    label: "Product tag"
+    help: |
+      A free label for products, such as a line, a season or a promotion: it
+      is created while typing it on a product, and filters the lists.
+    doc: >
+      Beside the one category of a product. Nothing computes on a tag: what
+      the sums and the accounts read is the category.
+    mixins: [TagVocabulary, Archivable]
+
+  ProductTagLink:
+    name: product_tag_links
+    many_to_many:
+      target1: { table: Product.id, column: product_id, collection: tags, field: true }
+      target2: { table: ProductTag.id, column: tag_id }

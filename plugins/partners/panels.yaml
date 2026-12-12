@@ -70,6 +70,9 @@ pages:
                   width: 22%
                 - name: tax_code
                   width: 22%
+                - name: tags
+                  label: Tags
+                  width: 100%
 
         # Where the subject is and how it is reached. The main address is inline
         # on the row — further ones are child rows, which is why there is no
@@ -238,6 +241,8 @@ views:
       - field: roles
         title: Roles
         width: 110
+      - field: tags
+        title: Tags
       - field: city
         title: City
       - field: email

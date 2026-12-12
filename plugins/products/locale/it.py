@@ -39,4 +39,6 @@ register_translations('it', {
     'Unit': 'Unità',
     'Unit of measure': 'Unità di misura',
     'Units': 'Unità',
+    'Product tag': 'Tag dei prodotti',
+    'Tags': 'Tag',
 })

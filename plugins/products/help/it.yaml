@@ -32,7 +32,7 @@ tables.ProductCategory.columns.parent_id:
 
 tables.ProductCategory.columns.alt_factor:
   en: How many units one alternative unit is worth.
-  it: 'Quante unità vale un''unità alternativa.'
+  it: Quante unità vale un'unità alternativa.
 
 tables.Product:
   en: |-
@@ -48,10 +48,18 @@ tables.Product.columns.alt_factor:
   en: 'How many units one alternative unit is worth: 500 when a ream holds 500 sheets.'
   it: 'Quante unità vale un''unità alternativa: 500 se una risma ha 500 fogli.'
 
+tables.ProductTag:
+  en: |-
+    A free label for products, such as a line, a season or a promotion: it
+    is created while typing it on a product, and filters the lists.
+  it: |-
+    Un'etichetta libera dei prodotti, come una linea, una stagione o una
+    promozione: nasce scrivendola su un prodotto, e filtra gli elenchi.
+
 pages.product_list:
   en: The products. Filter on the category with "is under" to take a whole branch of the tree.
-  it: 'I prodotti. Filtra la categoria con "è sotto" per prendere un ramo intero dell''albero.'
+  it: I prodotti. Filtra la categoria con "è sotto" per prendere un ramo intero dell'albero.
 
 pages.productcategory_list:
   en: The categories, each with the path that says where it sits in the tree. The units filled in are proposed to the new products of the category.
-  it: 'Le categorie, ognuna col percorso che dice dove sta nell''albero. Le unità indicate si propongono ai nuovi prodotti della categoria.'
+  it: Le categorie, ognuna col percorso che dice dove sta nell'albero. Le unità indicate si propongono ai nuovi prodotti della categoria.

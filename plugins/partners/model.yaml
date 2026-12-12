@@ -249,3 +249,20 @@ tables:
           target: Partner.id
           relation: partner
           backref: users
+
+  PartnerTag:
+    name: partner_tags
+    label: "Partner tag"
+    help: |
+      A free label for partners, such as a sector, an area or a fair: it is
+      created while typing it on a partner, and filters the lists.
+    doc: >
+      Nothing computes on a tag: a classification some mechanism reads (the
+      accounts, a permission) is a role or a column of its own.
+    mixins: [TagVocabulary, Archivable]
+
+  PartnerTagLink:
+    name: partner_tag_links
+    many_to_many:
+      target1: { table: Partner.id, column: partner_id, collection: tags, field: true }
+      target2: { table: PartnerTag.id, column: tag_id }

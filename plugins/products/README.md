@@ -51,19 +51,10 @@ group only. Other ways of grouping are tags, or an axis the application
 declares: a foreign key from `Product` to a registry of its own (brand, line),
 which gives filters and grouping without anything to build.
 
-Tags, from the `tags` plugin, are declared by whoever wants them:
-
-```yaml
-tables:
-  ProductTag:
-    name: product_tags
-    mixins: [TagVocabulary]
-  ProductTagLink:
-    name: product_tag_links
-    many_to_many:
-      target1: { table: Product.id, column: product_id, collection: tags, field: true }
-      target2: { table: ProductTag.id, column: tag_id }
-```
+The tags come with the plugin (`ProductTag`, from the `tags` plugin): free
+labels a user adds while typing, filtered with *has any / all / none of*.
+Nothing computes on them, so they are the place of a line, a season, a
+promotion; what the sums and the accounts read is the category.
 
 ## What a category proposes
 

@@ -10,4 +10,4 @@ description: Products, their units of measure and a tree of categories
 license: MIT
 author: "Claudio Driussi"
 url: https://claudiodriussi.it
-depends_on: [common]
+depends_on: [common, tags]

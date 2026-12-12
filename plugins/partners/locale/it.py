@@ -51,4 +51,6 @@ register_translations('it', {
     '{name} (archived)': '{name} (archiviato)',
     '{name}: not allowed': '{name}: non consentito',
     '{n} changed': '{n} modificati',
+    'Partner tag': 'Tag dei soggetti',
+    'Tags': 'Tag',
 })

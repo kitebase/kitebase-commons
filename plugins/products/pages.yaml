@@ -66,7 +66,9 @@ pages:
                 - name: kind
                   widget: combobox
                   width: 25%
-                - filler:
+                - name: tags
+                  label: Tags
+                  width: 100%
                 - name: description
                   widget: textarea
                   width: 100%
@@ -139,6 +141,8 @@ views:
       - field: UoM.code as unit
         title: Unit
         width: 90
+      - field: tags
+        title: Tags
     navigator:
       commands:
         - id: archive

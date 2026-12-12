@@ -119,6 +119,14 @@ contacts holding `ADM`), which is why they are neither tags, which classify and
 compute nothing, nor values of `usage`, which is closed and owned by the code:
 an `invoice` row is an address, not an office.
 
+## Tags
+
+`Partner.tags`, from the `tags` plugin, holds the free labels: a sector, an
+area, the fair a customer was met at. A user creates them while typing and
+filters the lists on them; nothing computes on them. A classification that some
+mechanism reads (the accounts, a permission, a command) is a role, a function
+or a column, never a tag.
+
 ## Person or organization
 
 `kind` is the one discriminator everything shares: the form reads it to render
