@@ -165,11 +165,16 @@
 </div>
 
 <style>
+  /* The height of the panel, so the form below scrolls inside it, as a form
+     page does, with its buttons always in view */
   .settings-group {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
     padding: 1rem;
+    height: 100%;
+    min-height: 0;
+    box-sizing: border-box;
     color: var(--kb-text);
   }
   h2 {
@@ -186,6 +191,9 @@
     color: var(--kb-danger);
   }
   .form {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
     border: 1px solid var(--kb-border);
     border-radius: 0.375rem;
     background: var(--kb-surface);
