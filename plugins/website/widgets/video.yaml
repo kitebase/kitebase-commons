@@ -1,0 +1,23 @@
+name: Video
+category: content
+description: >-
+  A video of YouTube or Vimeo in lite mode: the page shows the poster, and the
+  player of the provider loads only at the click, with its cookies. Without
+  the script the poster is a link to the video.
+properties:
+  - name: provider
+    type: select
+    default: youtube
+    options: [youtube, vimeo]
+  - {name: video, type: text, required: true, description: "The id of the video at the provider, as in youtube.com/watch?v=<id>"}
+  - {name: title, type: text, description: What the video is, for the play button and the player}
+  - {name: poster, type: image, description: "The site's own image of the video; without one the tone fills the frame"}
+  - {name: caption, type: text}
+  - {use: tone, default: primary, options: [surface, muted, primary, accent]}
+  - {use: radius}
+example:
+  type: video
+  video: aqz-KE-bpKQ
+  title: Big Buck Bunny
+  poster: https://picsum.photos/seed/video/1280/720
+  caption: The poster is the site's; the player arrives at the click.

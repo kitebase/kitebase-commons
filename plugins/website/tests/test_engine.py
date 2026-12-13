@@ -13,6 +13,7 @@ links hang from the base, in the widgets and in markdown; text is escaped.
 Every widget's example renders with no error and no warning: the catalog shows
 them. An icon is known or refused, the site's own over the plugin's; a widget
 built on another gets the other's defaults; `uid` names are unique in a page.
+A page loads the scripts of the widgets it uses and no other, nested ones too.
 
     (cd server && uv run pytest -q ../commons/plugins/website/tests)
 """
@@ -137,12 +138,12 @@ def test_an_unknown_key_is_a_warning(site):
 
 def test_errors_name_the_path(site):
     s = site({'pages/index.yaml': {'content': [
-        {'type': 'section', 'content': [{'type': 'richtext'}, {'type': 'carousel'}]},
+        {'type': 'section', 'content': [{'type': 'richtext'}, {'type': 'marquee'}]},
         {'type': 'hero', 'height': 'tall'}]}})
     with pytest.raises(SiteError) as e:
         s.page('')
     assert 'content.0.content.0.text: required' in str(e.value)
-    assert "content.0.content.1: unknown widget 'carousel'" in str(e.value)
+    assert "content.0.content.1: unknown widget 'marquee'" in str(e.value)
     assert "content.1.height: a number, not 'tall'" in str(e.value)
 
 
@@ -262,3 +263,22 @@ def test_a_bento_cell_spans_at_most_the_columns(site):
     s = site({'pages/index.yaml': {'content': [
         {'type': 'bento', 'columns': 3, 'items': [{'span': 5, 'content': [TEXT]}]}]}})
     assert '--span: 3;' in s.render('index')
+
+
+def test_a_page_loads_the_scripts_of_the_widgets_it_uses(site):
+    tabs = {'type': 'tabs', 'items': [{'label': 'A', 'content': [
+        {'type': 'video', 'video': 'abc'}]}]}
+    s = site({'pages/index.yaml': {'content': [tabs]},
+              'pages/plain.yaml': {'content': [TEXT]}})
+    html = s.render('index')
+    assert html.count('<script type="module"') == 2
+    assert 'src="/site/_widgets/tabs.js"' in html and 'src="/site/_widgets/video.js"' in html
+    assert '<script' not in s.render('plain')
+    assert s.script('tabs').name == 'tabs.js' and s.script('card') is None
+
+
+def test_a_video_id_stays_inside_its_url(site):
+    s = site({'pages/index.yaml': {'content': [
+        {'type': 'video', 'video': 'x?autoplay=0&list="a"'}]}})
+    html = s.render('index')
+    assert 'embed/x%3Fautoplay%3D0%26list%3D%22a%22?autoplay=1' in html

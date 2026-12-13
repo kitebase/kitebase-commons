@@ -1,0 +1,19 @@
+{% set provider = {
+  'youtube': {'name': 'YouTube', 'watch': 'https://www.youtube.com/watch?v=', 'embed': 'https://www.youtube-nocookie.com/embed/', 'query': '?autoplay=1'},
+  'vimeo': {'name': 'Vimeo', 'watch': 'https://vimeo.com/', 'embed': 'https://player.vimeo.com/video/', 'query': '?autoplay=1&dnt=1'},
+}[w.provider] %}
+{% set id = w.video | urlencode %}
+<figure class="{{ w.get('class', '') }}"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
+  <site-video data-embed="{{ provider.embed ~ id ~ provider.query }}" data-title="{{ w.title or provider.name }}"
+    class="relative block aspect-video overflow-hidden {{ v.radius }} {{ v.tone }}">
+    <a href="{{ provider.watch ~ id }}" class="group absolute inset-0 flex items-center justify-center">
+      {% if w.poster %}<img src="{{ w.poster }}" alt="" loading="lazy" decoding="async" class="absolute inset-0 h-full w-full object-cover">{% endif %}
+      <span class="relative flex flex-col items-center gap-2 text-on-image">
+        <span class="flex h-16 w-16 items-center justify-center rounded-full bg-black/60 text-2xl transition group-hover:scale-110" aria-hidden="true">&#9654;</span>
+        {% if w.title %}<span class="rounded-full bg-black/60 px-3 py-1 text-sm font-medium">{{ w.title }}</span>{% endif %}
+        <span class="rounded-full bg-black/60 px-3 py-1 text-xs">Plays from {{ provider.name }}</span>
+      </span>
+    </a>
+  </site-video>
+  {% if w.caption %}<figcaption class="mt-2 text-sm text-muted">{{ w.caption }}</figcaption>{% endif %}
+</figure>

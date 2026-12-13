@@ -2,7 +2,8 @@
 The site of the application, mounted where `website: base` says (kitebase.web).
 
 A page is `<base>/<name>`, built by engine.Site from the site folder; the files
-under `<base>/_assets/` come from `<folder>/assets/`, the compiled CSS among them.
+under `<base>/_assets/` come from `<folder>/assets/`, the compiled CSS among them;
+`<base>/_widgets/<type>.js` is the script of a widget.
 """
 import mimetypes
 from pathlib import Path
@@ -14,6 +15,7 @@ from kitebase.web import WebReply, WebRequest, register_web
 from website.engine import PageNotFound, Site, SiteError, load_widgets
 
 ASSETS = '_assets/'
+SCRIPTS = '_widgets/'
 
 
 def options(app: Any) -> Dict[str, Any]:
@@ -61,6 +63,12 @@ def handle(app: Any, request: WebRequest) -> WebReply:
     site = site_of(app)
     if request.path.startswith(ASSETS):
         return asset(site, request.path[len(ASSETS):])
+    if request.path.startswith(SCRIPTS) and request.path.endswith('.js'):
+        script = site.script(request.path[len(SCRIPTS):-len('.js')])
+        if script is None:
+            raise NotFound(f'No script {request.path}')
+        return WebReply(script.read_bytes(), content_type='text/javascript; charset=utf-8',
+                        headers={'Cache-Control': 'no-cache'})
     try:
         return WebReply(site.render(request.path))
     except PageNotFound as e:

@@ -1,0 +1,27 @@
+name: Tabs
+category: layout
+description: >-
+  Panels one in place of the other, chosen by their labels. Without the
+  script the panels follow one another, each under its label.
+properties:
+  - name: style
+    type: select
+    description: How the labels look
+    default: underline
+    options:
+      underline: border-b-2 border-transparent aria-selected:border-primary aria-selected:text-primary
+      pills: rounded-full aria-selected:bg-primary aria-selected:text-on-primary
+  - name: items
+    type: list
+    of:
+      - {name: label, type: text, required: true}
+      - {name: text, type: markdown}
+      - {name: content, type: widgets, description: Widgets under the text}
+example:
+  type: tabs
+  items:
+    - {label: Opening hours, text: "Monday to Saturday, **9 to 19**."}
+    - {label: Getting here, text: "Bus 4 and 7, stop *Square*."}
+    - label: Rooms
+      content:
+        - {type: card, icon: monitor, title: Study rooms, text: Bookable by the hour.}

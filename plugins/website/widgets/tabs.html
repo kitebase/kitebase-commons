@@ -1,0 +1,16 @@
+{% set group = uid('tabs') %}
+<site-tabs class="block {{ w.get('class', '') }}"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
+  <div role="tablist" class="site-tablist mb-6 flex flex-wrap gap-2{% if w.style == 'underline' %} border-b border-border{% endif %}">
+    {% for item in w['items'] %}
+    <button type="button" role="tab" id="{{ group }}-tab-{{ loop.index }}" aria-controls="{{ group }}-panel-{{ loop.index }}"
+      aria-selected="{{ 'true' if loop.first else 'false' }}" class="-mb-px px-4 py-2 font-medium {{ v.style }}">{{ item.label }}</button>
+    {% endfor %}
+  </div>
+  {% for item in w['items'] %}
+  <div role="tabpanel" id="{{ group }}-panel-{{ loop.index }}" aria-labelledby="{{ group }}-tab-{{ loop.index }}" class="site-tabpanel">
+    <h3 class="site-tabheading mb-2 mt-6 text-lg font-semibold">{{ item.label }}</h3>
+    {% if item.text %}<div class="site-richtext leading-relaxed">{{ md(item.text) }}</div>{% endif %}
+    {{ render(item.content) }}
+  </div>
+  {% endfor %}
+</site-tabs>

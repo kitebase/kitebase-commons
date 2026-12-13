@@ -1,0 +1,27 @@
+name: Carousel
+category: layout
+description: >-
+  Slides side by side that scroll with a swipe, the wheel or the arrows. It
+  never moves on its own: the reader moves it.
+properties:
+  - name: per_view
+    type: select
+    description: Slides in view from md up; one on a phone
+    default: one
+    options:
+      one: w-full
+      two: w-full md:w-[calc((100%-1rem)/2)]
+      three: w-full md:w-[calc((100%-2rem)/3)]
+  - name: items
+    type: list
+    description: The slides
+    of:
+      - {name: content, type: widgets}
+example:
+  type: carousel
+  per_view: two
+  items:
+    - content: [{type: image, src: "https://picsum.photos/seed/c1/1200/700", alt: Autumn reading, caption: Autumn reading, ratio: wide}]
+    - content: [{type: image, src: "https://picsum.photos/seed/c2/1200/700", alt: The poetry night, caption: The poetry night, ratio: wide}]
+    - content: [{type: image, src: "https://picsum.photos/seed/c3/1200/700", alt: Children's corner, caption: "Children's corner", ratio: wide}]
+    - content: [{type: cite, text: The best evening of the month., author: A member}]

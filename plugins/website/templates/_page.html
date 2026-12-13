@@ -6,6 +6,8 @@
   <title>{{ page.get('title') or site.get('title', '') }}</title>
   {% if page.get('description') %}<meta name="description" content="{{ page.description }}">{% endif %}
   <link rel="stylesheet" href="{{ url('_assets/site.css') }}">
+  {% for src in scripts %}<script type="module" src="{{ src }}"></script>
+  {% endfor %}
 </head>
 <body class="min-h-screen bg-surface text-fg antialiased">
   {% include '_header.html' %}

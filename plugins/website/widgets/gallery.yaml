@@ -1,0 +1,31 @@
+name: Gallery
+category: content
+description: >-
+  Images in a grid; a click opens them large, one after the other. Without
+  the script each image is a link to itself.
+properties:
+  - {name: columns, type: number, default: 3, description: Columns from md up; two on a phone}
+  - name: ratio
+    type: select
+    description: The proportion of the thumbnails, cropped to fill it
+    default: square
+    options:
+      square: aspect-square
+      wide: aspect-video
+      portrait: aspect-[3/4]
+  - {use: gap, default: tight}
+  - {use: radius}
+  - name: images
+    type: list
+    of:
+      - {name: src, type: image, required: true}
+      - {name: alt, type: text}
+      - {name: caption, type: text}
+example:
+  type: gallery
+  columns: 4
+  images:
+    - {src: "https://picsum.photos/seed/g1/1200/900", alt: Reading room, caption: The reading room}
+    - {src: "https://picsum.photos/seed/g2/1200/900", alt: Shelves, caption: The new shelves}
+    - {src: "https://picsum.photos/seed/g3/1200/900", alt: Garden, caption: The garden in May}
+    - {src: "https://picsum.photos/seed/g4/1200/900", alt: Desk}

@@ -1,0 +1,21 @@
+<site-gallery class="block {{ w.get('class', '') }}"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
+  <ul class="site-gallery grid grid-cols-2 {{ v.gap }}" style="--cols: {{ w.columns | int }};">
+    {% for image in w.images %}
+    <li>
+      <a href="{{ image.src }}" data-caption="{{ image.caption or '' }}" class="block overflow-hidden {{ v.radius }}">
+        <img src="{{ image.src }}" alt="{{ image.alt or '' }}" loading="lazy" decoding="async"
+          class="w-full object-cover transition hover:scale-105 {{ v.ratio }}">
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  <dialog class="m-auto max-h-none max-w-none bg-transparent p-0 text-on-image backdrop:bg-black/85">
+    <figure class="flex h-dvh w-dvw flex-col items-center justify-center gap-3 p-6">
+      <img class="max-h-[80dvh] max-w-full object-contain" alt="">
+      <figcaption class="min-h-6 text-sm"></figcaption>
+    </figure>
+    <button type="button" data-step="-1" aria-label="Previous" class="absolute left-4 top-1/2 -translate-y-1/2 rounded-full bg-black/40 px-4 py-2 text-2xl">&larr;</button>
+    <button type="button" data-step="1" aria-label="Next" class="absolute right-4 top-1/2 -translate-y-1/2 rounded-full bg-black/40 px-4 py-2 text-2xl">&rarr;</button>
+    <button type="button" data-close aria-label="Close" class="absolute right-4 top-4 rounded-full bg-black/40 px-3 py-1 text-2xl">&times;</button>
+  </dialog>
+</site-gallery>

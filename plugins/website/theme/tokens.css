@@ -57,6 +57,19 @@
 .site-richtext blockquote { border-left: 3px solid currentColor; padding-left: 1em; margin: 0.5em 0; }
 .site-richtext blockquote p { margin: 0.4em 0; }
 
+/* What only the script makes work stays out of sight until it runs: the tab
+   labels and the carousel arrows. Without it the panels show with a heading. */
+site-tabs:not(:defined) .site-tablist,
+site-carousel:not(:defined) .site-carousel-arrows { display: none; }
+site-tabs:defined .site-tabheading { display: none; }
+site-carousel:defined .site-carousel-track { scrollbar-width: none; }
+site-carousel:defined .site-carousel-track::-webkit-scrollbar { display: none; }
+
+/* The gallery: two columns on a phone, its own number from md up. */
+@media (min-width: 48rem) {
+  .site-gallery { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+}
+
 /* The bento: the cells stack on a narrow screen and take their spans from md up. */
 .site-bento { display: grid; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 48rem) {

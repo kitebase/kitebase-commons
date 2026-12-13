@@ -1,0 +1,11 @@
+<site-carousel class="relative block {{ w.get('class', '') }}"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
+  <div class="site-carousel-track flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth">
+    {% for item in w['items'] %}
+    <div class="shrink-0 snap-start {{ v.per_view }}">{{ render(item.content) }}</div>
+    {% endfor %}
+  </div>
+  <div class="site-carousel-arrows mt-4 flex justify-end gap-2">
+    <button type="button" data-step="-1" aria-label="Previous" class="rounded-full border border-border px-4 py-2 disabled:opacity-30">&larr;</button>
+    <button type="button" data-step="1" aria-label="Next" class="rounded-full border border-border px-4 py-2 disabled:opacity-30">&rarr;</button>
+  </div>
+</site-carousel>

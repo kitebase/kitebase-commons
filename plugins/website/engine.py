@@ -16,7 +16,9 @@ The site engine: a page is a tree of widgets in YAML, built in three phases.
    a name unique in the page.
 
 A widget is two files in a `widgets/` folder of any plugin: `<type>.yaml`, its
-schema, and `<type>.html`, its template. `_properties.yaml` holds properties
+schema, and `<type>.html`, its template. A widget that needs behaviour adds
+`<type>.js`, loaded by the pages that use the widget: the template's HTML reads
+on its own, the script only enhances it. `_properties.yaml` holds properties
 several widgets share (`use: tone`). A type already registered by another
 plugin is an error, unless the new schema says `replaces: true`. An icon is
 `<name>.svg` in an `icons/` folder, the site's own before the plugins'.
@@ -81,6 +83,7 @@ class Widget:
     template: Path
     plugin: str
     example: Optional[Dict[str, Any]] = None
+    script: Optional[Path] = None
 
 
 def _prop(raw: Dict[str, Any], shared: Dict[str, Dict[str, Any]], where: str) -> Prop:
@@ -140,9 +143,11 @@ def load_widgets(folders: List[Tuple[str, Path]]) -> Dict[str, Widget]:
                 raise SiteError(f"{where}: widget '{kind}' is already defined by "
                                 f"{widgets[kind].plugin}; write 'replaces: true' to take its place")
             props = [_prop(p, shared, where) for p in data.get('properties') or []]
+            script = schema.with_suffix('.js')
             widgets[kind] = Widget(kind, data.get('name', kind), data.get('category', 'content'),
                                    data.get('description', ''), {p.name: p for p in props},
-                                   template, plugin, data.get('example'))
+                                   template, plugin, data.get('example'),
+                                   script if script.exists() else None)
     return widgets
 
 
@@ -365,6 +370,7 @@ class Site:
             for svg in sorted(folder.glob('*.svg')):
                 self.icons.setdefault(svg.stem, svg)
         self._uid = itertools.count(1)
+        self._used: set = set()
         self.loader = Loader(root)
         # No raw HTML in markdown: the text may come from people who write in the
         # admin, and a script in it would run on every visitor.
@@ -467,17 +473,26 @@ class Site:
         parts = []
         for w in items or []:
             spec = self.widgets[w['type']]
+            self._used.add(spec.type)
             template = self.env.get_template(f"widget:{w['type']}")
             parts.append(template.render(w=w, v=self.variants(spec, w), render=self.render_widgets))
         return Markup('\n'.join(parts))
 
+    def script(self, kind: str) -> Optional[Path]:
+        """The script of a widget type, served at `_widgets/<type>.js`."""
+        spec = self.widgets.get(kind)
+        return spec.script if spec else None
+
     def render(self, name: str) -> str:
         self._uid = itertools.count(1)
+        self._used = set()
         page, warnings = self.page(name)
         for warning in warnings:
             log.warning("website: page '%s': %s", name or 'index', warning)
         site = self.config()
+        body = self.render_widgets(page['content'])
+        scripts = [self.url(f'_widgets/{kind}.js') for kind in sorted(self._used)
+                   if self.widgets[kind].script]
         return self.env.get_template('_page.html').render(
             site=site, page=page, theme=page.get('theme') or site.get('theme'),
-            lang=page.get('lang') or site.get('lang', 'en'),
-            body=self.render_widgets(page['content']))
+            lang=page.get('lang') or site.get('lang', 'en'), body=body, scripts=scripts)
