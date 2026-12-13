@@ -47,6 +47,10 @@ it passes every check. Roles, exceptions and `is_admin` are the column group
 `acl` (model.yaml): `acl.read` shows them and `acl.write` changes them, so
 `User.update` alone edits a user without raising anyone's privileges.
 
+A role whose holders never use the client says `client: false`: the visitor
+of a site (commons website), who reaches data only through the site's pages.
+`check` then does not judge the pages of the client as that role would see them.
+
 A permission no role grants is refused, so with this plugin on a table nobody
 was given stays closed, and so does an endpoint that declares no access unless
 the app's config assigns it one:
@@ -296,7 +300,7 @@ class RoleGuard(access.Guard):
                     "declare `access=` or assign one in the app's `acl.endpoints`"))
 
         issues.extend(self._diagnose_conditions(app, declared))
-        issues.extend(self._diagnose_pages(app))
+        issues.extend(self._diagnose_pages(app, declared))
         return issues
 
     def _diagnose_conditions(self, app: Any, declared: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -328,13 +332,15 @@ class RoleGuard(access.Guard):
                             plugin))
         return issues
 
-    def _diagnose_pages(self, app: Any) -> List[Dict[str, Any]]:
+    def _diagnose_pages(self, app: Any, declared: Dict[str, Any]) -> List[Dict[str, Any]]:
         """A role that opens a page whose query reads a table it cannot read:
         the page opens and its data answers 403, found here instead of on screen."""
         from kitebase.diagnostics import make_issue
 
         issues = []
         for code, holds in self.subjects(app).items():
+            if (declared.get(code) or {}).get('client') is False:
+                continue
             for problem in unreadable_pages(app, holds):
                 issues.append(make_issue(
                     'warning', 'acl-page-unreadable', f"pages.{problem['page']}",
