@@ -13,7 +13,7 @@ The site engine: a page is a tree of widgets in YAML, built in three phases.
    and decides nothing: `w` the properties, `v` the values its variants map to,
    `render()` for the children, `md()` for markdown, `url()` for links,
    `icon()` for an icon, `compose()` to build on another widget, `uid()` for
-   a name unique in the page.
+   a name unique in the page, `listing()` for the rows of a query.
 
 A widget is two files in a `widgets/` folder of any plugin: `<type>.yaml`, its
 schema, and `<type>.html`, its template. A widget that needs behaviour adds
@@ -23,13 +23,18 @@ several widgets share (`use: tone`). A type already registered by another
 plugin is an error, unless the new schema says `replaces: true`. An icon is
 `<name>.svg` in an `icons/` folder, the site's own before the plugins'.
 
-This module knows no application: `Site` gets the folders it reads, which is
-what lets it be tested on its own.
+A widget whose output depends on who is looking says `viewer: true` in its
+schema: a page that holds one cannot be cached or exported as it is.
+
+This module knows no application: `Site` gets the folders it reads and the
+function that reads data, which is what lets it be tested on its own.
 """
 import copy
 import itertools
 import logging
+import math
 import re
+from urllib.parse import urlencode
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -44,7 +49,13 @@ from kitebase.utils import deep_merge
 log = logging.getLogger('kitebase')
 
 PROPERTY_TYPES = {'text', 'markdown', 'image', 'icon', 'color', 'number', 'boolean',
-                  'select', 'list', 'group', 'widgets'}
+                  'select', 'list', 'group', 'widgets', 'object'}
+# A field of a row in the text of a list's item: {title}, {publisher.name}.
+FIELD = re.compile(r'\{([a-z_][a-z0-9_.]*)\}')
+
+# The rows of a query and their total, or None when the viewer may not read them:
+# fetch(query, offset, limit).
+Fetch = Callable[[Dict[str, Any], int, Optional[int]], Optional[Tuple[List[Dict[str, Any]], int]]]
 # What any widget may carry besides its schema: the engine reads them.
 ENGINE_KEYS = {'type', 'id', 'class'}
 PAGE_KEYS = {'title', 'description', 'theme', 'lang', 'content'}
@@ -84,6 +95,7 @@ class Widget:
     plugin: str
     example: Optional[Dict[str, Any]] = None
     script: Optional[Path] = None
+    viewer: bool = False
 
 
 def _prop(raw: Dict[str, Any], shared: Dict[str, Dict[str, Any]], where: str) -> Prop:
@@ -147,7 +159,7 @@ def load_widgets(folders: List[Tuple[str, Path]]) -> Dict[str, Widget]:
             widgets[kind] = Widget(kind, data.get('name', kind), data.get('category', 'content'),
                                    data.get('description', ''), {p.name: p for p in props},
                                    template, plugin, data.get('example'),
-                                   script if script.exists() else None)
+                                   script if script.exists() else None, bool(data.get('viewer')))
     return widgets
 
 
@@ -328,6 +340,11 @@ class Validator:
                 self.errors.append(f"{path}: true or false, not {value!r}")
                 return prop.default
             return value
+        if prop.type == 'object':
+            if not isinstance(value, dict):
+                self.errors.append(f"{path}: a mapping")
+                return None
+            return copy.deepcopy(value)
         if prop.type == 'group':
             if not isinstance(value, dict):
                 self.errors.append(f"{path}: a mapping")
@@ -352,6 +369,37 @@ class Validator:
 
 # ── Phase 3: render ──────────────────────────────────────────────────────────
 
+def _field(row: Dict[str, Any], name: str, where: str) -> Any:
+    """A field of a row: `title`, or `publisher.name` as a key or as a nested record."""
+    if name in row:
+        return row[name]
+    value: Any = row
+    for part in name.split('.'):
+        if not isinstance(value, dict) or part not in value:
+            raise SiteError(f"{where}: no field '{name}' in the row "
+                            f"(fields: {', '.join(sorted(row))})")
+        value = value[part]
+    return value
+
+
+def _fill(node: Any, row: Dict[str, Any], where: str) -> Any:
+    """The item of a list with the fields of a row in place of its `{field}`s.
+
+    A text that is a field alone takes the value as it is, a number stays a
+    number; inside a longer text the value is written out, None as nothing.
+    """
+    if isinstance(node, dict):
+        return {k: _fill(v, row, where) for k, v in node.items()}
+    if isinstance(node, list):
+        return [_fill(v, row, where) for v in node]
+    if not isinstance(node, str):
+        return node
+    alone = FIELD.fullmatch(node)
+    if alone:
+        return _field(row, alone.group(1), where)
+    return FIELD.sub(lambda m: '' if (v := _field(row, m.group(1), where)) is None else str(v), node)
+
+
 class Site:
     """One site: its folder, the widgets, the templates of the frame.
 
@@ -360,10 +408,14 @@ class Site:
     """
 
     def __init__(self, root: Path, widgets: Dict[str, Widget], templates: List[Path],
-                 base: str = '', icons: Optional[List[Path]] = None) -> None:
+                 base: str = '', icons: Optional[List[Path]] = None,
+                 fetch: Optional[Fetch] = None) -> None:
         self.root = root
         self.widgets = widgets
         self.base = base
+        self.fetch = fetch
+        self._name = ''
+        self._params: Dict[str, str] = {}
         # The first folder that has a name wins: the site's own icons come first.
         self.icons: Dict[str, Path] = {}
         for folder in icons or []:
@@ -393,7 +445,8 @@ class Site:
             trim_blocks=True, lstrip_blocks=True,
         )
         self.env.globals.update(url=self.url, md=self.md, icon=self.icon,
-                                compose=self.compose, uid=self.uid, catalog=self.catalog)
+                                compose=self.compose, uid=self.uid, catalog=self.catalog,
+                                listing=self.listing)
 
     def _widget_template(self, name: str) -> Optional[Tuple[str, str, Callable[[], bool]]]:
         if not name.startswith('widget:'):
@@ -442,6 +495,42 @@ class Site:
         """Another widget with these values: a widget built on one that exists."""
         return self.render_widgets([self.validated({'type': kind, **values}, f'compose({kind})')])
 
+    def here(self, key: str, page: int, anchor: Optional[str] = None) -> str:
+        """This page with `key` at `page` in its query, the other parameters kept."""
+        params = {k: v for k, v in self._params.items() if k != key}
+        if page > 1:
+            params[key] = str(page)
+        query = urlencode(sorted(params.items()))
+        return self.url(self._name) + (f'?{query}' if query else '') + (f'#{anchor}' if anchor else '')
+
+    def listing(self, w: Dict[str, Any]) -> Dict[str, Any]:
+        """The rows of a list widget's query, each rendered as its item, and the pages.
+
+        The page is in the request: `?page=2`, or `?<id>=2` for a list with an
+        id, so two lists in a page turn their pages apart; the links of a list
+        with an id lead back to it, not to the top of the page.
+        """
+        if self.fetch is None:
+            raise SiteError("list: this site reads no data")
+        size = int(w.get('page_size') or 0)
+        key = w.get('id') or 'page'
+        asked = self._params.get(key, '1')
+        page = int(asked) if asked.isdigit() and int(asked) > 0 else 1
+        got = self.fetch(copy.deepcopy(w['query']), (page - 1) * size, size or None)
+        rows, total = got if got is not None else ([], 0)
+        last = max(1, math.ceil(total / size)) if size else 1
+        if page > last:                     # past the end, from an old link: the last page
+            page = last
+            got = self.fetch(copy.deepcopy(w['query']), (page - 1) * size, size)
+            rows, total = got if got is not None else ([], 0)
+        items = []
+        for i, row in enumerate(rows):
+            where = f"list.item (row {i + 1})"
+            items.append(self.render_widgets([self.validated(_fill(w['item'], row, where), where)]))
+        return {'items': items, 'total': total, 'page': page, 'pages': last,
+                'previous': self.here(key, page - 1, w.get('id')) if page > 1 else None,
+                'next': self.here(key, page + 1, w.get('id')) if page < last else None}
+
     def catalog(self) -> List[Dict[str, Any]]:
         """Every widget with its schema and its example rendered, by category and type."""
         entries = []
@@ -483,9 +572,12 @@ class Site:
         spec = self.widgets.get(kind)
         return spec.script if spec else None
 
-    def render(self, name: str) -> str:
+    def render(self, name: str, params: Optional[Dict[str, str]] = None) -> str:
+        """The page `name`; `params` are the parameters of the request (the page of a list)."""
         self._uid = itertools.count(1)
         self._used = set()
+        self._name = name
+        self._params = dict(params or {})
         page, warnings = self.page(name)
         for warning in warnings:
             log.warning("website: page '%s': %s", name or 'index', warning)

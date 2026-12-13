@@ -1,0 +1,8 @@
+# Whoever looks at the site without logging in: the pages are rendered in a
+# context holding this role. It grants nothing here; the application gives it
+# what a stranger may read, redeclaring the role in its own acl.yaml.
+roles:
+  website.visitor:
+    label: Site visitor
+    client: false          # reaches data through the site's pages only
+    grants: []

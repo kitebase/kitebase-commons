@@ -36,6 +36,7 @@
         <h2 class="text-2xl font-semibold">{{ e.widget.name }}</h2>
         <code class="rounded-sharp bg-surface-muted px-2 py-0.5 text-sm">type: {{ e.widget.type }}</code>
         <span class="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-on-primary">{{ e.widget.category }}</span>
+        {% if e.widget.viewer %}<span class="rounded-full border border-border px-2 py-0.5 text-xs">depends on the viewer</span>{% endif %}
         <span class="text-xs text-muted">{{ e.widget.plugin }}</span>
       </div>
       <p class="mt-2 max-w-2xl text-muted">{{ e.widget.description }}</p>

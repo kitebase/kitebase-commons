@@ -14,6 +14,10 @@ Every widget's example renders with no error and no warning: the catalog shows
 them. An icon is known or refused, the site's own over the plugin's; a widget
 built on another gets the other's defaults; `uid` names are unique in a page.
 A page loads the scripts of the widgets it uses and no other, nested ones too.
+A list renders each row as its item, `{field}` filled from the row (a field
+alone keeps its type), turns pages through the request, keeps the other
+parameters, shows its empty text when the rows are refused; a missing field
+is named with the fields there are.
 
     (cd server && uv run pytest -q ../commons/plugins/website/tests)
 """
@@ -40,10 +44,10 @@ def write(root: Path, files: dict) -> None:
 
 @pytest.fixture
 def site(tmp_path):
-    def make(files: dict, widgets=None, base='/site') -> Site:
+    def make(files: dict, widgets=None, base='/site', fetch=None) -> Site:
         write(tmp_path, files)
         return Site(tmp_path, load_widgets(widgets or WIDGETS), [PLUGIN / 'templates'], base,
-                    [tmp_path / 'icons', PLUGIN / 'icons'])
+                    [tmp_path / 'icons', PLUGIN / 'icons'], fetch)
     return make
 
 
@@ -282,3 +286,84 @@ def test_a_video_id_stays_inside_its_url(site):
         {'type': 'video', 'video': 'x?autoplay=0&list="a"'}]}})
     html = s.render('index')
     assert 'embed/x%3Fautoplay%3D0%26list%3D%22a%22?autoplay=1' in html
+
+
+# ── The list ─────────────────────────────────────────────────────────────────
+
+BOOKS = [{'id': i, 'title': f'Book {i}', 'pages': 100 + i, 'note': None} for i in range(1, 8)]
+
+
+def books(query, offset, limit):
+    rows = BOOKS[offset:offset + limit] if limit else BOOKS
+    return [dict(r) for r in rows], len(BOOKS)
+
+
+def a_list(**extra):
+    return {'type': 'list', 'query': {'table': 'Book'},
+            'item': {'type': 'card', 'title': '{title}', 'text': '{pages} pages{note}',
+                     'href': '/books/{id}'}, **extra}
+
+
+def test_a_list_renders_each_row_as_its_item(site):
+    s = site({'pages/index.yaml': {'content': [a_list()]}}, fetch=books)
+    html = s.render('index')
+    assert html.count('<article') == 7
+    assert 'Book 3' in html and '103 pages' in html and 'href="/site/books/3"' in html
+    assert 'None' not in html
+
+
+def test_a_field_alone_keeps_its_type(site):
+    rows = lambda q, o, l: ([{'cols': 2}], 1)                       # noqa: E731
+    s = site({'pages/index.yaml': {'content': [{
+        'type': 'list', 'query': {'table': 'X'},
+        'item': {'type': 'bento', 'columns': '{cols}', 'items': []}}]}}, fetch=rows)
+    assert '--cols: 2;' in s.render('index')
+
+
+def test_a_list_turns_its_pages_through_the_request(site):
+    s = site({'pages/index.yaml': {'content': [a_list(page_size=3)]}}, fetch=books)
+    first = s.render('index')
+    assert 'Book 1' in first and 'Book 4' not in first and 'Page 1 of 3' in first
+    assert 'href="/site/index?page=2"' in first and 'rel="prev"' not in first
+    second = s.render('index', {'page': '2', 'lang': 'it'})
+    assert 'Book 4' in second and 'Book 1' not in second
+    assert 'href="/site/index?lang=it"' in second                # page 1 drops its number
+    assert 'href="/site/index?lang=it&amp;page=3"' in second
+    assert 'Book 1' in s.render('index', {'page': 'nope'})
+    past = s.render('index', {'page': '99'})                     # past the end: the last page
+    assert 'Book 7' in past and 'Page 3 of 3' in past and 'href="/site/index?page=2"' in past
+
+
+def test_two_lists_turn_their_pages_apart(site):
+    s = site({'pages/index.yaml': {'content': [a_list(id='a', page_size=3),
+                                               a_list(id='b', page_size=3)]}}, fetch=books)
+    html = s.render('index', {'a': '2'})
+    assert html.count('Page 2 of 3') == 1 and html.count('Page 1 of 3') == 1
+    assert 'href="/site/index?a=2&amp;b=2#b"' in html               # back to the list
+
+
+def test_refused_rows_show_the_empty_text(site):
+    s = site({'pages/index.yaml': {'content': [a_list(empty='Nothing here.')]}},
+             fetch=lambda q, o, l: None)
+    assert 'Nothing here.' in s.render('index')
+
+
+def test_row_values_are_escaped_and_missing_fields_named(site):
+    rows = lambda q, o, l: ([{'title': '<script>x</script>', 'pages': 1, 'id': 1, 'note': ''}], 1)  # noqa: E731
+    s = site({'pages/index.yaml': {'content': [a_list()]}}, fetch=rows)
+    assert '&lt;script&gt;' in s.render('index') and '<script>x' not in s.render('index')
+    s = site({'pages/index.yaml': {'content': [a_list(item={'type': 'card', 'title': '{name}'})]}},
+             fetch=rows)
+    with pytest.raises(SiteError, match=r"no field 'name' in the row \(fields: id, note, pages, title\)"):
+        s.render('index')
+
+
+def test_a_site_without_data_says_so(site):
+    s = site({'pages/index.yaml': {'content': [a_list()]}})
+    with pytest.raises(SiteError, match='reads no data'):
+        s.render('index')
+
+
+def test_the_list_depends_on_the_viewer(site):
+    s = site({})
+    assert s.widgets['list'].viewer and not s.widgets['card'].viewer

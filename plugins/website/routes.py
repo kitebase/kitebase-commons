@@ -1,20 +1,30 @@
 """
 The site of the application, mounted where `website: base` says (kitebase.web).
 
+A page is rendered for the anonymous visitor: a context holding the role
+`website.visitor`, which the application grants what a stranger may read. The
+data a page shows comes from the query of the dispatcher, under that context.
+
 A page is `<base>/<name>`, built by engine.Site from the site folder; the files
 under `<base>/_assets/` come from `<folder>/assets/`, the compiled CSS among them;
 `<base>/_widgets/<type>.js` is the script of a widget.
 """
+import logging
 import mimetypes
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
-from kitebase.errors import NotFound
+import kitebase.context
+from kitebase.access import AccessDenied
+from kitebase.errors import NotFound, Refusal
 from kitebase.web import WebReply, WebRequest, register_web
 
 from website.engine import PageNotFound, Site, SiteError, load_widgets
 
+log = logging.getLogger('kitebase')
+
 ASSETS = '_assets/'
+VISITOR_ROLE = 'website.visitor'
 SCRIPTS = '_widgets/'
 
 
@@ -45,9 +55,31 @@ def site_of(app: Any) -> Site:
         icons = [opts['folder'] / 'icons'] + [folder for _, folder in reversed(plugin_folders(app, 'icons'))]
         site = Site(opts['folder'], load_widgets(plugin_folders(app, 'widgets')),
                     [t for t in templates if t.is_dir()], opts['base'] or '',
-                    [i for i in icons if i.is_dir()])
+                    [i for i in icons if i.is_dir()], fetch)
         _SITES[id(app)] = site
     return site
+
+
+def visitor() -> Dict[str, Any]:
+    """The context of whoever looks at the site without logging in."""
+    return {'username': 'anonymous', 'roles': [VISITOR_ROLE]}
+
+
+def fetch(query: Dict[str, Any], offset: int,
+          limit: Optional[int]) -> Optional[Tuple[List[Dict[str, Any]], int]]:
+    """The rows of a query and their total, read as the current context may; None if refused."""
+    from kitebase.endpoint_db import db_query
+    if limit:
+        query = {**query, 'limit': limit, 'offset': offset}
+    try:
+        answer = db_query({'format': 'records', 'query': query, 'count': True})
+    except AccessDenied as e:
+        log.warning("website: the visitor may not read %s (%s): the list shows as empty",
+                    query.get('table'), e)
+        return None
+    except Refusal as e:
+        raise SiteError(f"query on {query.get('table')}: {e}") from e
+    return answer['data']['records'], answer['data']['total']
 
 
 def asset(site: Site, path: str) -> WebReply:
@@ -70,7 +102,8 @@ def handle(app: Any, request: WebRequest) -> WebReply:
         return WebReply(script.read_bytes(), content_type='text/javascript; charset=utf-8',
                         headers={'Cache-Control': 'no-cache'})
     try:
-        return WebReply(site.render(request.path))
+        with kitebase.context.use(visitor()):
+            return WebReply(site.render(request.path, request.query))
     except PageNotFound as e:
         raise NotFound(str(e)) from e
     except SiteError as e:

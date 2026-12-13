@@ -65,9 +65,9 @@ site-tabs:defined .site-tabheading { display: none; }
 site-carousel:defined .site-carousel-track { scrollbar-width: none; }
 site-carousel:defined .site-carousel-track::-webkit-scrollbar { display: none; }
 
-/* The gallery: two columns on a phone, its own number from md up. */
+/* The gallery and the list: their own number of columns from md up. */
 @media (min-width: 48rem) {
-  .site-gallery { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+  .site-gallery, .site-list { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
 }
 
 /* The bento: the cells stack on a narrow screen and take their spans from md up. */
