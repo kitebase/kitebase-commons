@@ -1,4 +1,4 @@
-<header class="relative flex flex-col justify-center px-4 text-on-primary {{ v.align }} {{ w.get('class', '') }}"
+<header class="relative flex flex-col justify-center px-4 {{ 'text-on-image' if w.image else 'text-on-primary' }} {{ v.align }} {{ w.get('class', '') }}"
   style="min-height: {{ w.height }}px; {% if w.image %}background-image: linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.55)), url('{{ w.image }}'); background-size: cover; background-position: center;{% else %}background-image: {{ v.tone }};{% endif %}"
   {%- if w.get('id') %} id="{{ w.id }}"{% endif %}>
   <div class="max-w-3xl">

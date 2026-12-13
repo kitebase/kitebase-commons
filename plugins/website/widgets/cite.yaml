@@ -1,0 +1,15 @@
+name: Cite
+category: content
+description: >-
+  A pull-quote with its author. Built on the card, with the defaults of a
+  quote: the muted tone, the quote icon, the floating elevation.
+properties:
+  - {name: text, type: markdown, required: true, description: The quote}
+  - {name: author, type: text}
+  - {use: tone, default: muted}
+  - {name: icon, type: icon, default: quote}
+  - {use: elevation, default: floating}
+example:
+  type: cite
+  text: A library is not a luxury but one of the necessities of life.
+  author: A reader

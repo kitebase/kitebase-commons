@@ -12,6 +12,7 @@
   --color-fg: #0f172a;
   --color-muted: #475569;
   --color-border: #e2e8f0;
+  --color-on-image: #ffffff;    /* text over an image under the dark veil */
 
   --radius-sharp: 0rem;
   --radius-soft: 1rem;
@@ -52,3 +53,13 @@
 .site-richtext strong { font-weight: 700; }
 
 .site-nav > summary::-webkit-details-marker { display: none; }
+.site-accordion > summary::-webkit-details-marker { display: none; }
+.site-richtext blockquote { border-left: 3px solid currentColor; padding-left: 1em; margin: 0.5em 0; }
+.site-richtext blockquote p { margin: 0.4em 0; }
+
+/* The bento: the cells stack on a narrow screen and take their spans from md up. */
+.site-bento { display: grid; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 48rem) {
+  .site-bento { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+  .site-bento > * { grid-column: span var(--span); grid-row: span var(--rows); }
+}

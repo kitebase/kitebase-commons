@@ -11,17 +11,21 @@ The site engine: a page is a tree of widgets in YAML, built in three phases.
    names the path of the field.
 3. **render**: pure and recursive. A template receives the validated values
    and decides nothing: `w` the properties, `v` the values its variants map to,
-   `render()` for the children, `md()` for markdown, `url()` for links.
+   `render()` for the children, `md()` for markdown, `url()` for links,
+   `icon()` for an icon, `compose()` to build on another widget, `uid()` for
+   a name unique in the page.
 
 A widget is two files in a `widgets/` folder of any plugin: `<type>.yaml`, its
 schema, and `<type>.html`, its template. `_properties.yaml` holds properties
 several widgets share (`use: tone`). A type already registered by another
-plugin is an error, unless the new schema says `replaces: true`.
+plugin is an error, unless the new schema says `replaces: true`. An icon is
+`<name>.svg` in an `icons/` folder, the site's own before the plugins'.
 
 This module knows no application: `Site` gets the folders it reads, which is
 what lets it be tested on its own.
 """
 import copy
+import itertools
 import logging
 import re
 from dataclasses import dataclass, field
@@ -37,7 +41,7 @@ from kitebase.utils import deep_merge
 
 log = logging.getLogger('kitebase')
 
-PROPERTY_TYPES = {'text', 'markdown', 'image', 'color', 'number', 'boolean',
+PROPERTY_TYPES = {'text', 'markdown', 'image', 'icon', 'color', 'number', 'boolean',
                   'select', 'list', 'group', 'widgets'}
 # What any widget may carry besides its schema: the engine reads them.
 ENGINE_KEYS = {'type', 'id', 'class'}
@@ -116,7 +120,7 @@ def load_widgets(folders: List[Tuple[str, Path]]) -> Dict[str, Widget]:
     for plugin, folder in folders:
         common = folder / '_properties.yaml'
         if common.exists():
-            for name, spec in (yaml.safe_load(common.read_text(encoding='utf-8')) or {}).items():
+            for name, spec in (_read(common, str(common)) or {}).items():
                 if name in shared:
                     raise SiteError(f"{common}: shared property '{name}' is already defined")
                 shared[name] = spec
@@ -128,7 +132,7 @@ def load_widgets(folders: List[Tuple[str, Path]]) -> Dict[str, Widget]:
                 continue
             kind = schema.stem
             where = f'{plugin}/widgets/{schema.name}'
-            data = yaml.safe_load(schema.read_text(encoding='utf-8')) or {}
+            data = _read(schema, where) or {}
             template = schema.with_suffix('.html')
             if not template.exists():
                 raise SiteError(f"{where}: the template {template.name} is missing")
@@ -245,8 +249,9 @@ class Loader:
 # ── Phase 2: validate ────────────────────────────────────────────────────────
 
 class Validator:
-    def __init__(self, widgets: Dict[str, Widget]) -> None:
+    def __init__(self, widgets: Dict[str, Widget], icons: Optional[Dict[str, Path]] = None) -> None:
         self.widgets = widgets
+        self.icons = icons or {}
         self.errors: List[str] = []
         self.warnings: List[str] = []
 
@@ -333,6 +338,10 @@ class Validator:
         if isinstance(value, (dict, list)):
             self.errors.append(f"{path}: a text, not a {type(value).__name__}")
             return None
+        if prop.type == 'icon' and str(value) not in self.icons:
+            self.errors.append(f"{path}: no icon '{value}' "
+                               f"(known: {', '.join(sorted(self.icons)) or 'none'})")
+            return None
         return str(value)
 
 
@@ -346,10 +355,16 @@ class Site:
     """
 
     def __init__(self, root: Path, widgets: Dict[str, Widget], templates: List[Path],
-                 base: str = '') -> None:
+                 base: str = '', icons: Optional[List[Path]] = None) -> None:
         self.root = root
         self.widgets = widgets
         self.base = base
+        # The first folder that has a name wins: the site's own icons come first.
+        self.icons: Dict[str, Path] = {}
+        for folder in icons or []:
+            for svg in sorted(folder.glob('*.svg')):
+                self.icons.setdefault(svg.stem, svg)
+        self._uid = itertools.count(1)
         self.loader = Loader(root)
         # No raw HTML in markdown: the text may come from people who write in the
         # admin, and a script in it would run on every visitor.
@@ -371,7 +386,8 @@ class Site:
             undefined=StrictUndefined,
             trim_blocks=True, lstrip_blocks=True,
         )
-        self.env.globals.update(url=self.url, md=self.md)
+        self.env.globals.update(url=self.url, md=self.md, icon=self.icon,
+                                compose=self.compose, uid=self.uid, catalog=self.catalog)
 
     def _widget_template(self, name: str) -> Optional[Tuple[str, str, Callable[[], bool]]]:
         if not name.startswith('widget:'):
@@ -397,10 +413,47 @@ class Site:
     def md(self, text: Optional[str]) -> Markup:
         return Markup(self.markdown.render(text or ''))
 
+    def icon(self, name: Optional[str], cls: str = '') -> Markup:
+        """The SVG of an icon, inline so it takes the colour of the text around it."""
+        if not name or name not in self.icons:
+            return Markup('')
+        svg = self.icons[name].read_text(encoding='utf-8').strip()
+        attrs = f'<svg aria-hidden="true" class="{Markup.escape(cls)}" ' if cls else '<svg aria-hidden="true" '
+        return Markup(svg.replace('<svg ', attrs, 1))
+
+    def uid(self, prefix: str = 'w') -> str:
+        """A name no other widget of the page has, for ids and grouped controls."""
+        return f'{prefix}-{next(self._uid)}'
+
+    def validated(self, item: Dict[str, Any], where: str) -> Dict[str, Any]:
+        validator = Validator(self.widgets, self.icons)
+        widget = validator.widget(item, where)
+        if validator.errors:
+            raise SiteError(f"{where}:\n  " + '\n  '.join(validator.errors))
+        return widget
+
+    def compose(self, kind: str, **values: Any) -> Markup:
+        """Another widget with these values: a widget built on one that exists."""
+        return self.render_widgets([self.validated({'type': kind, **values}, f'compose({kind})')])
+
+    def catalog(self) -> List[Dict[str, Any]]:
+        """Every widget with its schema and its example rendered, by category and type."""
+        entries = []
+        for spec in sorted(self.widgets.values(), key=lambda w: (w.category, w.type)):
+            entry = {'widget': spec, 'preview': None, 'error': None}
+            if spec.example:
+                try:
+                    entry['preview'] = self.render_widgets(
+                        [self.validated(spec.example, f'{spec.type}.example')])
+                except SiteError as e:
+                    entry['error'] = str(e)
+            entries.append(entry)
+        return entries
+
     def page(self, name: str) -> Tuple[Dict[str, Any], List[str]]:
         """Phases 1 and 2: the validated page, and the warnings it left."""
         raw = self.loader.load(name)
-        validator = Validator(self.widgets)
+        validator = Validator(self.widgets, self.icons)
         page = validator.page(raw)
         if validator.errors:
             raise SiteError(f"page '{name or 'index'}':\n  " + '\n  '.join(validator.errors))
@@ -419,6 +472,7 @@ class Site:
         return Markup('\n'.join(parts))
 
     def render(self, name: str) -> str:
+        self._uid = itertools.count(1)
         page, warnings = self.page(name)
         for warning in warnings:
             log.warning("website: page '%s': %s", name or 'index', warning)

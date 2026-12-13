@@ -30,3 +30,22 @@ radius:
     sharp: rounded-sharp
     soft: rounded-soft
     round: rounded-round
+
+padding:
+  type: select
+  description: Room between the edge and the content
+  default: normal
+  options:
+    none: ""
+    compact: p-4
+    normal: p-6
+    airy: p-10
+
+gap:
+  type: select
+  description: Room between the items
+  default: normal
+  options:
+    tight: gap-2
+    normal: gap-4
+    loose: gap-8

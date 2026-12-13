@@ -1,0 +1,6 @@
+{% set quote = namespace(md='') %}
+{% for line in w.text.strip().split('\n') %}
+{% set quote.md = quote.md ~ ('> ' ~ line.strip() if line.strip() else '>') ~ '\n' %}
+{% endfor %}
+{% if w.author %}{% set quote.md = quote.md ~ '>\n> &mdash; ' ~ w.author %}{% endif %}
+{{ compose('card', tone=w.tone, icon=w.icon, elevation=w.elevation, text=quote.md, **{'class': w.get('class', '')}) }}

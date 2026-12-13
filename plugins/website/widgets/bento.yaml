@@ -1,0 +1,27 @@
+name: Bento grid
+category: layout
+description: >-
+  An asymmetric grid where a cell spans several columns and rows. Each cell is
+  a container, so the widgets inside adapt to the cell, not to the screen; on a
+  narrow screen the cells stack.
+properties:
+  - {name: columns, type: number, default: 4, description: Columns of the grid}
+  - {use: gap}
+  - name: items
+    type: list
+    description: The cells
+    of:
+      - {name: span, type: number, default: 1, description: Columns the cell spans}
+      - {name: rows, type: number, default: 1, description: Rows the cell spans}
+      - {name: content, type: widgets, description: The widgets in the cell}
+example:
+  type: bento
+  columns: 4
+  items:
+    - span: 2
+      content:
+        - {type: card, title: Wide cell, text: "In a wide cell the card turns **horizontal** on its own.", image: "https://picsum.photos/seed/bento-a/800/500"}
+    - content:
+        - {type: card, title: Narrow, text: "One column, stacked.", icon: bolt, tone: primary}
+    - content:
+        - {type: card, title: Narrow, text: "One column, stacked.", icon: globe, tone: accent}

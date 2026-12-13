@@ -40,8 +40,10 @@ def site_of(app: Any) -> Site:
         opts = options(app)
         templates = [opts['folder'] / 'templates'] + \
             [folder for _, folder in reversed(plugin_folders(app, 'templates'))]
+        icons = [opts['folder'] / 'icons'] + [folder for _, folder in reversed(plugin_folders(app, 'icons'))]
         site = Site(opts['folder'], load_widgets(plugin_folders(app, 'widgets')),
-                    [t for t in templates if t.is_dir()], opts['base'] or '')
+                    [t for t in templates if t.is_dir()], opts['base'] or '',
+                    [i for i in icons if i.is_dir()])
         _SITES[id(app)] = site
     return site
 

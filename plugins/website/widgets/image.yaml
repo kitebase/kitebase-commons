@@ -1,0 +1,23 @@
+name: Image
+category: content
+description: An image with its caption, at the proportion the layout wants.
+properties:
+  - {name: src, type: image, required: true}
+  - {name: alt, type: text, description: What the image shows, for those who do not see it}
+  - {name: caption, type: text}
+  - name: ratio
+    type: select
+    description: The proportion; the image is cropped to fill it
+    default: natural
+    options:
+      natural: h-auto
+      square: aspect-square object-cover
+      wide: aspect-video object-cover
+      portrait: aspect-[3/4] object-cover
+  - {use: radius}
+example:
+  type: image
+  src: https://picsum.photos/seed/image/1200/700
+  alt: A landscape
+  caption: The caption sits under the image.
+  ratio: wide

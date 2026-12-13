@@ -1,0 +1,7 @@
+name: Widget catalog
+category: tool
+description: >-
+  Every widget the site knows, from its schema: the description, the
+  properties and the example rendered live. A site that wants it puts it in a
+  page of its own.
+properties: []

@@ -10,6 +10,9 @@ on an unknown variant with a warning, refuses an unknown widget or a missing
 required field with the path; a base `_name` and a path outside pages/ are not
 pages; the registry refuses a second widget of a type unless it `replaces`;
 links hang from the base, in the widgets and in markdown; text is escaped.
+Every widget's example renders with no error and no warning: the catalog shows
+them. An icon is known or refused, the site's own over the plugin's; a widget
+built on another gets the other's defaults; `uid` names are unique in a page.
 
     (cd server && uv run pytest -q ../commons/plugins/website/tests)
 """
@@ -22,7 +25,7 @@ import yaml
 PLUGIN = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PLUGIN.parent))
 
-from website.engine import PageNotFound, Site, SiteError, load_widgets  # noqa: E402
+from website.engine import PageNotFound, Site, SiteError, Validator, load_widgets  # noqa: E402
 
 WIDGETS = [('website', PLUGIN / 'widgets')]
 
@@ -38,7 +41,8 @@ def write(root: Path, files: dict) -> None:
 def site(tmp_path):
     def make(files: dict, widgets=None, base='/site') -> Site:
         write(tmp_path, files)
-        return Site(tmp_path, load_widgets(widgets or WIDGETS), [PLUGIN / 'templates'], base)
+        return Site(tmp_path, load_widgets(widgets or WIDGETS), [PLUGIN / 'templates'], base,
+                    [tmp_path / 'icons', PLUGIN / 'icons'])
     return make
 
 
@@ -210,3 +214,51 @@ def test_text_is_escaped(site):
         {'type': 'richtext', 'text': '<script>alert(2)</script>'}]}})
     html = s.render('')
     assert '<script>' not in html and '<b>x</b>' not in html
+
+
+# ── The catalog ──────────────────────────────────────────────────────────────
+
+def test_every_example_renders_clean(site):
+    s = site({})
+    for spec in s.widgets.values():
+        if not spec.example:
+            continue
+        validator = Validator(s.widgets, s.icons)
+        validator.widget(spec.example, spec.type)
+        assert not validator.errors and not validator.warnings, (spec.type, validator.errors,
+                                                                 validator.warnings)
+    entries = s.catalog()
+    assert all(e['error'] is None for e in entries)
+    assert {e['widget'].type for e in entries if e['preview']} >= {'card', 'bento', 'cite', 'accordion'}
+
+
+def test_an_unknown_icon_is_refused_and_the_site_icon_wins(site):
+    page = {'pages/index.yaml': {'content': [{'type': 'card', 'icon': 'nope'}]},
+            'icons/bolt.svg': '<svg xmlns="http://www.w3.org/2000/svg" data-own="1"></svg>'}
+    s = site(page)
+    with pytest.raises(SiteError, match=r"content\.0\.icon: no icon 'nope'"):
+        s.page('index')
+    write(s.root, {'pages/index.yaml': {'content': [{'type': 'card', 'icon': 'bolt'}]}})
+    assert 'data-own="1"' in s.render('index')
+
+
+def test_cite_is_a_card_with_the_quote_defaults(site):
+    s = site({'pages/index.yaml': {'content': [{'type': 'cite', 'text': 'Read <more>', 'author': 'Ann'}]}})
+    html = s.render('index')
+    assert '<blockquote>' in html and 'Read &lt;more&gt;' in html and 'Ann' in html
+    assert 'bg-surface-muted' in html and 'shadow-floating' in html      # muted, floating
+    assert '<path d="M10 6H5' in html                                     # the quote icon
+
+
+def test_uid_is_unique_in_a_page_and_starts_again_on_the_next(site):
+    acc = {'type': 'accordion', 'exclusive': True, 'items': [{'title': 'A'}, {'title': 'B'}]}
+    s = site({'pages/index.yaml': {'content': [acc, acc]}})
+    html = s.render('index')
+    assert html.count('name="accordion-1"') == 2 and html.count('name="accordion-2"') == 2
+    assert s.render('index') == html
+
+
+def test_a_bento_cell_spans_at_most_the_columns(site):
+    s = site({'pages/index.yaml': {'content': [
+        {'type': 'bento', 'columns': 3, 'items': [{'span': 5, 'content': [TEXT]}]}]}})
+    assert '--span: 3;' in s.render('index')

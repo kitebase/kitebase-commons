@@ -1,0 +1,18 @@
+name: Backdrop
+category: layout
+description: >-
+  A background image behind its content, at any scope: a whole band, a single
+  bento cell, around a card. Section has the same image for the common band.
+properties:
+  - {name: image, type: image, required: true}
+  - {name: parallax, type: boolean, default: false, description: "Pin the image while the page scrolls; on a small cell it reads as a window onto the image"}
+  - {use: padding}
+  - {name: rounded, type: boolean, default: true, description: Clip and round the corners, the tile look in a grid cell}
+  - {name: content, type: widgets, description: The widgets over the image}
+example:
+  type: backdrop
+  image: https://picsum.photos/seed/backdrop/800/600
+  parallax: true
+  padding: airy
+  content:
+    - {type: card, tone: surface, elevation: floating, title: On a backdrop, text: "This card sits over a parallax image scoped to **this cell only**."}

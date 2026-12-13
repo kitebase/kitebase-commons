@@ -1,0 +1,3 @@
+<div class="h-full border {{ v.radius }} {{ v.tone }} {{ v.elevation }} {{ v.padding }} {{ 'border-border' if w.tone in ('surface', 'none') else 'border-transparent' }} {{ w.get('class', '') }}"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
+  {{ render(w.content) }}
+</div>

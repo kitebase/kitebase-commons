@@ -1,0 +1,23 @@
+name: Accordion
+category: content
+description: >-
+  Titles that open on their text, one under the other: the FAQ. With
+  exclusive, opening one closes the others.
+properties:
+  - {name: exclusive, type: boolean, default: false, description: Only one item open at a time}
+  - {use: tone}
+  - {use: radius}
+  - name: items
+    type: list
+    of:
+      - {name: title, type: text, required: true}
+      - {name: text, type: markdown}
+      - {name: content, type: widgets, description: Widgets under the text}
+      - {name: open, type: boolean, default: false, description: Open when the page loads}
+example:
+  type: accordion
+  exclusive: true
+  items:
+    - {title: "When is the library open?", text: "Monday to Saturday, **9 to 19**.", open: true}
+    - {title: "How many books can I borrow?", text: "Up to five at a time, for four weeks."}
+    - {title: "Can I renew a loan?", text: "Once, from the [about](/about) page or at the desk."}

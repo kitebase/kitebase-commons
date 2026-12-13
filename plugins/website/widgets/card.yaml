@@ -1,0 +1,23 @@
+name: Card
+category: content
+description: >-
+  An image or an icon, a title, a text and a link. It follows its container:
+  stacked where it is narrow, horizontal where it is wide.
+properties:
+  - {name: image, type: image}
+  - {name: icon, type: icon, description: An icon in place of the image; it takes the colour of the tone}
+  - {name: title, type: text}
+  - {name: text, type: markdown}
+  - {name: href, type: text, description: Where the link at the bottom goes}
+  - {name: link, type: text, default: Learn more, description: The words of the link}
+  - {use: tone}
+  - {use: elevation}
+  - {use: radius}
+example:
+  type: card
+  title: Example card
+  text: The card body **in markdown**.
+  image: https://picsum.photos/seed/card/600/400
+  href: "#"
+  tone: accent
+  elevation: floating
