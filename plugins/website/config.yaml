@@ -1,0 +1,17 @@
+# Pages for the people a service is for, built from widgets declared in YAML
+# (engine.py). The application says where the site is mounted and where its
+# folder is:
+#
+#   website:
+#     base: /site        # '' at the root, when no client is mounted there
+#     folder: site       # relative to config.yaml; `site` by default
+#
+# The folder holds site.yaml (title, theme, lang, nav), pages/, particles/ and
+# assets/ (site.css, compiled with `website-css`), and if the application wants
+# templates/ to replace the frame and theme.css with its tokens.
+name: website
+version: 0.0.1
+description: Pages built from widgets declared in YAML, served under a path of their own
+license: MIT
+author: "Claudio Driussi"
+url: https://claudiodriussi.it

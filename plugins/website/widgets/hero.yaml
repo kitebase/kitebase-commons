@@ -1,0 +1,36 @@
+name: Hero
+category: content
+description: The opening band, with a background image, a title, a subtitle and a call to action.
+properties:
+  - {name: title, type: text}
+  - {name: subtitle, type: text}
+  - {name: image, type: image, description: The background image; without one the tone paints the band}
+  - {name: height, type: number, default: 420, description: Minimum height in pixels}
+  - name: tone
+    type: select
+    description: The fill of the band when there is no image
+    default: brand
+    options:
+      brand: "linear-gradient(135deg, var(--color-primary), var(--color-accent))"
+      primary: var(--color-primary)
+      accent: var(--color-accent)
+      dark: var(--color-fg)
+  - name: align
+    type: select
+    default: center
+    options:
+      center: items-center text-center
+      left: items-start text-left
+  - name: cta
+    type: group
+    description: The call to action
+    of:
+      - {name: label, type: text, default: Learn more}
+      - {name: href, type: text}
+example:
+  type: hero
+  title: Example hero
+  subtitle: A subtitle
+  image: https://picsum.photos/seed/hero/1200/600
+  height: 360
+  cta: {label: Action, href: "#"}

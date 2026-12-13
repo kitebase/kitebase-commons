@@ -1,0 +1,25 @@
+<header class="sticky top-0 z-10 border-b border-border bg-surface">
+  <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
+    <a href="{{ url('') }}" class="font-semibold tracking-tight">{{ site.get('title', '') }}</a>
+    <nav class="text-sm">
+      <ul class="flex flex-wrap items-center gap-1">
+        {% for item in site.get('nav') or [] %}
+        <li class="relative">
+          {% if item.get('children') %}
+          <details class="site-nav">
+            <summary class="cursor-pointer list-none rounded-soft px-3 py-2 hover:bg-surface-muted">{{ item.label }}</summary>
+            <ul class="absolute right-0 mt-1 min-w-48 rounded-soft border border-border bg-surface p-1 shadow-md">
+              {% for child in item.children %}
+              <li><a href="{{ url(child.href) }}" class="block rounded-soft px-3 py-2 hover:bg-surface-muted">{{ child.label }}</a></li>
+              {% endfor %}
+            </ul>
+          </details>
+          {% else %}
+          <a href="{{ url(item.href) }}" class="block rounded-soft px-3 py-2 hover:bg-surface-muted">{{ item.label }}</a>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </nav>
+  </div>
+</header>

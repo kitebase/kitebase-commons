@@ -1,0 +1,24 @@
+name: Rich text
+category: content
+description: A block of text written in Markdown.
+properties:
+  - {name: text, type: markdown, required: true, description: The text, in Markdown}
+  - name: prose
+    type: select
+    description: "The treatment: body is the normal text, lead the larger intro"
+    default: body
+    options:
+      body: ""
+      lead: text-lg italic
+  - name: align
+    type: select
+    default: left
+    options:
+      left: ""
+      center: text-center
+      right: text-right
+example:
+  type: richtext
+  prose: lead
+  align: center
+  text: A larger **lead** intro, a variant and not inline CSS.

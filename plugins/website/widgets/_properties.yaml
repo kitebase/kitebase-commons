@@ -1,0 +1,32 @@
+# Properties several widgets share: a widget lists `- {use: tone}`, and may
+# narrow the options (`options: [surface, primary]`) or change the default.
+# Each option names what the template receives in `v.<property>`: classes on the
+# theme's tokens, never a colour, so a theme re-skins every widget.
+tone:
+  type: select
+  description: Background tone, defined by the theme
+  default: surface
+  options:
+    none: ""
+    surface: bg-surface text-fg
+    muted: bg-surface-muted text-fg
+    primary: bg-primary text-on-primary
+    accent: bg-accent text-on-accent
+
+elevation:
+  type: select
+  description: How much the surface lifts off the page, a level the theme owns
+  default: raised
+  options:
+    flat: ""
+    raised: shadow-sm hover:shadow-md
+    floating: shadow-floating hover:-translate-y-1
+
+radius:
+  type: select
+  description: Corner roundness, a step on the theme's radius scale
+  default: soft
+  options:
+    sharp: rounded-sharp
+    soft: rounded-soft
+    round: rounded-round

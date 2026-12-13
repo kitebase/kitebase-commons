@@ -1,0 +1,6 @@
+<section class="w-full {{ v.tone }} {{ v.space }}{% if w.image %} bg-cover bg-center bg-no-repeat{% if w.parallax %} bg-fixed{% endif %}{% endif %} {{ w.get('class', '') }}"
+  {%- if w.image %} style="background-image: url('{{ w.image }}');"{% endif %}{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
+  <div class="{{ v.width }}">
+    {{ render(w.content) }}
+  </div>
+</section>

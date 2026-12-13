@@ -1,0 +1,429 @@
+"""
+The site engine: a page is a tree of widgets in YAML, built in three phases.
+
+1. **load**: parse the page, merge the page it `extends` (deep_merge: mappings
+   merge, lists and scalars are replaced), prune what is `disabled: true`, then
+   expand the `include`s of particles, each with its `with:` merged on top. At
+   the end of this phase the tree is complete.
+2. **validate**: every widget against the schema of its type. The one place
+   where defaults are applied, values coerced and a variant that does not exist
+   falls back to the default with a warning. A broken page is an error that
+   names the path of the field.
+3. **render**: pure and recursive. A template receives the validated values
+   and decides nothing: `w` the properties, `v` the values its variants map to,
+   `render()` for the children, `md()` for markdown, `url()` for links.
+
+A widget is two files in a `widgets/` folder of any plugin: `<type>.yaml`, its
+schema, and `<type>.html`, its template. `_properties.yaml` holds properties
+several widgets share (`use: tone`). A type already registered by another
+plugin is an error, unless the new schema says `replaces: true`.
+
+This module knows no application: `Site` gets the folders it reads, which is
+what lets it be tested on its own.
+"""
+import copy
+import logging
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+import yaml
+from jinja2 import ChoiceLoader, Environment, FileSystemLoader, FunctionLoader, StrictUndefined
+from markdown_it import MarkdownIt
+from markupsafe import Markup
+
+from kitebase.utils import deep_merge
+
+log = logging.getLogger('kitebase')
+
+PROPERTY_TYPES = {'text', 'markdown', 'image', 'color', 'number', 'boolean',
+                  'select', 'list', 'group', 'widgets'}
+# What any widget may carry besides its schema: the engine reads them.
+ENGINE_KEYS = {'type', 'id', 'class'}
+PAGE_KEYS = {'title', 'description', 'theme', 'lang', 'content'}
+NAME = re.compile(r'^[a-z0-9][a-z0-9_-]*$')
+BASE_NAME = re.compile(r'^_?[a-z0-9][a-z0-9_-]*$')
+
+
+class SiteError(Exception):
+    """A page, a particle or a widget that cannot be built, said with its path."""
+
+
+class PageNotFound(SiteError):
+    pass
+
+
+# ── Widgets ──────────────────────────────────────────────────────────────────
+
+@dataclass
+class Prop:
+    name: str
+    type: str
+    default: Any = None
+    required: bool = False
+    options: Optional[Dict[str, Any]] = None     # select: name -> what the template uses
+    of: List['Prop'] = field(default_factory=list)
+    description: str = ''
+
+
+@dataclass
+class Widget:
+    type: str
+    name: str
+    category: str
+    description: str
+    props: Dict[str, Prop]
+    template: Path
+    plugin: str
+    example: Optional[Dict[str, Any]] = None
+
+
+def _prop(raw: Dict[str, Any], shared: Dict[str, Dict[str, Any]], where: str) -> Prop:
+    raw = dict(raw)
+    if 'use' in raw:
+        used = raw.pop('use')
+        if used not in shared:
+            raise SiteError(f"{where}: 'use: {used}' is not in any _properties.yaml")
+        base = copy.deepcopy(shared[used])
+        base.setdefault('name', used)
+        only = raw.pop('options', None)
+        base.update(raw)
+        if only is not None:           # a list of names: the subset this widget offers
+            base['options'] = {k: base['options'][k] for k in only}
+        raw = base
+    name, kind = raw.get('name'), raw.get('type')
+    if not name or kind not in PROPERTY_TYPES:
+        raise SiteError(f"{where}: a property has a name and a type among "
+                        f"{', '.join(sorted(PROPERTY_TYPES))}, as in "
+                        f"'- {{name: title, type: text}}'")
+    options = raw.get('options')
+    if kind == 'select':
+        if isinstance(options, list):
+            options = {o: o for o in options}
+        if not isinstance(options, dict) or not options:
+            raise SiteError(f"{where}.{name}: a select lists its options")
+        if raw.get('default') is not None and raw['default'] not in options:
+            raise SiteError(f"{where}.{name}: default {raw['default']!r} is not an option")
+    of = [_prop(p, shared, f'{where}.{name}') for p in raw.get('of') or []]
+    return Prop(name, kind, raw.get('default'), bool(raw.get('required')),
+                options, of, raw.get('description', ''))
+
+
+def load_widgets(folders: List[Tuple[str, Path]]) -> Dict[str, Widget]:
+    """The widgets of the `widgets/` folders, in plugin order: (plugin, folder)."""
+    shared: Dict[str, Dict[str, Any]] = {}
+    for plugin, folder in folders:
+        common = folder / '_properties.yaml'
+        if common.exists():
+            for name, spec in (yaml.safe_load(common.read_text(encoding='utf-8')) or {}).items():
+                if name in shared:
+                    raise SiteError(f"{common}: shared property '{name}' is already defined")
+                shared[name] = spec
+
+    widgets: Dict[str, Widget] = {}
+    for plugin, folder in folders:
+        for schema in sorted(folder.glob('*.yaml')):
+            if schema.name.startswith('_'):
+                continue
+            kind = schema.stem
+            where = f'{plugin}/widgets/{schema.name}'
+            data = yaml.safe_load(schema.read_text(encoding='utf-8')) or {}
+            template = schema.with_suffix('.html')
+            if not template.exists():
+                raise SiteError(f"{where}: the template {template.name} is missing")
+            if kind in widgets and not data.get('replaces'):
+                raise SiteError(f"{where}: widget '{kind}' is already defined by "
+                                f"{widgets[kind].plugin}; write 'replaces: true' to take its place")
+            props = [_prop(p, shared, where) for p in data.get('properties') or []]
+            widgets[kind] = Widget(kind, data.get('name', kind), data.get('category', 'content'),
+                                   data.get('description', ''), {p.name: p for p in props},
+                                   template, plugin, data.get('example'))
+    return widgets
+
+
+# ── Phase 1: load ────────────────────────────────────────────────────────────
+
+def _read(path: Path, what: str) -> Any:
+    try:
+        return yaml.safe_load(path.read_text(encoding='utf-8'))
+    except yaml.YAMLError as e:
+        raise SiteError(f"{what}: {e}") from e
+
+
+def _prune(node: Any) -> Any:
+    """Drop every widget marked `disabled: true`, before anything expands."""
+    if isinstance(node, list):
+        return [_prune(n) for n in node if not (isinstance(n, dict) and n.get('disabled') is True)]
+    if isinstance(node, dict):
+        return {k: _prune(v) for k, v in node.items()
+                if not (isinstance(v, dict) and v.get('disabled') is True)}
+    return node
+
+
+def _is_include(node: Any) -> bool:
+    return isinstance(node, dict) and (node.get('type') == 'include' or isinstance(node.get('include'), str))
+
+
+class Loader:
+    """Pages and particles of one site folder."""
+
+    def __init__(self, root: Path) -> None:
+        self.pages = root / 'pages'
+        self.particles = root / 'particles'
+
+    def file(self, name: str, base: bool = False) -> Path:
+        """pages/<name>.yaml or pages/<name>/index.yaml. A segment starting with
+        `_` is a base: extended by pages, never served (`base=False`)."""
+        parts = [p for p in name.split('/') if p]
+        pattern = BASE_NAME if base else NAME
+        if any(not pattern.match(p) for p in parts):
+            raise PageNotFound(f"No page '{name}'")
+        target = self.pages.joinpath(*parts) if parts else self.pages / 'index'
+        for candidate in (target.with_suffix('.yaml'), target / 'index.yaml'):
+            if candidate.is_file():
+                return candidate
+        raise PageNotFound(f"No page '{name or 'index'}'")
+
+    def raw(self, name: str, seen: Tuple[str, ...] = ()) -> Dict[str, Any]:
+        """A page with what it extends merged under it."""
+        if name in seen:
+            raise SiteError(f"extends cycle: {' -> '.join(seen + (name,))}")
+        try:
+            path = self.file(name, base=bool(seen))
+        except PageNotFound:
+            if not seen:
+                raise
+            raise SiteError(f"pages/{seen[-1]}: extends '{name}', which does not exist")
+        data = _read(path, f'pages/{name}') or {}
+        if not isinstance(data, dict):
+            raise SiteError(f"pages/{name}: a page is a mapping, with its widgets under 'content'")
+        parent = data.pop('extends', None)
+        if parent is None:
+            return data
+        merged = copy.deepcopy(self.raw(str(parent), seen + (name,)))
+        deep_merge(merged, data)
+        return merged
+
+    def particle(self, node: Dict[str, Any], seen: Tuple[str, ...]) -> Any:
+        ref = str(node.get('ref') or node.get('include'))
+        if ref in seen:
+            raise SiteError(f"include cycle: {' -> '.join(seen + (ref,))}")
+        if not NAME.match(ref.replace('/', '-')):
+            raise SiteError(f"No particle '{ref}'")
+        path = self.particles.joinpath(*ref.split('/')).with_suffix('.yaml')
+        if not path.is_file():
+            raise SiteError(f"No particle '{ref}' (particles/{ref}.yaml)")
+        fragment = _read(path, f'particles/{ref}')
+        if node.get('with') is not None and isinstance(fragment, dict):
+            fragment = copy.deepcopy(fragment)
+            deep_merge(fragment, copy.deepcopy(node['with']))
+        return self.expand(_prune(fragment), seen + (ref,))
+
+    def expand(self, node: Any, seen: Tuple[str, ...] = ()) -> Any:
+        if isinstance(node, list):
+            out: List[Any] = []
+            for n in node:
+                if _is_include(n):
+                    fragment = self.particle(n, seen)
+                    out.extend(fragment if isinstance(fragment, list) else [fragment])
+                else:
+                    out.append(self.expand(n, seen))
+            return out
+        if _is_include(node):
+            return self.particle(node, seen)
+        if isinstance(node, dict):
+            return {k: self.expand(v, seen) for k, v in node.items()}
+        return node
+
+    def load(self, name: str) -> Dict[str, Any]:
+        page = self.raw(name)
+        page.pop('defs', None)          # YAML anchors live there, already resolved
+        return self.expand(_prune(page))
+
+
+# ── Phase 2: validate ────────────────────────────────────────────────────────
+
+class Validator:
+    def __init__(self, widgets: Dict[str, Widget]) -> None:
+        self.widgets = widgets
+        self.errors: List[str] = []
+        self.warnings: List[str] = []
+
+    def page(self, data: Dict[str, Any]) -> Dict[str, Any]:
+        out = dict(data)
+        for key in data:
+            if key not in PAGE_KEYS:
+                self.warnings.append(f"{key}: not a page key ({', '.join(sorted(PAGE_KEYS))})")
+        out['content'] = self.children(data.get('content'), 'content')
+        return out
+
+    def children(self, value: Any, path: str) -> List[Dict[str, Any]]:
+        if value is None:
+            return []
+        if isinstance(value, dict):
+            value = [value]
+        if not isinstance(value, list):
+            self.errors.append(f"{path}: a list of widgets")
+            return []
+        return [w for i, item in enumerate(value)
+                if (w := self.widget(item, f'{path}.{i}')) is not None]
+
+    def widget(self, item: Any, path: str) -> Optional[Dict[str, Any]]:
+        if not isinstance(item, dict) or 'type' not in item:
+            self.errors.append(f"{path}: a widget is a mapping with a 'type'")
+            return None
+        spec = self.widgets.get(item['type'])
+        if spec is None:
+            self.errors.append(f"{path}: unknown widget '{item['type']}' "
+                               f"(known: {', '.join(sorted(self.widgets))})")
+            return None
+        out = {k: item[k] for k in ENGINE_KEYS if k in item}
+        for key in item:
+            if key not in spec.props and key not in ENGINE_KEYS:
+                self.warnings.append(f"{path}.{key}: '{spec.type}' has no property '{key}'")
+        out.update(self.values(spec.props, item, path))
+        return out
+
+    def values(self, props: Dict[str, Prop], item: Dict[str, Any], path: str) -> Dict[str, Any]:
+        return {name: self.value(prop, item.get(name), f'{path}.{name}')
+                for name, prop in props.items()}
+
+    def value(self, prop: Prop, value: Any, path: str) -> Any:
+        if prop.type == 'widgets':
+            return self.children(value, path)
+        if value is None:
+            if prop.required:
+                self.errors.append(f"{path}: required")
+            if prop.type == 'select':
+                return prop.default if prop.default is not None else next(iter(prop.options))
+            return copy.deepcopy(prop.default)
+        if prop.type == 'select':
+            if value in prop.options:
+                return value
+            fallback = prop.default if prop.default is not None else next(iter(prop.options))
+            self.warnings.append(f"{path}: {value!r} is not one of {', '.join(prop.options)}; "
+                                 f"{fallback!r} instead")
+            return fallback
+        if prop.type == 'number':
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                try:
+                    return float(value) if '.' in str(value) else int(value)
+                except (TypeError, ValueError):
+                    self.errors.append(f"{path}: a number, not {value!r}")
+                    return prop.default
+            return value
+        if prop.type == 'boolean':
+            if not isinstance(value, bool):
+                self.errors.append(f"{path}: true or false, not {value!r}")
+                return prop.default
+            return value
+        if prop.type == 'group':
+            if not isinstance(value, dict):
+                self.errors.append(f"{path}: a mapping")
+                return None
+            return self.values({p.name: p for p in prop.of}, value, path)
+        if prop.type == 'list':
+            if not isinstance(value, list):
+                self.errors.append(f"{path}: a list")
+                return []
+            of = {p.name: p for p in prop.of}
+            return [self.values(of, v if isinstance(v, dict) else {}, f'{path}.{i}')
+                    for i, v in enumerate(value)]
+        if isinstance(value, (dict, list)):
+            self.errors.append(f"{path}: a text, not a {type(value).__name__}")
+            return None
+        return str(value)
+
+
+# ── Phase 3: render ──────────────────────────────────────────────────────────
+
+class Site:
+    """One site: its folder, the widgets, the templates of the frame.
+
+    `base` is where the site is mounted ('/site', '' at the root): the links of
+    the pages are written relative to the site and joined to it here.
+    """
+
+    def __init__(self, root: Path, widgets: Dict[str, Widget], templates: List[Path],
+                 base: str = '') -> None:
+        self.root = root
+        self.widgets = widgets
+        self.base = base
+        self.loader = Loader(root)
+        # No raw HTML in markdown: the text may come from people who write in the
+        # admin, and a script in it would run on every visitor.
+        self.markdown = MarkdownIt('commonmark', {'html': False}).enable('table')
+        url = self.url
+
+        def link_open(renderer: Any, tokens: List[Any], idx: int, options: Any, env: Any) -> str:
+            """A link in markdown is a link of the site, like the ones in the widgets."""
+            tokens[idx].attrSet('href', url(tokens[idx].attrGet('href')))
+            return renderer.renderToken(tokens, idx, options, env)
+
+        self.markdown.add_render_rule('link_open', link_open)
+        self.env = Environment(
+            loader=ChoiceLoader([
+                FunctionLoader(self._widget_template),
+                FileSystemLoader([str(t) for t in templates]),
+            ]),
+            autoescape=True,
+            undefined=StrictUndefined,
+            trim_blocks=True, lstrip_blocks=True,
+        )
+        self.env.globals.update(url=self.url, md=self.md)
+
+    def _widget_template(self, name: str) -> Optional[Tuple[str, str, Callable[[], bool]]]:
+        if not name.startswith('widget:'):
+            return None
+        path = self.widgets[name[len('widget:'):]].template
+        mtime = path.stat().st_mtime
+        return (path.read_text(encoding='utf-8'), str(path),
+                lambda: path.exists() and path.stat().st_mtime == mtime)
+
+    def config(self) -> Dict[str, Any]:
+        path = self.root / 'site.yaml'
+        data = _read(path, 'site.yaml') if path.exists() else {}
+        return data or {}
+
+    def url(self, href: Optional[str]) -> str:
+        """A link of the site: '/about' and 'about' hang from the base, the rest stays."""
+        if not href:
+            return f'{self.base}/'
+        if re.match(r'^[a-z][a-z0-9+.-]*:|^#|^//', href):
+            return href
+        return f"{self.base}/{href.lstrip('/')}"
+
+    def md(self, text: Optional[str]) -> Markup:
+        return Markup(self.markdown.render(text or ''))
+
+    def page(self, name: str) -> Tuple[Dict[str, Any], List[str]]:
+        """Phases 1 and 2: the validated page, and the warnings it left."""
+        raw = self.loader.load(name)
+        validator = Validator(self.widgets)
+        page = validator.page(raw)
+        if validator.errors:
+            raise SiteError(f"page '{name or 'index'}':\n  " + '\n  '.join(validator.errors))
+        return page, validator.warnings
+
+    def variants(self, widget: Widget, values: Dict[str, Any]) -> Dict[str, Any]:
+        return {name: prop.options[values[name]] for name, prop in widget.props.items()
+                if prop.type == 'select' and values.get(name) in prop.options}
+
+    def render_widgets(self, items: List[Dict[str, Any]]) -> Markup:
+        parts = []
+        for w in items or []:
+            spec = self.widgets[w['type']]
+            template = self.env.get_template(f"widget:{w['type']}")
+            parts.append(template.render(w=w, v=self.variants(spec, w), render=self.render_widgets))
+        return Markup('\n'.join(parts))
+
+    def render(self, name: str) -> str:
+        page, warnings = self.page(name)
+        for warning in warnings:
+            log.warning("website: page '%s': %s", name or 'index', warning)
+        site = self.config()
+        return self.env.get_template('_page.html').render(
+            site=site, page=page, theme=page.get('theme') or site.get('theme'),
+            lang=page.get('lang') or site.get('lang', 'en'),
+            body=self.render_widgets(page['content']))

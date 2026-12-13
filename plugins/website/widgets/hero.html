@@ -1,0 +1,11 @@
+<header class="relative flex flex-col justify-center px-4 text-on-primary {{ v.align }} {{ w.get('class', '') }}"
+  style="min-height: {{ w.height }}px; {% if w.image %}background-image: linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.55)), url('{{ w.image }}'); background-size: cover; background-position: center;{% else %}background-image: {{ v.tone }};{% endif %}"
+  {%- if w.get('id') %} id="{{ w.id }}"{% endif %}>
+  <div class="max-w-3xl">
+    {% if w.title %}<h1 class="text-4xl font-bold tracking-tight sm:text-5xl">{{ w.title }}</h1>{% endif %}
+    {% if w.subtitle %}<p class="mt-4 text-lg opacity-90">{{ w.subtitle }}</p>{% endif %}
+    {% if w.cta and w.cta.href %}
+    <a href="{{ url(w.cta.href) }}" class="mt-8 inline-block rounded-full bg-surface px-6 py-3 font-medium text-fg shadow transition hover:opacity-90">{{ w.cta.label }}</a>
+    {% endif %}
+  </div>
+</header>
