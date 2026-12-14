@@ -30,6 +30,15 @@ the blocks it changes; `aside:` holds widgets drawn beside the content. A
 plugin's frame is reachable as `<plugin>/_page.html`, so a site that replaces
 `_page.html` can still extend the one it replaces.
 
+A page file named `[id].yaml` answers every name in its folder that has no
+file of its own: `books/42` is `pages/books/[id].yaml` with `{path.id}` = '42'.
+Its `record:` is a source, and the page is the record that source answers
+with, `{record.title}` in its texts; no record is no page, a 404.
+
+A source is where data comes from, read as the current context may: `query:`
+in the syntax of the querybuilder (with `variants:` for its images), or
+`endpoint:` with its `params:`. A list and a page read through the same one.
+
 A widget whose output depends on who is looking says `viewer: true` in its
 schema: a page that holds one cannot be cached or exported as it is.
 
@@ -61,18 +70,25 @@ PROPERTY_TYPES = {'text', 'markdown', 'image', 'icon', 'color', 'number', 'boole
 # A field of a row in the text of a list's item: {title}, {publisher.name}.
 FIELD = re.compile(r'\{([a-z_][a-z0-9_.]*)\}')
 
-# The rows of a query and their total, or None when the viewer may not read them:
-# fetch(query, offset, limit).
+# The rows of a source and their total, or None when the viewer may not read them:
+# fetch(source, offset, limit).
 Fetch = Callable[[Dict[str, Any], int, Optional[int]], Optional[Tuple[List[Dict[str, Any]], int]]]
 # What any widget may carry besides its schema: the engine reads them.
 ENGINE_KEYS = {'type', 'id', 'class'}
-PAGE_KEYS = {'title', 'description', 'theme', 'lang', 'frame', 'content', 'aside'}
+PAGE_KEYS = {'title', 'description', 'theme', 'lang', 'frame', 'record', 'content', 'aside'}
 NAME = re.compile(r'^[a-z0-9][a-z0-9_-]*$')
+# A page that answers every name of its folder: pages/books/[id].yaml.
+PARAMETER = re.compile(r'^\[([a-z_][a-z0-9_]*)\]$')
 BASE_NAME = re.compile(r'^_?[a-z0-9][a-z0-9_-]*$')
 
 
 class SiteError(Exception):
     """A page, a particle or a widget that cannot be built, said with its path."""
+
+
+class SourceRefused(SiteError):
+    """A source that refused what it was asked (a 400): the value of a page's
+    name that does not fit its record, as `books/abc` where the id is a number."""
 
 
 class PageNotFound(SiteError):
@@ -214,12 +230,31 @@ class Loader:
                 return candidate
         raise PageNotFound(f"No page '{name or 'index'}'")
 
-    def raw(self, name: str, seen: Tuple[str, ...] = ()) -> Dict[str, Any]:
+    def find(self, name: str) -> Tuple[Path, Dict[str, str]]:
+        """The file of a page that is asked for, and the values of its `[parameter]`."""
+        try:
+            return self.file(name), {}
+        except PageNotFound:
+            parts = [p for p in name.split('/') if p]
+            if not parts or any(not NAME.match(p) for p in parts):
+                raise
+            folder = self.pages.joinpath(*parts[:-1])
+            found = [(f, m.group(1)) for f in sorted(folder.glob('*.yaml'))
+                     if (m := PARAMETER.match(f.stem))] if folder.is_dir() else []
+            if len(found) > 1:
+                raise SiteError(f"pages/{'/'.join(parts[:-1])}: one [parameter] page per folder, "
+                                f"not {', '.join(f.name for f, _ in found)}")
+            if not found:
+                raise
+            return found[0][0], {found[0][1]: parts[-1]}
+
+    def raw(self, name: str, seen: Tuple[str, ...] = (),
+            path: Optional[Path] = None) -> Dict[str, Any]:
         """A page with what it extends merged under it."""
         if name in seen:
             raise SiteError(f"extends cycle: {' -> '.join(seen + (name,))}")
         try:
-            path = self.file(name, base=bool(seen))
+            path = path or self.file(name, base=bool(seen))
         except PageNotFound:
             if not seen:
                 raise
@@ -265,18 +300,22 @@ class Loader:
             return {k: self.expand(v, seen) for k, v in node.items()}
         return node
 
-    def load(self, name: str) -> Dict[str, Any]:
-        page = self.raw(name)
+    def load(self, name: str) -> Tuple[Dict[str, Any], Dict[str, str]]:
+        """The page, complete, and the values of the parameter of its name."""
+        path, params = self.find(name)
+        page = self.raw(name, path=path)
         page.pop('defs', None)          # YAML anchors live there, already resolved
-        return self.expand(_prune(page))
+        return self.expand(_prune(page)), params
 
 
 # ── Phase 2: validate ────────────────────────────────────────────────────────
 
 class Validator:
-    def __init__(self, widgets: Dict[str, Widget], icons: Optional[Dict[str, Path]] = None) -> None:
+    def __init__(self, widgets: Dict[str, Widget], icons: Optional[Dict[str, Path]] = None,
+                 image: Optional[Callable[[str], str]] = None) -> None:
         self.widgets = widgets
         self.icons = icons or {}
+        self.image = image          # where an image's URL hangs from (Site.image)
         self.errors: List[str] = []
         self.warnings: List[str] = []
 
@@ -373,6 +412,8 @@ class Validator:
         if isinstance(value, (dict, list)):
             self.errors.append(f"{path}: a text, not a {type(value).__name__}")
             return None
+        if prop.type == 'image' and self.image and isinstance(value, str):
+            return self.image(value)
         if prop.type == 'icon' and str(value) not in self.icons:
             self.errors.append(f"{path}: no icon '{value}' "
                                f"(known: {', '.join(sorted(self.icons)) or 'none'})")
@@ -395,37 +436,62 @@ def _field(row: Dict[str, Any], name: str, where: str) -> Any:
     return value
 
 
-def _fill(node: Any, row: Dict[str, Any], where: str) -> Any:
+def _fill(node: Any, row: Dict[str, Any], where: str, only: bool = False) -> Any:
     """The item of a list with the fields of a row in place of its `{field}`s.
 
     A text that is a field alone takes the value as it is, a number stays a
     number; inside a longer text the value is written out, None as nothing.
+    With `only`, a field whose first name the row does not hold stays as it is:
+    a page fills `{path.id}` and `{record.title}` and leaves its lists' `{title}`.
     """
     if isinstance(node, dict):
-        return {k: _fill(v, row, where) for k, v in node.items()}
+        return {k: _fill(v, row, where, only) for k, v in node.items()}
     if isinstance(node, list):
-        return [_fill(v, row, where) for v in node]
+        return [_fill(v, row, where, only) for v in node]
     if not isinstance(node, str):
         return node
+
+    def ours(name: str) -> bool:
+        return not only or name.split('.')[0] in row
+
     alone = FIELD.fullmatch(node)
     if alone:
-        return _field(row, alone.group(1), where)
-    return FIELD.sub(lambda m: '' if (v := _field(row, m.group(1), where)) is None else str(v), node)
+        return _field(row, alone.group(1), where) if ours(alone.group(1)) else node
+    return FIELD.sub(lambda m: m.group(0) if not ours(m.group(1)) else
+                     '' if (v := _field(row, m.group(1), where)) is None else str(v), node)
+
+
+def _source(spec: Any, where: str) -> Dict[str, Any]:
+    """A source as fetch takes it: {query, variants} or {endpoint, params}."""
+    if not isinstance(spec, dict) or bool(spec.get('query')) == bool(spec.get('endpoint')):
+        raise SiteError(f"{where}: a source says either query: (the querybuilder) "
+                        f"or endpoint: (with its params:)")
+    if spec.get('query'):
+        if not isinstance(spec['query'], dict):
+            raise SiteError(f"{where}.query: a mapping, as {{table: Book, select: [id, title]}}")
+        return {'query': copy.deepcopy(spec['query']),
+                'variants': dict(spec.get('variants') or {})}
+    if not isinstance(spec['endpoint'], str) or not isinstance(spec.get('params') or {}, dict):
+        raise SiteError(f"{where}: endpoint: is a name, params: a mapping")
+    return {'endpoint': spec['endpoint'], 'params': copy.deepcopy(spec.get('params') or {})}
 
 
 class Site:
     """One site: its folder, the widgets, the templates of the frame.
 
     `base` is where the site is mounted ('/site', '' at the root): the links of
-    the pages are written relative to the site and joined to it here.
+    the pages are written relative to the site and joined to it here. `api` is
+    where the API is mounted ('/kitebase'), which the media files hang from.
     """
 
     def __init__(self, root: Path, widgets: Dict[str, Widget], templates: List[Path],
                  base: str = '', icons: Optional[List[Path]] = None,
-                 fetch: Optional[Fetch] = None, named: Optional[Dict[str, Path]] = None) -> None:
+                 fetch: Optional[Fetch] = None, named: Optional[Dict[str, Path]] = None,
+                 api: str = '') -> None:
         self.root = root
         self.widgets = widgets
         self.base = base
+        self.api = api
         self.fetch = fetch
         self._name = ''
         self._params: Dict[str, str] = {}
@@ -484,6 +550,13 @@ class Site:
             return href
         return f"{self.base}/{href.lstrip('/')}"
 
+    def image(self, href: str) -> str:
+        """The URL of an image: `media/<root>/<path>`, a file's signed URL as the data
+        carries it, hangs from where the API is mounted; the rest is a link of the site."""
+        if href.startswith('media/'):
+            return f'{self.api}/{href}'
+        return self.url(href)
+
     def md(self, text: Optional[str]) -> Markup:
         return Markup(self.markdown.render(text or ''))
 
@@ -500,7 +573,7 @@ class Site:
         return f'{prefix}-{next(self._uid)}'
 
     def validated(self, item: Dict[str, Any], where: str) -> Dict[str, Any]:
-        validator = Validator(self.widgets, self.icons)
+        validator = Validator(self.widgets, self.icons, self.image)
         widget = validator.widget(item, where)
         if validator.errors:
             raise SiteError(f"{where}:\n  " + '\n  '.join(validator.errors))
@@ -531,12 +604,13 @@ class Site:
         key = w.get('id') or 'page'
         asked = self._params.get(key, '1')
         page = int(asked) if asked.isdigit() and int(asked) > 0 else 1
-        got = self.fetch(copy.deepcopy(w['query']), (page - 1) * size, size or None)
+        source = _source(w, 'list')
+        got = self.fetch(copy.deepcopy(source), (page - 1) * size, size or None)
         rows, total = got if got is not None else ([], 0)
         last = max(1, math.ceil(total / size)) if size else 1
         if page > last:                     # past the end, from an old link: the last page
             page = last
-            got = self.fetch(copy.deepcopy(w['query']), (page - 1) * size, size)
+            got = self.fetch(copy.deepcopy(source), (page - 1) * size, size)
             rows, total = got if got is not None else ([], 0)
         items = []
         for i, row in enumerate(rows):
@@ -562,12 +636,29 @@ class Site:
 
     def page(self, name: str) -> Tuple[Dict[str, Any], List[str]]:
         """Phases 1 and 2: the validated page, and the warnings it left."""
-        raw = self.loader.load(name)
-        validator = Validator(self.widgets, self.icons)
+        raw, params = self.loader.load(name)
+        if params:
+            raw = _fill(raw, {'path': params}, f"page '{name}'", only=True)
+        if 'record' in raw:
+            raw = _fill(raw, {'record': self.record(name, raw['record'])}, f"page '{name}'", only=True)
+        validator = Validator(self.widgets, self.icons, self.image)
         page = validator.page(raw)
         if validator.errors:
             raise SiteError(f"page '{name or 'index'}':\n  " + '\n  '.join(validator.errors))
         return page, validator.warnings
+
+    def record(self, name: str, spec: Any) -> Dict[str, Any]:
+        """The record a page shows: the first row of its source, or no page."""
+        if self.fetch is None:
+            raise SiteError(f"page '{name}': record: but this site reads no data")
+        try:
+            got = self.fetch(_source(spec, 'record'), 0, 1)
+        except SourceRefused as e:
+            log.warning("website: page '%s': %s", name, e)
+            raise PageNotFound(f"No page '{name}'") from e
+        if not got or not got[0]:
+            raise PageNotFound(f"No page '{name}'")
+        return got[0][0]
 
     def variants(self, widget: Widget, values: Dict[str, Any]) -> Dict[str, Any]:
         return {name: prop.options[values[name]] for name, prop in widget.props.items()
@@ -615,7 +706,7 @@ class Site:
     def site_config(self) -> Dict[str, Any]:
         """site.yaml with what the frame draws validated: its `aside` and `frame`."""
         site = self.config()
-        validator = Validator(self.widgets, self.icons)
+        validator = Validator(self.widgets, self.icons, self.image)
         checked = validator.page({k: site[k] for k in ('aside', 'frame') if k in site})
         if validator.errors:
             raise SiteError('site.yaml:\n  ' + '\n  '.join(validator.errors))

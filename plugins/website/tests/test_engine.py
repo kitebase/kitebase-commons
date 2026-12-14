@@ -48,7 +48,8 @@ def site(tmp_path):
         write(tmp_path, files)
         return Site(tmp_path, load_widgets(widgets or WIDGETS),
                     [tmp_path / 'templates', PLUGIN / 'templates'], base,
-                    [tmp_path / 'icons', PLUGIN / 'icons'], fetch, {'website': PLUGIN / 'templates'})
+                    [tmp_path / 'icons', PLUGIN / 'icons'], fetch, {'website': PLUGIN / 'templates'},
+                    '/kitebase')
     return make
 
 
@@ -423,6 +424,85 @@ def test_a_site_without_data_says_so(site):
         s.render('index')
 
 
-def test_the_list_depends_on_the_viewer(site):
-    s = site({})
-    assert s.widgets['list'].viewer and not s.widgets['card'].viewer
+def test_viewer_comes_from_the_schema(site, tmp_path):
+    widgets = tmp_path / 'more'
+    widgets.mkdir()
+    (widgets / 'greeting.yaml').write_text('name: Greeting\nviewer: true\nproperties: []\n', encoding='utf-8')
+    (widgets / 'greeting.html').write_text('<p>Hello, you</p>', encoding='utf-8')
+    s = site({}, widgets=WIDGETS + [('bench', widgets)])
+    assert s.widgets['greeting'].viewer and not s.widgets['list'].viewer
+
+
+def test_an_image_from_the_data_hangs_from_the_api(site):
+    def card(image):
+        return {'type': 'card', 'title': 'T', 'image': image}
+    s = site({'pages/index.yaml': {'content': [
+        card('media/books/covers/1.jpg?v=medium&e=1&s=x'), card('_assets/hall.jpg'),
+        card('https://example.com/a.jpg')]}})
+    html = s.render('')
+    assert 'src="/kitebase/media/books/covers/1.jpg?v=medium&amp;e=1&amp;s=x"' in html
+    assert 'src="/site/_assets/hall.jpg"' in html and 'src="https://example.com/a.jpg"' in html
+
+
+# ── Sources and the page of a record ─────────────────────────────────────────
+
+BOOK_PAGE = {
+    'title': '{record.title}',
+    'record': {'query': {'table': 'Book', 'filters': {'conditions': [{'id': '{path.id}'}]}},
+               'variants': {'cover': 'medium'}},
+    'content': [{'type': 'richtext', 'text': '# {record.title}\n\n{record.pages} pages'}]}
+
+
+def one_book(asked):
+    """A fetch that records what it was asked and answers with book 7, or nothing."""
+    def fetch(source, offset, limit):
+        asked.append(source)
+        wanted = source.get('query', {}).get('filters', {}).get('conditions', [{}])[0].get('id')
+        return ([dict(BOOKS[6])], 1) if wanted in (None, '7') else ([], 0)
+    return fetch
+
+
+def test_a_parameter_page_shows_the_record_of_its_name(site):
+    asked = []
+    s = site({'pages/books/[id].yaml': BOOK_PAGE}, fetch=one_book(asked))
+    html = s.render('books/7')
+    assert '<title>Book 7</title>' in html and '107 pages' in html
+    assert asked[0] == {'query': {'table': 'Book', 'filters': {'conditions': [{'id': '7'}]}},
+                        'variants': {'cover': 'medium'}}
+
+
+def test_no_record_is_no_page(site):
+    s = site({'pages/books/[id].yaml': BOOK_PAGE}, fetch=one_book([]))
+    with pytest.raises(PageNotFound):
+        s.render('books/8')
+    s = site({'pages/books/[id].yaml': BOOK_PAGE}, fetch=lambda q, o, l: None)
+    with pytest.raises(PageNotFound):
+        s.render('books/7')
+
+
+def test_a_page_of_its_own_wins_over_the_parameter(site):
+    s = site({'pages/books/[id].yaml': BOOK_PAGE,
+              'pages/books/new.yaml': {'content': [TEXT]}}, fetch=one_book([]))
+    assert 'Hello' in s.render('books/new')
+    s = site({'pages/books/[id].yaml': BOOK_PAGE, 'pages/books/[slug].yaml': BOOK_PAGE})
+    with pytest.raises(SiteError, match='one \\[parameter\\] page per folder'):
+        s.render('books/7')
+
+
+def test_a_list_in_a_record_page_keeps_its_own_fields(site):
+    asked = []
+    page = dict(BOOK_PAGE, content=[{
+        'type': 'list', 'endpoint': 'book_reviews', 'params': {'book': '{path.id}'},
+        'item': {'type': 'card', 'title': '{record.title}: {title}'}}])
+    s = site({'pages/books/[id].yaml': page}, fetch=one_book(asked))
+    assert 'Book 7: Book 7' in s.render('books/7')
+    assert asked[1] == {'endpoint': 'book_reviews', 'params': {'book': '7'}}
+
+
+def test_a_source_is_a_query_or_an_endpoint(site):
+    both = {'type': 'list', 'query': {'table': 'Book'}, 'endpoint': 'x', 'item': TEXT}
+    neither = {'type': 'list', 'item': TEXT}
+    for widget in (both, neither):
+        s = site({'pages/index.yaml': {'content': [widget]}}, fetch=books)
+        with pytest.raises(SiteError, match='either query: .* or endpoint:'):
+            s.render('index')

@@ -1,15 +1,16 @@
 name: List
 category: content
-viewer: true
 description: >-
-  The rows of a query, each shown as a widget: books as cards, news as rows.
-  The query runs as the visitor may read, so what it shows depends on who is
-  looking; a table the visitor may not read shows the empty text.
+  The rows of a source, each shown as a widget: books as cards, news as rows.
+  The source is a query or an endpoint, read as the visitor may: a table the
+  visitor may not read shows the empty text.
 properties:
   - name: query
     type: object
-    required: true
     description: "The query, in the syntax of the querybuilder: {table: Book, select: [id, title], filters: {...}, order_by: [title]}"
+  - {name: variants, type: object, description: "The size an image column of the query comes in: {cover: thumb}"}
+  - {name: endpoint, type: text, description: "An endpoint in place of the query; it answers with rows, or {records, total} to turn pages"}
+  - {name: params, type: object, description: The parameters of the endpoint}
   - name: item
     type: object
     required: true

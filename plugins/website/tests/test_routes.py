@@ -5,7 +5,9 @@ is given.
 
 What has to hold: the visitor reads the rows its record rule lets through and
 no other; a table it was given nothing on shows the empty text, the page
-still answers; the page of a list comes from the request; the context of the
+still answers; the page of a list comes from the request; an endpoint is read
+when its permission is granted, and shows nothing when it is not; the page of
+a record is there for the records the visitor may read; the context of the
 visitor ends with the page.
 
     (cd server && uv run pytest -q ../commons/plugins/website/tests)
@@ -36,9 +38,38 @@ BENCH_MODEL = {'tables': {
         {'name': 'secret', 'type': 'String', 'length': 60}]},
 }}
 
-# The visitor reads the English shelves only, and nothing of the vault.
-BENCH_ACL = {'roles': {'website.visitor': {'grants': [
-    {'Shelf.read': {'where': {'language': 'en'}}}]}}}
+# The visitor reads the English shelves only, nothing of the vault, and may
+# call the endpoint of the counts, not the one of the secret.
+BENCH_ACL = {
+    'permissions': {'bench.counts': {'label': 'Counts'}, 'bench.secret': {'label': 'Secret'}},
+    'roles': {'website.visitor': {'grants': [
+        {'Shelf.read': {'where': {'language': 'en'}}}, 'bench.counts']}}}
+
+BENCH_ENDPOINTS = '''
+from kitebase.endpoints import endpoint
+
+
+@endpoint('bench_counts', access='bench.counts')
+def bench_counts(data):
+    return [{'label': 'shelves', 'count': 4}, {'label': 'asked', 'count': data.get('n')}]
+
+
+@endpoint('bench_secret', access='bench.secret')
+def bench_secret(data):
+    return [{'label': 'the combination', 'count': 0}]
+'''
+
+SHELF_PAGE = {
+    'title': '{record.title}',
+    'record': {'query': {'table': 'Shelf', 'select': ['id', 'title'],
+                         'filters': {'conditions': [{'id': '{path.id}'}]}}},
+    'content': [{'type': 'richtext', 'text': 'The shelf {record.title}'}]}
+
+
+def counts(endpoint):
+    return {'content': [{'type': 'list', 'endpoint': endpoint, 'params': {'n': 2},
+                         'empty': 'Nothing here.',
+                         'item': {'type': 'card', 'title': '{label}: {count}'}}]}
 
 
 def page(*lists):
@@ -59,6 +90,7 @@ def app(tmp_path_factory):
         {'name': 'bench', 'depends_on': ['website', 'acl']}), encoding='utf-8')
     (bench / 'model.yaml').write_text(yaml.safe_dump(BENCH_MODEL), encoding='utf-8')
     (bench / 'acl.yaml').write_text(yaml.safe_dump(BENCH_ACL), encoding='utf-8')
+    (bench / 'endpoints.py').write_text(BENCH_ENDPOINTS, encoding='utf-8')
     (root / 'config.yaml').write_text(yaml.safe_dump({
         'name': 'bench',
         'plugins': [{'path': str(COMMONS), 'include': ['users', 'acl', 'website']}, 'plugins'],
@@ -72,6 +104,10 @@ def app(tmp_path_factory):
         (SHELVES[0], 'title', {'page_size': 2}))), encoding='utf-8')
     (pages / 'vault.yaml').write_text(yaml.safe_dump(page(
         ({'table': 'Vault', 'select': ['secret']}, 'secret', {}))), encoding='utf-8')
+    (pages / 'counts.yaml').write_text(yaml.safe_dump(counts('bench_counts')), encoding='utf-8')
+    (pages / 'secret.yaml').write_text(yaml.safe_dump(counts('bench_secret')), encoding='utf-8')
+    (pages / 'shelves').mkdir()
+    (pages / 'shelves' / '[id].yaml').write_text(yaml.safe_dump(SHELF_PAGE), encoding='utf-8')
 
     cwd = os.getcwd()
     os.chdir(root)
@@ -124,3 +160,26 @@ def test_the_page_of_a_list_comes_from_the_request(app):
 def test_the_visitor_context_ends_with_the_page(app):
     get(app, 'index')
     assert kitebase.context.current() is None
+
+
+def test_an_endpoint_granted_to_the_visitor_is_read(app):
+    html = get(app, 'counts').body
+    assert 'shelves: 4' in html and 'asked: 2' in html
+
+
+def test_an_endpoint_not_granted_shows_the_empty_text(app):
+    reply = get(app, 'secret')
+    assert reply.status == 200
+    assert 'Nothing here.' in reply.body and 'combination' not in reply.body
+
+
+def test_the_page_of_a_record_the_visitor_may_read(app):
+    from kitebase.errors import NotFound
+    with app.get_session() as session:
+        ids = dict(session.execute(app.models['Shelf'].__table__.select()
+                                   .with_only_columns(app.models['Shelf'].title,
+                                                      app.models['Shelf'].id)).all())
+    assert 'The shelf Emma' in get(app, f"shelves/{ids['Emma']}").body
+    for missing in (ids['Senilità'], 999, 'abc'):
+        with pytest.raises(NotFound):
+            get(app, f'shelves/{missing}')
