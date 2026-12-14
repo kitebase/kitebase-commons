@@ -90,7 +90,8 @@ def app(tmp_path_factory):
         'db_engine': f'sqlite:///{root / "bench.sqlite"}',
         'media': {'roots': {'dms': {'type': 'fs', 'path': 'media/dms'},
                             'scans': {'type': 'fs', 'path': 'media/scans'},
-                            'invoices': {'type': 'fs', 'path': 'media/invoices'}}},
+                            'invoices': {'type': 'fs', 'path': 'media/invoices'}},
+                  'variants': {'thumb': {'fit': '96x96'}}},
         'dms': {'max_size': '1KB', 'proposed_tags': ['to-pay', 'Year/2026'],
                 'types': {'invoice': {'label': 'Invoice', 'fields': [
                     {'code': 'number', 'label': 'Number'},

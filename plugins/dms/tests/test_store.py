@@ -923,3 +923,44 @@ def test_a_text_written_is_searched_by_its_new_words(app, containers):
 def test_only_a_text_file_is_edited_as_text(app, containers):
     uuid = upload('accounts', 'scan.pdf')['data']['uuid']
     assert call('dms_text', {'uuid': uuid}, is_admin=True)['status'] != 'success'
+
+
+# ── Documents for a page ─────────────────────────────────────────────────────
+
+def png():
+    """The smallest PNG: one transparent pixel."""
+    import struct
+    import zlib
+
+    def chunk(kind, body):
+        return (struct.pack('>I', len(body)) + kind + body
+                + struct.pack('>I', zlib.crc32(kind + body) & 0xffffffff))
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 6, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(b'\x00\x00\x00\x00\x00')) + chunk(b'IEND', b''))
+
+
+def test_the_documents_of_a_tag_come_with_their_urls(app, containers):
+    photo = upload('accounts', 'reading-room.png', png(), title='Reading room',
+                   tags=['Site/Gallery'])['data']
+    ok('dms_note_create', {'container': 'accounts', 'title': 'About', 'body': '',
+                           'meta': {'tags': ['Site/Gallery/Notes']}})
+    upload('board', 'minutes.png', png(), title='Minutes', tags=['Site/Gallery'])
+    upload('accounts', 'other.png', png(), title='Other')
+
+    found = ok('dms_documents', {'tag': 'site/gallery', 'variants': {'thumb': 'thumb'}}, USER,
+               is_admin=False)
+    assert found['total'] == 2
+    assert [d['title'] for d in found['records']] == ['About', 'Reading room']
+    image = found['records'][1]
+    assert image['uuid'] == photo['uuid'] and image['tags'] == ['Site/Gallery']
+    assert image['url'].startswith(f"media/dms/{photo['path']}?e=")
+    assert image['thumb'].startswith(f"media/dms/{photo['path']}?v=thumb&")
+    assert 'url' not in found['records'][0]
+
+    page = ok('dms_documents', {'tag': 'Site/Gallery', 'kind': 'file', 'limit': 1}, MANAGER)
+    assert page['total'] == 2 and len(page['records']) == 1
+    assert ok('dms_documents', {'tag': 'Nowhere'}, USER, is_admin=False) == {'records': [], 'total': 0}
+    one = ok('dms_documents', {'uuid': photo['uuid']}, USER, is_admin=False)
+    assert [d['title'] for d in one['records']] == ['Reading room']
+    assert call('dms_documents', {'kind': 'folder'}, USER)['code'] == 400
+    assert call('dms_documents', {}, ['website.visitor'])['code'] == 403

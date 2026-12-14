@@ -1,5 +1,5 @@
 """What the explorer reads: the tree of the tags, the views, the tags offered
-while typing. Everything goes through `query` as the caller, so the record
+while typing; and the documents of a tag or a container as a page shows them. Everything goes through `query` as the caller, so the record
 rules decide: a tag is seen where a document that carries it is seen (or when
 proposed), a node counts only the documents the caller sees, and one with
 none does not appear.
@@ -7,6 +7,7 @@ none does not appear.
 A node comes with the filter that shows its documents, in the querybuilder's
 syntax, for the list beside the tree to apply as it is.
 """
+import logging
 from typing import Any, Dict, List, Optional
 
 import kitebase.utils
@@ -14,7 +15,10 @@ from kitebase.errors import Invalid
 from kitebase.i18n import _
 from tags.model import SEPARATOR, name_key
 
+from dms import disk as fmt
 from dms import store
+
+log = logging.getLogger(__name__)
 
 
 def _query(query: Dict[str, Any]) -> List[List[Any]]:
@@ -167,3 +171,81 @@ def view_children(view_id: Optional[str] = None, path: Optional[List[Any]] = Non
              'count': count, 'path': path + [value],
              'filter': {'conditions': conditions + [{column: value}]}}
             for value, count in _query(query)]
+
+
+# ── Documents for a page ─────────────────────────────────────────────────────
+
+KINDS = ('file', 'note', 'link')
+ORDERS = {'title': [['Document.title', 'asc']], 'newest': [['Document.created_at', 'desc']]}
+
+
+def _tag_id(tag: str) -> Optional[Any]:
+    """The id of a tag the caller sees, by its name; None if there is none."""
+    rows = _query({'table': 'DocumentTag', 'select': ['DocumentTag.id'],
+                   'filters': {'conditions': [{'name_key': name_key(tag)}]}})
+    return rows[0][0] if rows else None
+
+
+def documents(container: Optional[str] = None, tag: Optional[str] = None,
+              type: Optional[str] = None, kind: Optional[str] = None,
+              uuid: Optional[str] = None,
+              variants: Optional[Dict[str, str]] = None, order: str = 'title',
+              offset: int = 0, limit: Optional[int] = None) -> Dict[str, Any]:
+    """The documents the caller sees in `container`, under `tag` (its subtree)
+    and of `type` and `kind`, or the one of `uuid`, as {records, total}: the row, the envelope's tags
+    and fields, and a signed URL to open it (a link's own URL), plus one per
+    entry of `variants`, `{name: variant}`, for the images.
+
+    A tag nobody shows the caller is no documents, not an error: the page of
+    a site reads the same whoever looks.
+    """
+    if kind is not None and kind not in KINDS:
+        raise Invalid(f"'kind' is one of {', '.join(KINDS)}")
+    if order not in ORDERS:
+        raise Invalid(f"'order' is one of {', '.join(ORDERS)}")
+    if variants is not None and not isinstance(variants, dict):
+        raise Invalid("'variants' is a mapping of output names to media variants")
+    conditions: List[Any] = _scope(container)
+    for column, value in (('type', type), ('kind', kind), ('uuid', uuid)):
+        if value:
+            conditions.append({column: value})
+    if tag:
+        found = _tag_id(tag)
+        if found is None:
+            return {'records': [], 'total': 0}
+        conditions.append({'tags': ['any_of', [found]]})
+    query: Dict[str, Any] = {
+        'table': 'Document', 'order_by': ORDERS[order],
+        'select': ['Document.uuid', 'Document.kind', 'Document.title', 'Document.type',
+                   'Document.container_id', 'Document.path', 'Document.url',
+                   'Document.format', 'Document.mime']}
+    if conditions:
+        query['filters'] = {'conditions': conditions}
+    total = _count(conditions)
+    if limit:
+        query.update(limit=limit, offset=offset)
+    elif offset:
+        query['offset'] = offset
+
+    app = kitebase.utils.get_app()
+    disk = store.disk_of(app)
+    records = []
+    for uuid, kind_, title, type_, container_id, path, url, format_, mime in _query(query):
+        try:
+            envelope = disk.read(path) or {}
+        except (fmt.DiskError, OSError) as e:
+            log.warning('dms: %s is not on disk (%s): run the reindex', path, e)
+            envelope = {}
+        record = {'uuid': uuid, 'kind': kind_, 'title': title, 'type': type_,
+                  'container_id': container_id, 'format': format_, 'mime': mime,
+                  'tags': envelope.get('tags') or [], 'fields': envelope.get('fields') or {}}
+        if kind_ == 'link':
+            record['url'] = url
+        elif kind_ == 'file':
+            ref = f'{store.ROOT}:{path}'
+            record['url'] = app.media.url(ref)
+            image = (mime or '').startswith('image/')
+            for name, variant in (variants or {}).items():
+                record[name] = app.media.url(ref, variant) if image else record['url']
+        records.append(record)
+    return {'records': records, 'total': total}

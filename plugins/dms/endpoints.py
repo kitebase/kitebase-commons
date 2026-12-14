@@ -148,6 +148,18 @@ def dms_tree(data):
     raise Invalid("'source' is tags or views")
 
 
+@endpoint('dms_documents', access='Document.read')
+def dms_documents(data):
+    """The documents of a `container` or a `tag`, of a `type` or `kind`, or one by
+    its `uuid`, with their URLs (and `variants` of the images): what a page or
+    an app lists."""
+    from dms import explore
+    keys = ('container', 'tag', 'type', 'kind', 'uuid', 'variants', 'order')
+    return _ok(explore.documents(**{k: data[k] for k in keys if data.get(k)},
+                                 offset=int(data.get('offset') or 0),
+                                 limit=int(data['limit']) if data.get('limit') else None))
+
+
 @endpoint('dms_tags', access='Document.read')
 def dms_tags(data):
     """The tags offered while typing `text`: the proposed first, then those in use."""
