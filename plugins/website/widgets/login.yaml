@@ -1,0 +1,13 @@
+name: Login
+category: forms
+description: >-
+  The form that logs a member in: username and password, posted to the site,
+  which keeps a signed cookie. After logging in the browser goes back to the
+  page that asked for it. Shown only on a site with `website: login:`.
+properties:
+  - {name: title, type: text, default: Log in}
+  - {name: button, type: text, default: Log in}
+  - {name: error, type: text, default: The username or the password is not right., description: What shows after a refused attempt}
+  - {use: elevation, default: floating}
+example:
+  type: login

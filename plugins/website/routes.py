@@ -8,30 +8,52 @@ data a page shows comes through the dispatcher (app.call), under that context.
 A page is `<base>/<name>`, built by engine.Site from the site folder; the files
 under `<base>/_assets/` come from `<folder>/assets/`, the compiled CSS among them;
 `<base>/_widgets/<type>.js` is the script of a widget.
+
+Whoever logs in (`website: login:`) is a row of the application's frontend
+table, never a user of the staff: the browser keeps a signed cookie, not a
+token for the dispatcher, and the pages read as `<prefix>:<username>` with the
+roles the section gives, plus the visitor's. The row is read again at every
+request, so an account switched off is out at the next page. A POST from a
+page of another site is refused (its Origin is not this host).
 """
 import logging
 import mimetypes
+from urllib.parse import quote, urlsplit
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+import kitebase.access
 import kitebase.context
+import kitebase.transforms
 import kitebase.utils
 from kitebase.errors import NotFound
-from kitebase.web import WebReply, WebRequest, register_web
+from kitebase.web import WebReply, WebRequest, register_web, set_cookie, sign, unsign
 
-from website.engine import PageNotFound, Site, SiteError, SourceRefused, load_widgets
+from website.engine import (LoginRequired, PageNotFound, Site, SiteError, SourceRefused,
+                            load_widgets)
 
 log = logging.getLogger('kitebase')
 
 ASSETS = '_assets/'
 VISITOR_ROLE = 'website.visitor'
 SCRIPTS = '_widgets/'
+SESSION = 'kitebase_site'                   # the cookie of whoever has logged in
+LOGIN_PAGE = 'login'
 
 
 def options(app: Any) -> Dict[str, Any]:
     """The `website:` section of the application's config.yaml, with its defaults."""
     found = (getattr(app.plugins, 'config', None) or {}).get('website') or {}
-    return {'base': found.get('base'),
+    login = found.get('login')
+    if login:
+        login = {'username_field': 'username', 'password_field': 'password',
+                 'active_field': 'is_active', 'roles': [], 'context': {}, 'days': 14,
+                 'secure': False, **login}
+        for key in ('table', 'prefix'):
+            if not login.get(key):
+                raise SiteError(f"website.login.{key}: required, as in "
+                                f"login: {{table: Member, prefix: member, roles: [shop.member]}}")
+    return {'base': found.get('base'), 'login': login or None,
             'folder': app.plugins.resolve_path(found.get('folder') or 'site')}
 
 
@@ -57,7 +79,9 @@ def site_of(app: Any, api: str = '') -> Site:
         site = Site(opts['folder'], load_widgets(plugin_folders(app, 'widgets')),
                     [t for t in templates if t.is_dir()], opts['base'] or '',
                     [i for i in icons if i.is_dir()], fetch,
-                    dict(plugin_folders(app, 'templates')), api)
+                    dict(plugin_folders(app, 'templates')), api,
+                    [folder for _, folder in reversed(plugin_folders(app, 'pages'))],
+                    allowed, viewer, bool(opts['login']))
         _SITES[id(app)] = site
     return site
 
@@ -65,6 +89,47 @@ def site_of(app: Any, api: str = '') -> Site:
 def visitor() -> Dict[str, Any]:
     """The context of whoever looks at the site without logging in."""
     return {'username': 'anonymous', 'roles': [VISITOR_ROLE]}
+
+
+def _row(login: Dict[str, Any], username: str) -> Any:
+    """The active row of the frontend table with this username, or None."""
+    row = kitebase.utils.seek(login['table'], {login['username_field']: username})
+    if row is None or not getattr(row, login['active_field'], True):
+        return None
+    return row
+
+
+def member(login: Dict[str, Any], row: Any) -> Dict[str, Any]:
+    """The context of a row of the frontend table: its qualified name, the roles of
+    the population and the visitor's, the fields `context:` names."""
+    ctx = {key: getattr(row, column) for key, column in login['context'].items()}
+    return {**ctx, 'username': f"{login['prefix']}:{getattr(row, login['username_field'])}",
+            'roles': [*login['roles'], VISITOR_ROLE], 'website_member': True}
+
+
+def who(app: Any, request: WebRequest) -> Dict[str, Any]:
+    """The context the pages are read with: the member of the cookie, or the visitor."""
+    login = options(app)['login']
+    if login:
+        username = unsign(request.cookies.get(SESSION), 'website.session', login['days'] * 86400)
+        row = _row(login, username) if username else None
+        if row is not None:
+            return member(login, row)
+    return visitor()
+
+
+def allowed(access: str) -> bool:
+    ctx = kitebase.context.current() or {}
+    if access == '$user':
+        return bool(ctx.get('website_member'))
+    if access == '$anonymous':
+        return not ctx.get('website_member')
+    return kitebase.access.can(access)
+
+
+def viewer() -> Optional[Dict[str, Any]]:
+    ctx = kitebase.context.current() or {}
+    return ctx if ctx.get('website_member') else None
 
 
 def fetch(source: Dict[str, Any], offset: int,
@@ -111,8 +176,50 @@ def asset(site: Site, path: str) -> WebReply:
     return WebReply(target.read_bytes(), content_type=kind, headers={'Cache-Control': 'no-cache'})
 
 
+def _same_origin(request: WebRequest) -> bool:
+    """A POST from this host's pages: a browser names the page's origin, and a
+    form on another site cannot pass for one of ours."""
+    origin = request.headers.get('origin')
+    return not origin or urlsplit(origin).netloc == request.headers.get('host')
+
+
+def _back(site: Site, target: Optional[str]) -> str:
+    """Where to go after logging in: a page of this site, never another address."""
+    if not target or not target.startswith('/') or target.startswith('//') or '\\' in target:
+        return site.url('')
+    return target
+
+
+def _redirect(location: str, *cookies: str) -> WebReply:
+    return WebReply('', 303, headers={'Location': location}, cookies=list(cookies))
+
+
+def log_in(app: Any, site: Site, request: WebRequest) -> WebReply:
+    login = options(app)['login']
+    form = request.form
+    row = _row(login, form.get('username', '').strip())
+    stored = getattr(row, login['password_field'], None) if row is not None else None
+    if row is None or not kitebase.transforms.verify_password(form.get('password', ''), stored):
+        log.warning("website: login refused for %r", form.get('username', ''))
+        back = quote(form.get('next') or '', safe='/')
+        return _redirect(site.url(f'{LOGIN_PAGE}?error=1&next={back}'))
+    cookie = set_cookie(SESSION, sign(getattr(row, login['username_field']), 'website.session'),
+                        max_age=login['days'] * 86400, path=site.url(''), secure=login['secure'])
+    return _redirect(_back(site, form.get('next')), cookie)
+
+
 def handle(app: Any, request: WebRequest) -> WebReply:
     site = site_of(app, request.api)
+    login = options(app)['login']
+    if request.method == 'POST':
+        if not _same_origin(request):
+            return WebReply('A form from another site', 403, content_type='text/plain')
+        if login and request.path == '_login':
+            return log_in(app, site, request)
+        if login and request.path == '_logout':
+            return _redirect(site.url(''), set_cookie(SESSION, '', max_age=0, path=site.url(''),
+                                                      secure=login['secure']))
+        raise NotFound(f'No form {request.path}')
     if request.path.startswith(ASSETS):
         return asset(site, request.path[len(ASSETS):])
     if request.path.startswith(SCRIPTS) and request.path.endswith('.js'):
@@ -122,8 +229,13 @@ def handle(app: Any, request: WebRequest) -> WebReply:
         return WebReply(script.read_bytes(), content_type='text/javascript; charset=utf-8',
                         headers={'Cache-Control': 'no-cache'})
     try:
-        with kitebase.context.use(visitor()):
-            return WebReply(site.render(request.path, request.query))
+        with kitebase.context.use(who(app, request)):
+            return WebReply(site.render(request.path, request.query),
+                            headers={'Cache-Control': 'private, no-store'} if login else {})
+    except LoginRequired:
+        asked = site.url(request.path) + ('?' + '&'.join(f'{k}={quote(v)}' for k, v in
+                                                          request.query.items()) if request.query else '')
+        return _redirect(site.url(f"{LOGIN_PAGE}?next={quote(asked, safe='/')}"))
     except PageNotFound as e:
         raise NotFound(str(e)) from e
     except SiteError as e:

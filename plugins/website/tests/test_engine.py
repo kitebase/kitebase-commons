@@ -30,7 +30,8 @@ import yaml
 PLUGIN = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PLUGIN.parent))
 
-from website.engine import PageNotFound, Site, SiteError, Validator, load_widgets  # noqa: E402
+from website.engine import (LoginRequired, PageNotFound, Site, SiteError, Validator,  # noqa: E402
+                            load_widgets)
 
 WIDGETS = [('website', PLUGIN / 'widgets')]
 
@@ -44,12 +45,12 @@ def write(root: Path, files: dict) -> None:
 
 @pytest.fixture
 def site(tmp_path):
-    def make(files: dict, widgets=None, base='/site', fetch=None) -> Site:
+    def make(files: dict, widgets=None, base='/site', fetch=None, **more) -> Site:
         write(tmp_path, files)
         return Site(tmp_path, load_widgets(widgets or WIDGETS),
                     [tmp_path / 'templates', PLUGIN / 'templates'], base,
                     [tmp_path / 'icons', PLUGIN / 'icons'], fetch, {'website': PLUGIN / 'templates'},
-                    '/kitebase')
+                    '/kitebase', **more)
     return make
 
 
@@ -442,6 +443,52 @@ def test_an_image_from_the_data_hangs_from_the_api(site):
     html = s.render('')
     assert 'src="/kitebase/media/books/covers/1.jpg?v=medium&amp;e=1&amp;s=x"' in html
     assert 'src="/site/_assets/hall.jpg"' in html and 'src="https://example.com/a.jpg"' in html
+
+
+# ── Access ───────────────────────────────────────────────────────────────────
+
+def watched(holds, login=True, who=None):
+    """Site arguments for a viewer who holds `holds`, logged in as `who`."""
+    return {'allowed': lambda access: access in holds, 'viewer': lambda: who, 'login': login}
+
+
+def test_a_widget_shows_to_whoever_holds_its_access(site):
+    page = {'content': [{'type': 'richtext', 'text': 'For all'},
+                        {'type': 'richtext', 'text': 'For members', 'access': '$user'},
+                        {'type': 'richtext', 'text': 'For strangers', 'access': '$anonymous'}]}
+    html = site({'pages/index.yaml': page}).render('')
+    assert 'For all' in html and 'For strangers' in html and 'For members' not in html
+    html = site({'pages/index.yaml': page}, **watched({'$user'}, who={'username': 'm:anna'})).render('')
+    assert 'For members' in html and 'For strangers' not in html
+
+
+def test_a_page_refused_asks_the_stranger_to_log_in_and_hides_from_the_member(site):
+    files = {'pages/mine.yaml': {'access': 'Loan.read', 'content': [TEXT]}}
+    with pytest.raises(LoginRequired):
+        site(files, **watched(set())).render('mine')
+    with pytest.raises(PageNotFound):
+        site(files, **watched(set(), who={'username': 'm:anna'})).render('mine')
+    with pytest.raises(PageNotFound):                               # a site without login
+        site(files, **watched(set(), login=False)).render('mine')
+    assert 'Hello' in site(files, **watched({'Loan.read'}, who={'username': 'm:anna'})).render('mine')
+
+
+def test_the_menu_shows_what_the_viewer_may_open(site):
+    files = {'site.yaml': {'nav': [{'label': 'Home', 'href': '/'},
+                                   {'label': 'Mine', 'href': '/mine', 'access': 'Loan.read'}]},
+             'pages/index.yaml': {'content': [TEXT]}}
+    stranger = site(files, **watched(set())).render('')
+    assert 'Mine' not in stranger and 'Log in' in stranger
+    member = site(files, **watched({'Loan.read'}, who={'username': 'm:anna', 'name': 'Anna'})).render('')
+    assert 'Mine' in member and 'Anna' in member and 'Log out' in member
+
+
+def test_a_plugin_brings_the_login_page(site):
+    s = site({}, **watched(set()))
+    s.loader.more = [PLUGIN / 'pages']
+    html = s.render('login', {'next': '/site/mine', 'error': '1'})
+    assert 'action="/site/_login"' in html and 'value="/site/mine"' in html
+    assert 'role="alert"' in html
 
 
 # ── Sources and the page of a record ─────────────────────────────────────────

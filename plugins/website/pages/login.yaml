@@ -1,0 +1,7 @@
+# The page a site gets when it has a login and no pages/login.yaml of its own.
+title: Log in
+content:
+  - type: section
+    space: airy
+    content:
+      - type: login

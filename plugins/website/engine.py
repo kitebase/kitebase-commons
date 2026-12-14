@@ -39,6 +39,11 @@ A source is where data comes from, read as the current context may: `query:`
 in the syntax of the querybuilder (with `variants:` for its images), or
 `endpoint:` with its `params:`. A list and a page read through the same one.
 
+`access:` on a page, on any widget or on an item of the menu shows it only to
+whoever holds it: a permission (`Loan.read`), `$user` for whoever has logged
+in, `$anonymous` for whoever has not. A page refused to the anonymous visitor
+asks to log in; refused to someone logged in, it is not there.
+
 A widget whose output depends on who is looking says `viewer: true` in its
 schema: a page that holds one cannot be cached or exported as it is.
 
@@ -74,8 +79,9 @@ FIELD = re.compile(r'\{([a-z_][a-z0-9_.]*)\}')
 # fetch(source, offset, limit).
 Fetch = Callable[[Dict[str, Any], int, Optional[int]], Optional[Tuple[List[Dict[str, Any]], int]]]
 # What any widget may carry besides its schema: the engine reads them.
-ENGINE_KEYS = {'type', 'id', 'class'}
-PAGE_KEYS = {'title', 'description', 'theme', 'lang', 'frame', 'record', 'content', 'aside'}
+ENGINE_KEYS = {'type', 'id', 'class', 'access'}
+PAGE_KEYS = {'title', 'description', 'theme', 'lang', 'frame', 'access', 'record', 'content',
+             'aside'}
 NAME = re.compile(r'^[a-z0-9][a-z0-9_-]*$')
 # A page that answers every name of its folder: pages/books/[id].yaml.
 PARAMETER = re.compile(r'^\[([a-z_][a-z0-9_]*)\]$')
@@ -89,6 +95,10 @@ class SiteError(Exception):
 class SourceRefused(SiteError):
     """A source that refused what it was asked (a 400): the value of a page's
     name that does not fit its record, as `books/abc` where the id is a number."""
+
+
+class LoginRequired(SiteError):
+    """A page the anonymous visitor may not see, where logging in might open it."""
 
 
 class PageNotFound(SiteError):
@@ -213,9 +223,10 @@ def _is_include(node: Any) -> bool:
 class Loader:
     """Pages and particles of one site folder."""
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, more: Optional[List[Path]] = None) -> None:
         self.pages = root / 'pages'
         self.particles = root / 'particles'
+        self.more = list(more or [])     # the pages plugins bring (login), after the site's
 
     def file(self, name: str, base: bool = False) -> Path:
         """pages/<name>.yaml or pages/<name>/index.yaml. A segment starting with
@@ -224,10 +235,11 @@ class Loader:
         pattern = BASE_NAME if base else NAME
         if any(not pattern.match(p) for p in parts):
             raise PageNotFound(f"No page '{name}'")
-        target = self.pages.joinpath(*parts) if parts else self.pages / 'index'
-        for candidate in (target.with_suffix('.yaml'), target / 'index.yaml'):
-            if candidate.is_file():
-                return candidate
+        for pages in [self.pages, *self.more]:
+            target = pages.joinpath(*parts) if parts else pages / 'index'
+            for candidate in (target.with_suffix('.yaml'), target / 'index.yaml'):
+                if candidate.is_file():
+                    return candidate
         raise PageNotFound(f"No page '{name or 'index'}'")
 
     def find(self, name: str) -> Tuple[Path, Dict[str, str]]:
@@ -327,6 +339,8 @@ class Validator:
         out['content'] = self.children(data.get('content'), 'content')
         if 'aside' in data:
             out['aside'] = self.children(data['aside'], 'aside')
+        if 'access' in data and not isinstance(data['access'], str):
+            self.errors.append("access: a permission, $user or $anonymous")
         if data.get('frame') is not None and not (
                 isinstance(data['frame'], str) and NAME.match(data['frame'])):
             self.errors.append("frame: a name like 'landing', drawn by _page_landing.html")
@@ -353,6 +367,8 @@ class Validator:
                                f"(known: {', '.join(sorted(self.widgets))})")
             return None
         out = {k: item[k] for k in ENGINE_KEYS if k in item}
+        if 'access' in item and not isinstance(item['access'], str):
+            self.errors.append(f"{path}.access: a permission, $user or $anonymous")
         for key in item:
             if key not in spec.props and key not in ENGINE_KEYS:
                 self.warnings.append(f"{path}.{key}: '{spec.type}' has no property '{key}'")
@@ -479,6 +495,10 @@ def _source(spec: Any, where: str) -> Dict[str, Any]:
 class Site:
     """One site: its folder, the widgets, the templates of the frame.
 
+    `allowed(access)` answers for the current viewer, `viewer()` is who has logged
+    in (None for the anonymous visitor), `login` whether the site has a login.
+    `pages` are the folders of the pages plugins bring, after the site's own.
+
     `base` is where the site is mounted ('/site', '' at the root): the links of
     the pages are written relative to the site and joined to it here. `api` is
     where the API is mounted ('/kitebase'), which the media files hang from.
@@ -487,11 +507,17 @@ class Site:
     def __init__(self, root: Path, widgets: Dict[str, Widget], templates: List[Path],
                  base: str = '', icons: Optional[List[Path]] = None,
                  fetch: Optional[Fetch] = None, named: Optional[Dict[str, Path]] = None,
-                 api: str = '') -> None:
+                 api: str = '', pages: Optional[List[Path]] = None,
+                 allowed: Optional[Callable[[str], bool]] = None,
+                 viewer: Optional[Callable[[], Optional[Dict[str, Any]]]] = None,
+                 login: bool = False) -> None:
         self.root = root
         self.widgets = widgets
         self.base = base
         self.api = api
+        self.allowed = allowed
+        self.viewer = viewer or (lambda: None)
+        self.login = login
         self.fetch = fetch
         self._name = ''
         self._params: Dict[str, str] = {}
@@ -502,7 +528,7 @@ class Site:
                 self.icons.setdefault(svg.stem, svg)
         self._uid = itertools.count(1)
         self._used: set = set()
-        self.loader = Loader(root)
+        self.loader = Loader(root, pages)
         # No raw HTML in markdown: the text may come from people who write in the
         # admin, and a script in it would run on every visitor.
         self.markdown = MarkdownIt('commonmark', {'html': False}).enable('table')
@@ -527,7 +553,8 @@ class Site:
         )
         self.env.globals.update(url=self.url, md=self.md, icon=self.icon,
                                 compose=self.compose, uid=self.uid, catalog=self.catalog,
-                                listing=self.listing)
+                                listing=self.listing, allows=self.allows, viewer=self.viewer,
+                                login=login, param=lambda name: self._params.get(name))
 
     def _widget_template(self, name: str) -> Optional[Tuple[str, str, Callable[[], bool]]]:
         if not name.startswith('widget:'):
@@ -637,6 +664,10 @@ class Site:
     def page(self, name: str) -> Tuple[Dict[str, Any], List[str]]:
         """Phases 1 and 2: the validated page, and the warnings it left."""
         raw, params = self.loader.load(name)
+        if not self.allows(raw.get('access')):
+            if self.login and self.viewer() is None:
+                raise LoginRequired(f"page '{name or 'index'}': log in to see it")
+            raise PageNotFound(f"No page '{name or 'index'}'")
         if params:
             raw = _fill(raw, {'path': params}, f"page '{name}'", only=True)
         if 'record' in raw:
@@ -646,6 +677,14 @@ class Site:
         if validator.errors:
             raise SiteError(f"page '{name or 'index'}':\n  " + '\n  '.join(validator.errors))
         return page, validator.warnings
+
+    def allows(self, access: Optional[str]) -> bool:
+        """Whether the current viewer may see what says `access:`; nothing said is everyone."""
+        if not access:
+            return True
+        if self.allowed is None:
+            return access == '$anonymous'
+        return self.allowed(access)
 
     def record(self, name: str, spec: Any) -> Dict[str, Any]:
         """The record a page shows: the first row of its source, or no page."""
@@ -667,6 +706,8 @@ class Site:
     def render_widgets(self, items: List[Dict[str, Any]]) -> Markup:
         parts = []
         for w in items or []:
+            if not self.allows(w.get('access')):
+                continue
             spec = self.widgets[w['type']]
             self._used.add(spec.type)
             template = self.env.get_template(f"widget:{w['type']}")

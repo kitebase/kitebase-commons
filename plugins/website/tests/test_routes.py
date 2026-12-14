@@ -8,7 +8,10 @@ no other; a table it was given nothing on shows the empty text, the page
 still answers; the page of a list comes from the request; an endpoint is read
 when its permission is granted, and shows nothing when it is not; the page of
 a record is there for the records the visitor may read; the context of the
-visitor ends with the page.
+visitor ends with the page. A member logs in with the frontend table: a page
+under access asks the stranger to log in, then shows the member's own rows; a
+forged or old cookie, or an account switched off, is a stranger again; a form
+from another site and a return address on another site are refused.
 
     (cd server && uv run pytest -q ../commons/plugins/website/tests)
 """
@@ -24,6 +27,8 @@ import kitebase.context
 import kitebase.plugins
 import kitebase.source
 import kitebase.utils
+import kitebase.web
+from kitebase.transforms import hash_password
 from kitebase.web import WebRequest
 
 COMMONS = Path(__file__).resolve().parents[2]
@@ -36,6 +41,13 @@ BENCH_MODEL = {'tables': {
     'Vault': {'name': 'vaults', 'columns': [
         {'name': 'id', 'type': 'ID'},
         {'name': 'secret', 'type': 'String', 'length': 60}]},
+    'Member': {'name': 'members', 'mixins': ['Credentials'], 'columns': [
+        {'name': 'id', 'type': 'ID'},
+        {'name': 'name', 'type': 'String', 'length': 60}]},
+    'Ticket': {'name': 'tickets', 'columns': [
+        {'name': 'id', 'type': 'ID'},
+        {'name': 'title', 'type': 'String', 'length': 60},
+        {'name': 'member_id', 'foreign_key': {'target': 'Member.id'}}]},
 }}
 
 # The visitor reads the English shelves only, nothing of the vault, and may
@@ -43,7 +55,13 @@ BENCH_MODEL = {'tables': {
 BENCH_ACL = {
     'permissions': {'bench.counts': {'label': 'Counts'}, 'bench.secret': {'label': 'Secret'}},
     'roles': {'website.visitor': {'grants': [
-        {'Shelf.read': {'where': {'language': 'en'}}}, 'bench.counts']}}}
+        {'Shelf.read': {'where': {'language': 'en'}}}, 'bench.counts']},
+        'bench.member': {'client': False, 'grants': [
+            {'Ticket.read': {'where': {'member_id': '$ctx.member_id'}}}]}}}
+
+MINE = {'access': 'Ticket.read', 'content': [{
+    'type': 'list', 'query': {'table': 'Ticket', 'select': ['title'], 'order_by': ['title']},
+    'item': {'type': 'card', 'title': '{title}'}}]}
 
 BENCH_ENDPOINTS = '''
 from kitebase.endpoints import endpoint
@@ -95,7 +113,9 @@ def app(tmp_path_factory):
         'name': 'bench',
         'plugins': [{'path': str(COMMONS), 'include': ['users', 'acl', 'website']}, 'plugins'],
         'db_engine': f'sqlite:///{root / "bench.sqlite"}',
-        'website': {'base': '/site'},
+        'website': {'base': '/site', 'login': {
+            'table': 'Member', 'prefix': 'member', 'roles': ['bench.member'],
+            'context': {'member_id': 'id', 'name': 'name'}}},
     }), encoding='utf-8')
     pages = root / 'site' / 'pages'
     pages.mkdir(parents=True)
@@ -106,6 +126,7 @@ def app(tmp_path_factory):
         ({'table': 'Vault', 'select': ['secret']}, 'secret', {}))), encoding='utf-8')
     (pages / 'counts.yaml').write_text(yaml.safe_dump(counts('bench_counts')), encoding='utf-8')
     (pages / 'secret.yaml').write_text(yaml.safe_dump(counts('bench_secret')), encoding='utf-8')
+    (pages / 'mine.yaml').write_text(yaml.safe_dump(MINE), encoding='utf-8')
     (pages / 'shelves').mkdir()
     (pages / 'shelves' / '[id].yaml').write_text(yaml.safe_dump(SHELF_PAGE), encoding='utf-8')
 
@@ -128,15 +149,38 @@ def app(tmp_path_factory):
                                     ('Senilità', 'it')]:
                 session.add(model.Shelf(title=title, language=language))
             session.add(model.Vault(secret='the combination'))
+            for name, active in [('anna', True), ('bruno', True), ('carla', False)]:
+                session.add(model.Member(name=name.title(), username=name, email=f'{name}@example.org',
+                                         password=hash_password(name), is_active=active))
+            session.flush()
+            members = {m.username: m.id for m in session.query(model.Member)}
+            for title, who in [('Anna one', 'anna'), ('Anna two', 'anna'), ('Bruno one', 'bruno'),
+                               ('Carla one', 'carla')]:
+                session.add(model.Ticket(title=title, member_id=members[who]))
             session.commit()
+        kitebase.web.set_secret('a-secret-for-the-bench-long-enough')
         yield db
     finally:
         os.chdir(cwd)
 
 
-def get(app, path, **query):
+def get(app, path, cookies=None, **query):
     from website.routes import handle
-    return handle(app, WebRequest(path, query))
+    return handle(app, WebRequest(path, query, cookies=cookies or {}))
+
+
+def post(app, path, form, origin='http://example.org'):
+    from website.routes import handle
+    return handle(app, WebRequest(path, method='POST', form=form,
+                                  headers={'origin': origin, 'host': 'example.org'}))
+
+
+def logged(app, username, password=None):
+    """The session cookie of a member, after logging in."""
+    reply = post(app, '_login', {'username': username, 'password': password or username})
+    assert reply.status == 303 and reply.cookies, reply.headers
+    value = reply.cookies[0].split(';')[0].split('=', 1)[1]
+    return {'kitebase_site': value}
 
 
 def test_the_visitor_reads_what_its_rule_lets_through(app):
@@ -183,3 +227,46 @@ def test_the_page_of_a_record_the_visitor_may_read(app):
     for missing in (ids['Senilità'], 999, 'abc'):
         with pytest.raises(NotFound):
             get(app, f'shelves/{missing}')
+
+
+def test_a_page_under_access_asks_the_stranger_to_log_in(app):
+    reply = get(app, 'mine')
+    assert reply.status == 303 and reply.headers['Location'] == '/site/login?next=/site/mine'
+    page = get(app, 'login', next='/site/mine').body
+    assert 'action="/site/_login"' in page and 'value="/site/mine"' in page
+
+
+def test_a_member_sees_their_own_rows(app):
+    page = get(app, 'mine', cookies=logged(app, 'anna')).body
+    assert 'Anna one' in page and 'Anna two' in page and 'Bruno one' not in page
+    assert 'Log out' in page and '>Anna<' in page
+    assert 'Bruno one' in get(app, 'mine', cookies=logged(app, 'bruno')).body
+
+
+def test_a_wrong_password_goes_back_to_the_form(app):
+    reply = post(app, '_login', {'username': 'anna', 'password': 'nope', 'next': '/site/mine'})
+    assert reply.status == 303 and not reply.cookies
+    assert reply.headers['Location'] == '/site/login?error=1&next=/site/mine'
+
+
+def test_a_forged_or_old_cookie_or_a_closed_account_is_a_stranger(app, monkeypatch):
+    cookie = logged(app, 'anna')
+    forged = {'kitebase_site': kitebase.web.sign('bruno', 'website.other')}
+    assert get(app, 'mine', cookies=forged).status == 303
+    issued = int(cookie['kitebase_site'].split('.')[1])
+    monkeypatch.setattr(kitebase.web.time, 'time', lambda: issued + 15 * 86400)
+    assert get(app, 'mine', cookies=cookie).status == 303
+    monkeypatch.undo()
+    closed = {'kitebase_site': kitebase.web.sign('carla', 'website.session')}
+    assert get(app, 'mine', cookies=closed).status == 303
+    assert post(app, '_login', {'username': 'carla', 'password': 'carla'}).cookies == []
+
+
+def test_forms_and_addresses_of_other_sites_are_refused(app):
+    assert post(app, '_login', {'username': 'anna', 'password': 'anna'},
+                origin='https://elsewhere.example').status == 403
+    reply = post(app, '_login', {'username': 'anna', 'password': 'anna',
+                                 'next': 'https://elsewhere.example/'})
+    assert reply.headers['Location'] == '/site/'
+    out = post(app, '_logout', {})
+    assert out.status == 303 and 'Max-Age=0' in out.cookies[0]
