@@ -17,7 +17,10 @@ A page loads the scripts of the widgets it uses and no other, nested ones too.
 A list renders each row as its item, `{field}` filled from the row (a field
 alone keeps its type), turns pages through the request, keeps the other
 parameters, shows its empty text when the rows are refused; a missing field
-is named with the fields there are.
+is named with the fields there are. A list property read from a source fills
+its item per row, any other the item with the first row (none: as if
+unwritten), its images hang from the API, a widget the viewer does not
+see reads nothing, and a broken one is named with its path.
 
     (cd server && uv run pytest -q ../commons/plugins/website/tests)
 """
@@ -553,3 +556,70 @@ def test_a_source_is_a_query_or_an_endpoint(site):
         s = site({'pages/index.yaml': {'content': [widget]}}, fetch=books)
         with pytest.raises(SiteError, match='either query: .* or endpoint:'):
             s.render('index')
+
+
+# ── A list property from a source ────────────────────────────────────────────
+
+PHOTOS = [{'title': f'Photo {i}', 'url': f'media/dms/site/{i}.png?e=1&s=x',
+           'thumb': f'media/dms/site/{i}.png?v=thumb&e=1&s=x'} for i in range(1, 5)]
+
+
+def photos(asked):
+    def fetch(source, offset, limit):
+        asked.append((source, offset, limit))
+        rows = PHOTOS[offset:offset + limit] if limit else PHOTOS
+        return [dict(r) for r in rows], len(PHOTOS)
+    return fetch
+
+
+def a_gallery(**extra):
+    return {'type': 'gallery', 'images': {
+        'from': {'endpoint': 'dms_documents', 'params': {'tag': 'Site/Gallery'}},
+        'item': {'src': '{url}', 'thumb': '{thumb}', 'alt': '{title}'}, **extra}}
+
+
+def test_a_gallery_shows_the_images_of_its_source(site):
+    asked = []
+    html = site({'pages/index.yaml': {'content': [a_gallery(limit=3)]}},
+                fetch=photos(asked)).render('')
+    assert asked == [({'endpoint': 'dms_documents', 'params': {'tag': 'Site/Gallery'}}, 0, 3)]
+    assert html.count('<li>') == 3 and 'alt="Photo 3"' in html and 'Photo 4' not in html
+    assert 'href="/kitebase/media/dms/site/1.png?e=1&amp;s=x"' in html
+    assert 'src="/kitebase/media/dms/site/1.png?v=thumb&amp;e=1&amp;s=x"' in html
+
+
+def test_a_source_list_reads_nothing_for_a_widget_the_viewer_does_not_see(site):
+    asked = []
+    page = {'content': [dict(a_gallery(), access='$user')]}
+    html = site({'pages/index.yaml': page}, fetch=photos(asked)).render('')
+    assert asked == [] and '<site-gallery' not in html
+    site({'pages/index.yaml': page}, fetch=photos(asked),
+         **watched({'$user'}, who={'username': 'm:anna'})).render('')
+    assert len(asked) == 1
+
+
+def test_a_source_list_is_named_where_it_breaks(site):
+    def broken(widget, message, fetch=photos([])):
+        with pytest.raises(SiteError, match=message):
+            site({'pages/index.yaml': {'content': [widget]}}, fetch=fetch).render('')
+    broken(a_gallery(item='{url}'), r'content\.0\.images\.item: the mapping each row fills')
+    broken(a_gallery(limit='all'), r'content\.0\.images\.limit: a number of rows')
+    broken({'type': 'gallery', 'images': {'from': {}, 'item': {}}},
+           r'content\.0\.images\.from: a source says either')
+    broken(a_gallery(item={'src': '{link}'}), r"images\.item \(row 1\): no field 'link'")
+    broken(a_gallery(), 'reads no data', fetch=None)
+
+
+def test_a_single_value_is_the_item_of_the_first_row(site):
+    asked = []
+    card = {'type': 'card', 'title': 'Find us', 'image': {
+        'from': {'endpoint': 'dms_documents', 'params': {'tag': 'entrance'}}, 'item': '{thumb}'}}
+    html = site({'pages/index.yaml': {'content': [card]}}, fetch=photos(asked)).render('')
+    assert asked[0][2] == 1
+    assert 'src="/kitebase/media/dms/site/1.png?v=thumb&amp;e=1&amp;s=x"' in html
+    nothing = lambda q, o, l: ([], 0)                               # noqa: E731
+    html = site({'pages/index.yaml': {'content': [card]}}, fetch=nothing).render('')
+    assert 'Find us' in html and '<img' not in html
+    with pytest.raises(SiteError, match=r'content\.0\.image\.item: what the first row fills'):
+        site({'pages/index.yaml': {'content': [dict(card, image={'from': card['image']['from']})]}},
+             fetch=photos([])).render('')

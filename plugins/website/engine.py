@@ -38,6 +38,11 @@ with, `{record.title}` in its texts; no record is no page, a 404.
 A source is where data comes from, read as the current context may: `query:`
 in the syntax of the querybuilder (with `variants:` for its images), or
 `endpoint:` with its `params:`. A list and a page read through the same one.
+Any property may come from a source too, `{from: <source>, item: ...}`: a
+list is the item filled by each row, so a gallery or a carousel shows what the
+data holds (`limit:` keeps the first rows); any other property is the item
+filled by the first row, `image: {from: ..., item: "{url}"}`, and with no row
+it is as if it were not written.
 
 `access:` on a page, on any widget or on an item of the menu shows it only to
 whoever holds it: a permission (`Loan.read`), `$user` for whoever has logged
@@ -324,10 +329,15 @@ class Loader:
 
 class Validator:
     def __init__(self, widgets: Dict[str, Widget], icons: Optional[Dict[str, Path]] = None,
-                 image: Optional[Callable[[str], str]] = None) -> None:
+                 image: Optional[Callable[[str], str]] = None,
+                 rows: Optional[Callable[[Dict[str, Any], str], List[Any]]] = None,
+                 allows: Optional[Callable[[Optional[str]], bool]] = None) -> None:
         self.widgets = widgets
         self.icons = icons or {}
         self.image = image          # where an image's URL hangs from (Site.image)
+        self.rows = rows            # the items of a list read from a source (Site.rows)
+        self.allows = allows        # whether the viewer sees a widget: a refused one reads nothing
+        self.reading = True
         self.errors: List[str] = []
         self.warnings: List[str] = []
 
@@ -372,7 +382,13 @@ class Validator:
         for key in item:
             if key not in spec.props and key not in ENGINE_KEYS:
                 self.warnings.append(f"{path}.{key}: '{spec.type}' has no property '{key}'")
-        out.update(self.values(spec.props, item, path))
+        reading = self.reading
+        if self.allows and not self.allows(item.get('access')):
+            self.reading = False
+        try:
+            out.update(self.values(spec.props, item, path))
+        finally:
+            self.reading = reading
         return out
 
     def values(self, props: Dict[str, Prop], item: Dict[str, Any], path: str) -> Dict[str, Any]:
@@ -382,6 +398,8 @@ class Validator:
     def value(self, prop: Prop, value: Any, path: str) -> Any:
         if prop.type == 'widgets':
             return self.children(value, path)
+        if prop.type != 'list' and isinstance(value, dict) and 'from' in value:
+            value = self.read(value, path, one=True)
         if value is None:
             if prop.required:
                 self.errors.append(f"{path}: required")
@@ -419,8 +437,10 @@ class Validator:
                 return None
             return self.values({p.name: p for p in prop.of}, value, path)
         if prop.type == 'list':
+            if isinstance(value, dict) and 'from' in value:
+                value = self.read(value, path)
             if not isinstance(value, list):
-                self.errors.append(f"{path}: a list")
+                self.errors.append(f"{path}: a list, or {{from: <source>, item: {{...}}}}")
                 return []
             of = {p.name: p for p in prop.of}
             return [self.values(of, v if isinstance(v, dict) else {}, f'{path}.{i}')
@@ -435,6 +455,34 @@ class Validator:
                                f"(known: {', '.join(sorted(self.icons)) or 'none'})")
             return None
         return str(value)
+
+    def read(self, spec: Dict[str, Any], path: str, one: bool = False) -> Any:
+        """The items of a list that comes from a source, or with `one` the item of its
+        first row (None without one); nothing for a widget the viewer does not see,
+        which is not drawn."""
+        empty: Any = None if one else []
+        for key in spec:
+            if key not in ('from', 'item', 'limit'):
+                self.warnings.append(f"{path}.{key}: a value from a source has from, item, limit")
+        if one and spec.get('item') is None:
+            self.errors.append(f"{path}.item: what the first row fills, as \"{{url}}\"")
+            return None
+        if not one and not isinstance(spec.get('item'), dict):
+            self.errors.append(f"{path}.item: the mapping each row fills, as {{src: \"{{url}}\"}}")
+            return []
+        if not self.reading:
+            return empty
+        if self.rows is None:
+            self.errors.append(f"{path}.from: this site reads no data")
+            return empty
+        try:
+            items = self.rows(dict(spec, limit=1) if one else spec, path)
+        except SiteError as e:
+            self.errors.append(str(e))
+            return empty
+        if one:
+            return items[0] if items else None
+        return items
 
 
 # ── Phase 3: render ──────────────────────────────────────────────────────────
@@ -600,11 +648,25 @@ class Site:
         return f'{prefix}-{next(self._uid)}'
 
     def validated(self, item: Dict[str, Any], where: str) -> Dict[str, Any]:
-        validator = Validator(self.widgets, self.icons, self.image)
+        validator = self.validator()
         widget = validator.widget(item, where)
         if validator.errors:
             raise SiteError(f"{where}:\n  " + '\n  '.join(validator.errors))
         return widget
+
+    def validator(self) -> 'Validator':
+        return Validator(self.widgets, self.icons, self.image, self.rows, self.allows)
+
+    def rows(self, spec: Dict[str, Any], where: str) -> List[Dict[str, Any]]:
+        """The items of a list property read from its source: `item` filled by each row."""
+        if self.fetch is None:
+            raise SiteError(f"{where}.from: this site reads no data")
+        limit = spec.get('limit')
+        if limit is not None and (isinstance(limit, bool) or not isinstance(limit, int) or limit < 1):
+            raise SiteError(f"{where}.limit: a number of rows, not {limit!r}")
+        got = self.fetch(_source(spec['from'], f'{where}.from'), 0, limit)
+        return [_fill(spec['item'], row, f'{where}.item (row {i + 1})')
+                for i, row in enumerate(got[0] if got else [])]
 
     def compose(self, kind: str, **values: Any) -> Markup:
         """Another widget with these values: a widget built on one that exists."""
@@ -672,7 +734,7 @@ class Site:
             raw = _fill(raw, {'path': params}, f"page '{name}'", only=True)
         if 'record' in raw:
             raw = _fill(raw, {'record': self.record(name, raw['record'])}, f"page '{name}'", only=True)
-        validator = Validator(self.widgets, self.icons, self.image)
+        validator = self.validator()
         page = validator.page(raw)
         if validator.errors:
             raise SiteError(f"page '{name or 'index'}':\n  " + '\n  '.join(validator.errors))
@@ -747,7 +809,7 @@ class Site:
     def site_config(self) -> Dict[str, Any]:
         """site.yaml with what the frame draws validated: its `aside` and `frame`."""
         site = self.config()
-        validator = Validator(self.widgets, self.icons, self.image)
+        validator = self.validator()
         checked = validator.page({k: site[k] for k in ('aside', 'frame') if k in site})
         if validator.errors:
             raise SiteError('site.yaml:\n  ' + '\n  '.join(validator.errors))

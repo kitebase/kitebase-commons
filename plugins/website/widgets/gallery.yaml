@@ -2,7 +2,8 @@ name: Gallery
 category: content
 description: >-
   Images in a grid; a click opens them large, one after the other. Without
-  the script each image is a link to itself.
+  the script each image is a link to itself. The images may come from a
+  source, `images: {from: ..., item: {src: "{url}"}}`.
 properties:
   - {name: columns, type: number, default: 3, description: Columns from md up; two on a phone}
   - name: ratio
@@ -18,7 +19,8 @@ properties:
   - name: images
     type: list
     of:
-      - {name: src, type: image, required: true}
+      - {name: src, type: image, required: true, description: The image opened large}
+      - {name: thumb, type: image, description: The image in the grid; src when missing}
       - {name: alt, type: text}
       - {name: caption, type: text}
 example:
