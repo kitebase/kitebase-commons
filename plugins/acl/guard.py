@@ -48,8 +48,10 @@ it passes every check. Roles, exceptions and `is_admin` are the column group
 `User.update` alone edits a user without raising anyone's privileges.
 
 A role whose holders never use the client says `client: false`: the visitor
-of a site (commons website), who reaches data only through the site's pages.
-`check` then does not judge the pages of the client as that role would see them.
+of a site (commons website), who reaches data only through the site's pages,
+or a member logged in there. `check` then does not judge the pages of the
+client as that role would see them, nor its `$ctx` fields against the token of
+the staff's login: its context comes from the site.
 
 A permission no role grants is refused, so with this plugin on a table nobody
 was given stays closed, and so does an endpoint that declares no access unless
@@ -314,11 +316,12 @@ class RoleGuard(access.Guard):
         issues: List[Dict[str, Any]] = []
         for code, definition in declared.items():
             plugin = (definition or {}).get('$plugin')
+            staff = (definition or {}).get('client') is not False
             for item in (definition or {}).get('grants') or []:
                 for permission, where in expand_conditional(item, code):
                     if where is None:
                         continue
-                    for field in sorted(_context_names(where) - fields):
+                    for field in sorted(_context_names(where) - fields if staff else ()):
                         issues.append(make_issue(
                             'warning', 'acl-condition-context', f'roles.{code}',
                             f"the condition on '{permission}' uses $ctx.{field}, which "
