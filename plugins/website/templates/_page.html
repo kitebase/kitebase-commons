@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="{{ lang }}"{% if theme and theme != 'default' %} data-theme="{{ theme }}"{% endif %}>
 <head>
+  {% block head %}
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ page.get('title') or site.get('title', '') }}</title>
@@ -8,12 +9,26 @@
   <link rel="stylesheet" href="{{ url('_assets/site.css') }}">
   {% for src in scripts %}<script type="module" src="{{ src }}"></script>
   {% endfor %}
+  {% endblock %}
 </head>
 <body class="min-h-screen bg-surface text-fg antialiased">
-  {% include '_header.html' %}
+  {% block header %}{% include '_header.html' %}{% endblock %}
+  {% block main %}
+  {% if aside %}
+  <div class="mx-auto grid max-w-7xl gap-x-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <main class="min-w-0">
+      {{ body }}
+    </main>
+    <aside class="min-w-0 space-y-6 self-start px-4 py-12">
+      {{ aside }}
+    </aside>
+  </div>
+  {% else %}
   <main>
     {{ body }}
   </main>
-  {% include '_footer.html' %}
+  {% endif %}
+  {% endblock %}
+  {% block footer %}{% include '_footer.html' %}{% endblock %}
 </body>
 </html>

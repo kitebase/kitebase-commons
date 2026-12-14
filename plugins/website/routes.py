@@ -55,7 +55,8 @@ def site_of(app: Any) -> Site:
         icons = [opts['folder'] / 'icons'] + [folder for _, folder in reversed(plugin_folders(app, 'icons'))]
         site = Site(opts['folder'], load_widgets(plugin_folders(app, 'widgets')),
                     [t for t in templates if t.is_dir()], opts['base'] or '',
-                    [i for i in icons if i.is_dir()], fetch)
+                    [i for i in icons if i.is_dir()], fetch,
+                    dict(plugin_folders(app, 'templates')))
         _SITES[id(app)] = site
     return site
 

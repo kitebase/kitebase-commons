@@ -46,12 +46,71 @@ def write(root: Path, files: dict) -> None:
 def site(tmp_path):
     def make(files: dict, widgets=None, base='/site', fetch=None) -> Site:
         write(tmp_path, files)
-        return Site(tmp_path, load_widgets(widgets or WIDGETS), [PLUGIN / 'templates'], base,
-                    [tmp_path / 'icons', PLUGIN / 'icons'], fetch)
+        return Site(tmp_path, load_widgets(widgets or WIDGETS),
+                    [tmp_path / 'templates', PLUGIN / 'templates'], base,
+                    [tmp_path / 'icons', PLUGIN / 'icons'], fetch, {'website': PLUGIN / 'templates'})
     return make
 
 
 TEXT = {'type': 'richtext', 'text': 'Hello'}
+
+
+# ── The frame ────────────────────────────────────────────────────────────────
+
+ASIDE = {'type': 'richtext', 'text': 'Opening hours'}
+
+
+def test_an_aside_is_drawn_beside_the_content(site):
+    s = site({'pages/index.yaml': {'content': [TEXT], 'aside': [ASIDE]},
+              'pages/plain.yaml': {'content': [TEXT]}})
+    html = s.render('')
+    assert '<aside' in html and html.index('Hello') < html.index('Opening hours')
+    assert '<aside' not in s.render('plain')
+
+
+def test_the_aside_of_the_site_is_on_every_page_that_does_not_drop_it(site):
+    s = site({'site.yaml': {'aside': [ASIDE]},
+              'pages/index.yaml': {'content': [TEXT]},
+              'pages/wide.yaml': {'content': [TEXT], 'aside': []}})
+    assert 'Opening hours' in s.render('')
+    assert '<aside' not in s.render('wide')
+
+
+def test_a_broken_aside_is_named_where_it_is(site):
+    s = site({'pages/index.yaml': {'aside': [{'type': 'marquee'}]}})
+    with pytest.raises(SiteError, match=r'aside\.0: unknown widget'):
+        s.render('')
+    s = site({'site.yaml': {'aside': [{'type': 'marquee'}]}, 'pages/index.yaml': {}})
+    with pytest.raises(SiteError, match=r'site\.yaml:\s+aside\.0'):
+        s.render('')
+
+
+def test_a_frame_extends_the_page_and_rewrites_its_blocks(site):
+    s = site({'templates/_page_landing.html':
+              '{% extends "_page.html" %}{% block header %}<p>No menu</p>{% endblock %}',
+              'pages/index.yaml': {'frame': 'landing', 'content': [TEXT]},
+              'pages/plain.yaml': {'content': [TEXT]}})
+    html = s.render('')
+    assert 'No menu' in html and '<header' not in html and 'Hello' in html
+    assert '<header' in s.render('plain')
+
+
+def test_a_frame_without_its_template_is_an_error(site):
+    s = site({'pages/index.yaml': {'frame': 'landing'}})
+    with pytest.raises(SiteError, match='_page_landing.html'):
+        s.render('')
+    s = site({'pages/index.yaml': {'frame': '../_page'}})
+    with pytest.raises(SiteError, match='frame:'):
+        s.render('')
+
+
+def test_a_site_that_replaces_the_frame_can_extend_the_one_it_replaces(site):
+    s = site({'templates/_page.html':
+              '{% extends "website/_page.html" %}'
+              '{% block head %}{{ super() }}<link rel="icon" href="/fav.ico">{% endblock %}',
+              'pages/index.yaml': {'content': [TEXT]}})
+    html = s.render('')
+    assert 'rel="icon"' in html and '<header' in html and 'Hello' in html
 
 
 # ── Phase 1 ──────────────────────────────────────────────────────────────────

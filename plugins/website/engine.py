@@ -23,6 +23,13 @@ several widgets share (`use: tone`). A type already registered by another
 plugin is an error, unless the new schema says `replaces: true`. An icon is
 `<name>.svg` in an `icons/` folder, the site's own before the plugins'.
 
+The frame of a page is `_page.html`, with the blocks `head`, `header`, `main`
+and `footer`. A page (or site.yaml, for every page) says `frame: <name>` to be
+drawn in `_page_<name>.html` instead, which extends `_page.html` and rewrites
+the blocks it changes; `aside:` holds widgets drawn beside the content. A
+plugin's frame is reachable as `<plugin>/_page.html`, so a site that replaces
+`_page.html` can still extend the one it replaces.
+
 A widget whose output depends on who is looking says `viewer: true` in its
 schema: a page that holds one cannot be cached or exported as it is.
 
@@ -40,7 +47,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import yaml
-from jinja2 import ChoiceLoader, Environment, FileSystemLoader, FunctionLoader, StrictUndefined
+from jinja2 import (ChoiceLoader, Environment, FileSystemLoader, FunctionLoader, PrefixLoader,
+                    StrictUndefined, TemplateNotFound)
 from markdown_it import MarkdownIt
 from markupsafe import Markup
 
@@ -58,7 +66,7 @@ FIELD = re.compile(r'\{([a-z_][a-z0-9_.]*)\}')
 Fetch = Callable[[Dict[str, Any], int, Optional[int]], Optional[Tuple[List[Dict[str, Any]], int]]]
 # What any widget may carry besides its schema: the engine reads them.
 ENGINE_KEYS = {'type', 'id', 'class'}
-PAGE_KEYS = {'title', 'description', 'theme', 'lang', 'content'}
+PAGE_KEYS = {'title', 'description', 'theme', 'lang', 'frame', 'content', 'aside'}
 NAME = re.compile(r'^[a-z0-9][a-z0-9_-]*$')
 BASE_NAME = re.compile(r'^_?[a-z0-9][a-z0-9_-]*$')
 
@@ -278,6 +286,11 @@ class Validator:
             if key not in PAGE_KEYS:
                 self.warnings.append(f"{key}: not a page key ({', '.join(sorted(PAGE_KEYS))})")
         out['content'] = self.children(data.get('content'), 'content')
+        if 'aside' in data:
+            out['aside'] = self.children(data['aside'], 'aside')
+        if data.get('frame') is not None and not (
+                isinstance(data['frame'], str) and NAME.match(data['frame'])):
+            self.errors.append("frame: a name like 'landing', drawn by _page_landing.html")
         return out
 
     def children(self, value: Any, path: str) -> List[Dict[str, Any]]:
@@ -409,7 +422,7 @@ class Site:
 
     def __init__(self, root: Path, widgets: Dict[str, Widget], templates: List[Path],
                  base: str = '', icons: Optional[List[Path]] = None,
-                 fetch: Optional[Fetch] = None) -> None:
+                 fetch: Optional[Fetch] = None, named: Optional[Dict[str, Path]] = None) -> None:
         self.root = root
         self.widgets = widgets
         self.base = base
@@ -439,6 +452,8 @@ class Site:
             loader=ChoiceLoader([
                 FunctionLoader(self._widget_template),
                 FileSystemLoader([str(t) for t in templates]),
+                PrefixLoader({name: FileSystemLoader(str(folder))
+                              for name, folder in (named or {}).items()}),
             ]),
             autoescape=True,
             undefined=StrictUndefined,
@@ -581,10 +596,29 @@ class Site:
         page, warnings = self.page(name)
         for warning in warnings:
             log.warning("website: page '%s': %s", name or 'index', warning)
-        site = self.config()
+        site = self.site_config()
         body = self.render_widgets(page['content'])
+        aside = self.render_widgets(page['aside'] if 'aside' in page else site.get('aside'))
         scripts = [self.url(f'_widgets/{kind}.js') for kind in sorted(self._used)
                    if self.widgets[kind].script]
-        return self.env.get_template('_page.html').render(
+        frame = page.get('frame') or site.get('frame')
+        template = f'_page_{frame}.html' if frame else '_page.html'
+        try:
+            loaded = self.env.get_template(template)
+        except TemplateNotFound:
+            raise SiteError(f"page '{name or 'index'}': frame '{frame}' has no template {template}")
+        return loaded.render(
             site=site, page=page, theme=page.get('theme') or site.get('theme'),
-            lang=page.get('lang') or site.get('lang', 'en'), body=body, scripts=scripts)
+            lang=page.get('lang') or site.get('lang', 'en'), body=body, aside=aside,
+            scripts=scripts)
+
+    def site_config(self) -> Dict[str, Any]:
+        """site.yaml with what the frame draws validated: its `aside` and `frame`."""
+        site = self.config()
+        validator = Validator(self.widgets, self.icons)
+        checked = validator.page({k: site[k] for k in ('aside', 'frame') if k in site})
+        if validator.errors:
+            raise SiteError('site.yaml:\n  ' + '\n  '.join(validator.errors))
+        if 'aside' in checked:
+            site['aside'] = checked['aside']
+        return site
