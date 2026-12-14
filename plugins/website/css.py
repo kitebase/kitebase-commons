@@ -1,8 +1,8 @@
 """
 The CSS of the site, compiled by Tailwind from the templates that use it.
 
-The classes are in the widgets and the frame of every plugin, and in the pages
-(the `class` escape hatch): the CSS belongs to the application, which is the one
+The classes are in the widgets and the frame of every plugin and of the site,
+and in the pages (the `class` escape hatch): the CSS belongs to the application, which is the one
 that knows all of them. `build_css(app)` writes `<folder>/assets/site.css`.
 
 Tailwind is the `tailwindcss` program: KITEBASE_TAILWIND names it, else the one
@@ -15,7 +15,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, List, Optional
 
-from website.routes import options, plugin_folders
+from website.routes import options, plugin_folders, widget_folders
 
 
 def find_tailwind(app: Any) -> Path:
@@ -34,7 +34,7 @@ def find_tailwind(app: Any) -> Path:
 
 def css_input(app: Any) -> str:
     folder = options(app)['folder']
-    sources: List[Path] = [f for _, f in plugin_folders(app, 'widgets')]
+    sources: List[Path] = [f for _, f in widget_folders(app)]
     sources += [f for _, f in plugin_folders(app, 'templates')]
     sources += [folder / sub for sub in ('pages', 'particles', 'templates') if (folder / sub).is_dir()]
     themes = [f / 'tokens.css' for _, f in plugin_folders(app, 'theme') if (f / 'tokens.css').exists()]

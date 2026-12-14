@@ -64,6 +64,12 @@ def plugin_folders(app: Any, name: str) -> List[Tuple[str, Path]]:
             if (pm.plugins[p].plugin_dir / name).is_dir()]
 
 
+def widget_folders(app: Any) -> List[Tuple[str, Path]]:
+    """The widgets of the plugins, then the site's own (`<folder>/widgets/`)."""
+    own = options(app)['folder'] / 'widgets'
+    return plugin_folders(app, 'widgets') + ([('site', own)] if own.is_dir() else [])
+
+
 _SITES: Dict[int, Site] = {}
 
 
@@ -76,12 +82,12 @@ def site_of(app: Any, api: str = '') -> Site:
         templates = [opts['folder'] / 'templates'] + \
             [folder for _, folder in reversed(plugin_folders(app, 'templates'))]
         icons = [opts['folder'] / 'icons'] + [folder for _, folder in reversed(plugin_folders(app, 'icons'))]
-        site = Site(opts['folder'], load_widgets(plugin_folders(app, 'widgets')),
+        site = Site(opts['folder'], load_widgets(widget_folders(app)),
                     [t for t in templates if t.is_dir()], opts['base'] or '',
                     [i for i in icons if i.is_dir()], fetch,
                     dict(plugin_folders(app, 'templates')), api,
                     [folder for _, folder in reversed(plugin_folders(app, 'pages'))],
-                    allowed, viewer, bool(opts['login']))
+                    allowed, viewer, bool(opts['login']), ask)
         _SITES[id(app)] = site
     return site
 
@@ -132,6 +138,25 @@ def viewer() -> Optional[Dict[str, Any]]:
     return ctx if ctx.get('website_member') else None
 
 
+def _answered(what: str, reply: Dict[str, Any]) -> bool:
+    """Whether a reply holds data: a 403 or 404 is nothing to show, a 400 a
+    refusal of what was asked, any other error the site's."""
+    if reply.get('status') == 'success':
+        return True
+    if reply.get('code') in (403, 404):
+        log.warning("website: %s answered %s (%s): nothing to show",
+                    what, reply.get('code'), reply.get('message'))
+        return False
+    refused = SourceRefused if reply.get('code') == 400 else SiteError
+    raise refused(f"{what}: {reply.get('message')}")
+
+
+def ask(endpoint: str, params: Dict[str, Any]) -> Any:
+    """What a widget's endpoint answers, through the dispatcher's door; None if refused."""
+    reply = kitebase.utils.get_app().call(endpoint, params)
+    return reply.get('data') if _answered(f'endpoint {endpoint}', reply) else None
+
+
 def fetch(source: Dict[str, Any], offset: int,
           limit: Optional[int]) -> Optional[Tuple[List[Dict[str, Any]], int]]:
     """The rows of a source and their total, read as the current context may; None if refused.
@@ -150,13 +175,8 @@ def fetch(source: Dict[str, Any], offset: int,
     else:
         what = f"endpoint {source['endpoint']}"
         reply = app.call(source['endpoint'], {**source['params'], 'offset': offset, 'limit': limit})
-    if reply.get('status') != 'success':
-        if reply.get('code') in (403, 404):
-            log.warning("website: %s answered %s (%s): nothing to show",
-                        what, reply.get('code'), reply.get('message'))
-            return None
-        refused = SourceRefused if reply.get('code') == 400 else SiteError
-        raise refused(f"{what}: {reply.get('message')}")
+    if not _answered(what, reply):
+        return None
     data = reply.get('data')
     if isinstance(data, dict) and 'records' in data:
         return data['records'], data.get('total', len(data['records']))

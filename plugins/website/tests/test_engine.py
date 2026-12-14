@@ -20,7 +20,9 @@ parameters, shows its empty text when the rows are refused; a missing field
 is named with the fields there are. A list property read from a source fills
 its item per row, any other the item with the first row (none: as if
 unwritten), its images hang from the API, a widget the viewer does not
-see reads nothing, and a broken one is named with its path.
+see reads nothing, and a broken one is named with its path. A widget whose
+schema names an endpoint draws its answer, asked with its properties, and
+says so when the site reads no data.
 
     (cd server && uv run pytest -q ../commons/plugins/website/tests)
 """
@@ -623,3 +625,41 @@ def test_a_single_value_is_the_item_of_the_first_row(site):
     with pytest.raises(SiteError, match=r'content\.0\.image\.item: what the first row fills'):
         site({'pages/index.yaml': {'content': [dict(card, image={'from': card['image']['from']})]}},
              fetch=photos([])).render('')
+
+
+# ── A widget with an endpoint ────────────────────────────────────────────────
+
+def counter_widgets(tmp_path, endpoint='bench_count'):
+    folder = tmp_path / 'more'
+    folder.mkdir(exist_ok=True)
+    (folder / 'counter.yaml').write_text(yaml.safe_dump({
+        'name': 'Counter', 'endpoint': endpoint, 'properties': [
+            {'name': 'what', 'type': 'select', 'options': ['loans', 'books']},
+            {'name': 'label', 'type': 'text', 'default': 'right now'}]}), encoding='utf-8')
+    (folder / 'counter.html').write_text(
+        '{% if d %}<p>{{ d.count }} {{ w.what }} {{ w.label }}</p>{% else %}<p>No figures</p>{% endif %}',
+        encoding='utf-8')
+    return WIDGETS + [('bench', folder)]
+
+
+def test_a_widget_draws_what_its_endpoint_answers_to_its_properties(site, tmp_path):
+    asked = []
+
+    def ask(endpoint, params):
+        asked.append((endpoint, params))
+        return {'count': 12} if params['what'] == 'loans' else None
+    page = {'content': [{'type': 'counter', 'what': 'loans'},
+                        {'type': 'counter', 'what': 'books', 'label': 'x'},
+                        {'type': 'counter', 'what': 'loans', 'access': '$user'}]}
+    html = site({'pages/index.yaml': page}, widgets=counter_widgets(tmp_path), ask=ask).render('')
+    assert '<p>12 loans right now</p>' in html and '<p>No figures</p>' in html
+    assert asked == [('bench_count', {'what': 'loans', 'label': 'right now'}),
+                     ('bench_count', {'what': 'books', 'label': 'x'})]
+
+
+def test_a_widget_with_an_endpoint_needs_a_site_that_reads(site, tmp_path):
+    s = site({'pages/index.yaml': {'content': [{'type': 'counter'}]}}, widgets=counter_widgets(tmp_path))
+    with pytest.raises(SiteError, match='counter: endpoint bench_count, but this site reads no data'):
+        s.render('')
+    with pytest.raises(SiteError, match='endpoint: is the name of the endpoint'):
+        load_widgets(counter_widgets(tmp_path, endpoint=['x']))

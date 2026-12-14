@@ -6,7 +6,8 @@ is given.
 What has to hold: the visitor reads the rows its record rule lets through and
 no other; a table it was given nothing on shows the empty text, the page
 still answers; the page of a list comes from the request; an endpoint is read
-when its permission is granted, and shows nothing when it is not; the page of
+when its permission is granted, and shows nothing when it is not; a widget
+of the site's own folder draws its endpoint and its classes reach the CSS; the page of
 a record is there for the records the visitor may read; the context of the
 visitor ends with the page. A member logs in with the frontend table: a page
 under access asks the stranger to log in, then shows the member's own rows; a
@@ -127,6 +128,16 @@ def app(tmp_path_factory):
     (pages / 'counts.yaml').write_text(yaml.safe_dump(counts('bench_counts')), encoding='utf-8')
     (pages / 'secret.yaml').write_text(yaml.safe_dump(counts('bench_secret')), encoding='utf-8')
     (pages / 'mine.yaml').write_text(yaml.safe_dump(MINE), encoding='utf-8')
+    widgets = root / 'site' / 'widgets'
+    widgets.mkdir()
+    (widgets / 'figures.yaml').write_text(yaml.safe_dump({
+        'name': 'Figures', 'endpoint': 'bench_counts',
+        'properties': [{'name': 'n', 'type': 'number', 'default': 3}]}), encoding='utf-8')
+    (widgets / 'figures.html').write_text(
+        '<dl>{% for f in d %}<dt>{{ f.label }}</dt><dd>{{ f.count }}</dd>{% endfor %}</dl>',
+        encoding='utf-8')
+    (pages / 'figures.yaml').write_text(yaml.safe_dump(
+        {'content': [{'type': 'figures', 'n': 5}]}), encoding='utf-8')
     (pages / 'shelves').mkdir()
     (pages / 'shelves' / '[id].yaml').write_text(yaml.safe_dump(SHELF_PAGE), encoding='utf-8')
 
@@ -209,6 +220,13 @@ def test_the_visitor_context_ends_with_the_page(app):
 def test_an_endpoint_granted_to_the_visitor_is_read(app):
     html = get(app, 'counts').body
     assert 'shelves: 4' in html and 'asked: 2' in html
+
+
+def test_a_widget_of_the_site_draws_its_endpoint(app):
+    from website.css import css_input
+    html = get(app, 'figures').body
+    assert '<dt>shelves</dt><dd>4</dd>' in html and '<dt>asked</dt><dd>5</dd>' in html
+    assert f'@source "{app.plugins.app_root / "site" / "widgets"}";' in css_input(app)
 
 
 def test_an_endpoint_not_granted_shows_the_empty_text(app):

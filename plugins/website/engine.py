@@ -19,8 +19,9 @@ A widget is two files in a `widgets/` folder of any plugin: `<type>.yaml`, its
 schema, and `<type>.html`, its template. A widget that needs behaviour adds
 `<type>.js`, loaded by the pages that use the widget: the template's HTML reads
 on its own, the script only enhances it. `_properties.yaml` holds properties
-several widgets share (`use: tone`). A type already registered by another
-plugin is an error, unless the new schema says `replaces: true`. An icon is
+several widgets share (`use: tone`). The site's own `widgets/` come after
+the plugins', for what only that site draws. A type already registered by
+another plugin is an error, unless the new schema says `replaces: true`. An icon is
 `<name>.svg` in an `icons/` folder, the site's own before the plugins'.
 
 The frame of a page is `_page.html`, with the blocks `head`, `header`, `main`
@@ -48,6 +49,12 @@ it is as if it were not written.
 whoever holds it: a permission (`Loan.read`), `$user` for whoever has logged
 in, `$anonymous` for whoever has not. A page refused to the anonymous visitor
 asks to log in; refused to someone logged in, it is not there.
+
+A widget whose schema names an `endpoint:` asks it for its data before it is
+drawn, with its properties as the parameters, as the current context may: the
+template reads the answer as `d` (None when it is refused), so a statistic
+keeps its own shape and its computation stays in Python, behind the
+endpoint's permission.
 
 A widget whose output depends on who is looking says `viewer: true` in its
 schema: a page that holds one cannot be cached or exported as it is.
@@ -135,6 +142,7 @@ class Widget:
     example: Optional[Dict[str, Any]] = None
     script: Optional[Path] = None
     viewer: bool = False
+    endpoint: Optional[str] = None      # asked for `d` before the template is drawn
 
 
 def _prop(raw: Dict[str, Any], shared: Dict[str, Dict[str, Any]], where: str) -> Prop:
@@ -194,11 +202,15 @@ def load_widgets(folders: List[Tuple[str, Path]]) -> Dict[str, Widget]:
                 raise SiteError(f"{where}: widget '{kind}' is already defined by "
                                 f"{widgets[kind].plugin}; write 'replaces: true' to take its place")
             props = [_prop(p, shared, where) for p in data.get('properties') or []]
+            asks = data.get('endpoint')
+            if asks is not None and not (isinstance(asks, str) and asks):
+                raise SiteError(f"{where}: endpoint: is the name of the endpoint its data come from")
             script = schema.with_suffix('.js')
             widgets[kind] = Widget(kind, data.get('name', kind), data.get('category', 'content'),
                                    data.get('description', ''), {p.name: p for p in props},
                                    template, plugin, data.get('example'),
-                                   script if script.exists() else None, bool(data.get('viewer')))
+                                   script if script.exists() else None, bool(data.get('viewer')),
+                                   asks)
     return widgets
 
 
@@ -558,7 +570,8 @@ class Site:
                  api: str = '', pages: Optional[List[Path]] = None,
                  allowed: Optional[Callable[[str], bool]] = None,
                  viewer: Optional[Callable[[], Optional[Dict[str, Any]]]] = None,
-                 login: bool = False) -> None:
+                 login: bool = False,
+                 ask: Optional[Callable[[str, Dict[str, Any]], Any]] = None) -> None:
         self.root = root
         self.widgets = widgets
         self.base = base
@@ -567,6 +580,7 @@ class Site:
         self.viewer = viewer or (lambda: None)
         self.login = login
         self.fetch = fetch
+        self.ask = ask              # ask(endpoint, params): its data, None if refused
         self._name = ''
         self._params: Dict[str, str] = {}
         # The first folder that has a name wins: the site's own icons come first.
@@ -773,8 +787,18 @@ class Site:
             spec = self.widgets[w['type']]
             self._used.add(spec.type)
             template = self.env.get_template(f"widget:{w['type']}")
-            parts.append(template.render(w=w, v=self.variants(spec, w), render=self.render_widgets))
+            parts.append(template.render(w=w, v=self.variants(spec, w), d=self.data(spec, w),
+                                         render=self.render_widgets))
         return Markup('\n'.join(parts))
+
+    def data(self, spec: Widget, w: Dict[str, Any]) -> Any:
+        """What a widget's endpoint answers to its properties; None for a widget without one."""
+        if spec.endpoint is None:
+            return None
+        if self.ask is None:
+            raise SiteError(f"{spec.type}: endpoint {spec.endpoint}, but this site reads no data")
+        params = {name: w.get(name) for name, prop in spec.props.items() if prop.type != 'widgets'}
+        return self.ask(spec.endpoint, params)
 
     def script(self, kind: str) -> Optional[Path]:
         """The script of a widget type, served at `_widgets/<type>.js`."""
