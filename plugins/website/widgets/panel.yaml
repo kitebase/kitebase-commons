@@ -2,12 +2,20 @@ name: Panel
 category: layout
 description: >-
   The look of a card around any content: a form, an accordion, a bento in a
-  box. The card has its own shape; the panel only frames.
+  box. With an image or an icon it stands beside the content, above it where it
+  is narrow. The card has its own shape; the panel only frames.
 properties:
   - {use: tone}
   - {use: elevation}
   - {use: radius}
   - {use: padding}
+  - {name: image, type: image, description: "An image on one side, edge to edge"}
+  - {name: icon, type: icon, description: An icon in place of the image}
+  - name: side
+    type: select
+    description: Where the image or the icon stands
+    default: left
+    options: {left: "@2xl:flex-row", right: "@2xl:flex-row-reverse"}
   - {name: content, type: widgets}
 example:
   type: panel

@@ -79,6 +79,9 @@ class Export:
         for name in self.site.loader.names():
             if self.draw((name, ())) is None:
                 self.report.left_out.append(name)
+        if not self.site.forms_at and (self.site.root / 'forms').is_dir():
+            self.warn('the forms have nowhere to be sent: website: forms: url: is the address '
+                      'of the site on the server that answers them')
         while self.queue:
             self.draw(self.queue.pop())
         for key, pages in self.links.items():

@@ -1,3 +1,19 @@
-<div class="h-full border {{ v.radius }} {{ v.tone }} {{ v.elevation }} {{ v.padding }} {{ 'border-border' if w.tone in ('surface', 'none') else 'border-transparent' }}"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
+{% set look = v.radius ~ ' ' ~ v.tone ~ ' ' ~ v.elevation ~ ' ' ~ ('border-border' if w.tone in ('surface', 'none') else 'border-transparent') %}
+{% if w.image or w.icon %}
+<div class="@container h-full"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
+  <div class="flex h-full flex-col overflow-hidden border {{ v.side }} {{ look }}">
+    {% if w.image %}
+    <div class="site-image h-48 @2xl:h-auto @2xl:w-2/5 @2xl:shrink-0" style="--image: url('{{ w.image }}');"></div>
+    {% else %}
+    <div class="flex items-center justify-center p-6 pb-0 @2xl:w-1/4 @2xl:shrink-0 @2xl:p-6">{{ icon(w.icon, 'size-20 @2xl:size-28 opacity-90') }}</div>
+    {% endif %}
+    <div class="@container min-w-0 grow {{ v.padding }}">
+      {{ render(w.content) }}
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="@container h-full border {{ v.padding }} {{ look }}"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
   {{ render(w.content) }}
 </div>
+{% endif %}

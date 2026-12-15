@@ -1,0 +1,47 @@
+{% set declared, action = form(w.form) %}
+{% set group = uid('form') %}
+{% set field = 'w-full rounded-soft border border-border bg-surface px-3 py-2 role-body text-base text-fg' %}
+<site-form class="@container block" data-failed="{{ declared.messages.failed }}" data-sending="{{ declared.messages.sending }}"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
+  {% if w.title %}<h2 class="mb-2 role-heading text-2xl">{{ w.title }}</h2>{% endif %}
+  {% if w.text %}<div class="site-richtext mb-4">{{ md(w.text) }}</div>{% endif %}
+  <div class="site-form-fallback site-richtext">{{ md(declared.fallback) }}</div>
+  {% if action %}
+  <form method="post" action="{{ action }}" novalidate class="flex flex-col gap-4">
+    {% for row in declared.rows %}
+    <div class="site-form-row">
+      {% for i in row %}
+      {% set id = group ~ '-' ~ i.name %}
+      <div style="--width: {{ i.width }};">
+        {% if i.type == 'checkbox' %}
+        <label class="flex items-start gap-2 role-body text-sm">
+          <input type="checkbox" name="{{ i.name }}" value="x" id="{{ id }}" aria-describedby="{{ id }}-said" class="mt-1 accent-primary"{% if i.required %} required{% endif %}>
+          <span>{{ i.label }}{% if i.required %} *{% endif %}</span>
+        </label>
+        {% else %}
+        <label for="{{ id }}" class="mb-1 block role-ui text-sm">{{ i.label }}{% if i.required %} *{% endif %}</label>
+        {% if i.type == 'textarea' %}
+        <textarea name="{{ i.name }}" id="{{ id }}" rows="5" maxlength="{{ i.max }}" aria-describedby="{{ id }}-said" placeholder="{{ i.placeholder }}" class="{{ field }}"{% if i.required %} required{% endif %}></textarea>
+        {% elif i.type == 'select' %}
+        <select name="{{ i.name }}" id="{{ id }}" aria-describedby="{{ id }}-said" class="{{ field }}"{% if i.required %} required{% endif %}>
+          <option value="">{{ i.placeholder }}</option>
+          {% for value, label in i.options.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+        {% else %}
+        <input type="{{ 'text' if i.type == 'number' else i.type }}"{% if i.type == 'number' %} inputmode="decimal"{% endif %} name="{{ i.name }}" id="{{ id }}" maxlength="{{ i.max }}" aria-describedby="{{ id }}-said" placeholder="{{ i.placeholder }}"{% if i.autocomplete or i.type in ('email', 'tel') %} autocomplete="{{ i.autocomplete or i.type }}"{% endif %} class="{{ field }}"{% if i.required %} required{% endif %}>
+        {% endif %}
+        {% endif %}
+        {% if i.help %}<p class="mt-1 text-sm text-muted">{{ i.help }}</p>{% endif %}
+        <p id="{{ id }}-said" data-said="{{ i.name }}" class="site-form-said mt-1 text-sm" hidden></p>
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+    <div class="site-form-trap" aria-hidden="true"><label>Homepage <input name="homepage" tabindex="-1" autocomplete="off"></label></div>
+    <div class="flex flex-wrap items-center gap-4">
+      <button class="rounded-control bg-primary px-6 py-2 role-ui text-on-primary disabled:opacity-50">{{ declared.button }}</button>
+      <p data-status role="status" class="text-sm"></p>
+    </div>
+  </form>
+  <div data-done role="status" tabindex="-1" class="rounded-soft bg-surface-muted p-6 text-fg" hidden></div>
+  {% endif %}
+</site-form>

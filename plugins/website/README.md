@@ -37,6 +37,7 @@ site/
   pages/             one file per page
   particles/         pieces shared by the pages
   assets/            files served as they are, under /_assets/
+  forms/             what the forms of the site ask, and whom they go to
   widgets/ themes/ templates/ icons/ theme.css     optional, the site's own
 ```
 
@@ -83,7 +84,10 @@ that does not exist is a warning in the log, and the page goes on without it.
 `type: catalog` on a page draws them all, with their properties and an example,
 from their schemas. Layout: `section`, `bento`, `panel`, `backdrop`, `tabs`.
 Content: `hero`, `richtext`, `card`, `cite`, `image`, `gallery`, `video`,
-`carousel`, `accordion`, `list`. And `login`.
+`carousel`, `accordion`, `list`. And `form` and `login`.
+
+A `panel` with an `image` or an `icon` puts it beside any content: a form next to a
+picture is a `form` inside a `panel`.
 
 Markdown takes no HTML: a text may come from whoever writes in the admin.
 
@@ -176,6 +180,64 @@ name other columns. The page `login` comes with the plugin.
 in; refused to a member, it does not exist.
 
 Nothing limits the attempts at a password yet: put a limit in the proxy.
+
+## Forms
+
+A form is a file of the site, and a page names it: `{type: form, form: contact}`.
+
+```yaml
+# site/forms/contact.yaml
+fields:
+  - {name: name, label: Your name, required: true}
+  - {name: email, type: email, label: Email, required: true}
+  - row:                                       # side by side where there is room
+      - {name: zip, label: ZIP, width: 1, max: 10}
+      - {name: city, label: City, width: 3}
+  - {name: message, type: textarea, label: Message, required: true}
+button: Send
+done: Thank you, we will write back within two days.
+fallback: Write to info@example.com instead.   # for who has no JavaScript
+mail: {account: office, to: info@example.com, subject: "From the site: {name}", reply_to: email}
+```
+
+A field is `text`, `email`, `tel`, `number`, `date`, `textarea`, `select` (with
+`options:`) or `checkbox`, with `required`, `max` (200 characters, 5000 for a
+textarea), `help`, `placeholder` and `autocomplete`. `messages:` says what is wrong
+in the words of the site; the names are `MESSAGES` in `forms.py`.
+
+What is sent goes to `mail:`, through an account of the `smtp` plugin, whose log
+keeps the message even when it does not leave; or to `endpoint:`, called with the
+fields as whoever is looking, so `website.visitor` has to be granted it; or to the
+endpoint first and then the mail. An endpoint that answers 400 is telling the
+person something, and its message shows.
+
+What stands between the form and a robot: the page it comes from, a field no person
+sees, the length of the fields, and a computation the browser does on its own, good
+once and for an hour. No third party, no cookie. What a stranger writes reaches the
+message as text, never as HTML or markdown.
+
+Someone who writes a program for your site alone can still send you many messages,
+to you and to nobody else. A limit for each address belongs in the proxy, which
+knows it:
+
+```nginx
+limit_req_zone $binary_remote_addr zone=forms:1m rate=10r/m;
+location /site/_form/ { limit_req zone=forms burst=10; proxy_pass http://127.0.0.1:8300; }
+```
+
+**An exported site** sends its forms to the server that can answer them:
+
+```yaml
+website:
+  forms:
+    url: https://app.example.com/site          # this site, as the browser reaches it
+    origins: [https://www.example.com]         # where the exported one is served
+```
+
+To try it, export, and serve the folder with `python3 -m http.server`: the page is on
+`http://localhost:8000`, to be listed among the origins as the browser shows it:
+`http://127.0.0.1:8000` is another one. What is refused is in the log of the server,
+with the origin it came from.
 
 ## Themes
 

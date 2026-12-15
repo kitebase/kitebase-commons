@@ -85,7 +85,7 @@ START: Dict[str, Any] = {
 }
 KEYS = {*START, 'accent', 'text', 'colors', 'defaults', 'frame', 'rhythm', 'extends'}
 COLORS = ('primary', 'on-primary', 'accent', 'on-accent', 'link', 'surface', 'surface-muted',
-          'fg', 'muted', 'border', 'on-image')
+          'fg', 'muted', 'border', 'danger', 'on-image')
 
 SPACING = {'compact': 0.22, 'normal': 0.25, 'airy': 0.285}          # rem, one step
 RADII = {'sharp': (0, 0, 0, '0rem'), 'soft': (0, 0.375, 0.75, '0.375rem'),
@@ -211,6 +211,7 @@ class Theme:
         out.update({'primary': brand, 'on-primary': _on(brand, ink),
                     'accent': accent, 'on-accent': _on(accent, ink),
                     'link': _readable(brand, [out['surface'], out['surface-muted']]),
+                    'danger': _readable('#dc2626', [out['surface'], out['surface-muted']]),
                     'on-image': '#ffffff'})
         out.update(pinned)
         return out
@@ -219,7 +220,7 @@ class Theme:
         """Warn about the pairs a reader would not tell apart."""
         c = self.colors()
         for text, behind in (('fg', 'surface'), ('fg', 'surface-muted'), ('muted', 'surface'),
-                             ('muted', 'surface-muted'), ('link', 'surface'),
+                             ('muted', 'surface-muted'), ('link', 'surface'), ('danger', 'surface'),
                              ('on-primary', 'primary'), ('on-accent', 'accent')):
             ratio = contrast(c[text], c[behind])
             if ratio < 4.5:

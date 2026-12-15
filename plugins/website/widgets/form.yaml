@@ -1,0 +1,10 @@
+name: Form
+category: forms
+description: >-
+  A form of the site, declared in forms/<name>.yaml: what it asks, and whom it
+  goes to. It is sent without leaving the page; with no script, the text of
+  `fallback` takes its place.
+properties:
+  - {name: form, type: text, required: true, description: "The name of the form: contact is forms/contact.yaml"}
+  - {name: title, type: text}
+  - {name: text, type: markdown, description: What comes before the fields}

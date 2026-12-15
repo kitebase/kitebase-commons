@@ -648,6 +648,9 @@ class Site:
     `static` is a site drawn into files (export.py), where nobody is looking: what
     depends on the viewer is not drawn, and two lists turn their pages each alone.
 
+    `forms_at` is the site that answers the forms, this one unless it is said; a
+    static site has to be told, with the whole address.
+
     `base` is where the site is mounted ('/site', '' at the root): the links of
     the pages are written relative to the site and joined to it here. `api` is
     where the API is mounted ('/kitebase'), which the media files hang from.
@@ -662,10 +665,11 @@ class Site:
                  login: bool = False,
                  ask: Optional[Callable[[str, Dict[str, Any]], Any]] = None,
                  themes: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None,
-                 static: bool = False) -> None:
+                 static: bool = False, forms_at: Optional[str] = None) -> None:
         self.root = root
         self.themes = themes        # by name, what each chooses: defaults, frame, rhythm
         self.static = static
+        self.forms_at = base if forms_at is None else forms_at
         self._theme = ''
         self.widgets = widgets
         self.base = base
@@ -711,7 +715,7 @@ class Site:
                                 compose=self.compose, uid=self.uid, catalog=self.catalog,
                                 listing=self.listing, allows=self.allows, viewer=self.viewer,
                                 login=login, param=lambda name: self._params.get(name),
-                                here=self.here_is)
+                                here=self.here_is, form=self.form)
         # The links to this page, the ones to a section of it included.
         self.env.tests['here'] = lambda href: self.here_is(str(href).split('#')[0])
 
@@ -745,6 +749,17 @@ class Site:
 
     def md(self, text: Optional[str]) -> Markup:
         return Markup(self.markdown.render(text or ''))
+
+    def form(self, name: str) -> Tuple[Any, Optional[str]]:
+        """The form `forms/<name>.yaml` (forms.py) and where it is sent, None for nowhere."""
+        from website.forms import load_form
+
+        try:
+            found = load_form(self.root, name)
+        except PageNotFound as e:
+            raise SiteError(str(e)) from e
+        at = None if self.static and not self.forms_at else f'{self.forms_at}/_form/{name}'
+        return found, at
 
     def here_is(self, href: Optional[str]) -> bool:
         """Whether a link leads to the page being drawn."""

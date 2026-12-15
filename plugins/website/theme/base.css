@@ -84,3 +84,17 @@ html:has(.site-header-sticky), html:has(.site-header-over[data-live]) { scroll-p
 .site-edge-down::after { top: calc(100% - 2px); rotate: 180deg; }
 .site-edge-slant::before, .site-edge-slant::after { clip-path: polygon(0 calc(100% - 2px), 100% 0, 100% 100%, 0 100%); }
 .site-edge-wave::before, .site-edge-wave::after { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 60' preserveAspectRatio='none'%3E%3Cpath d='M0 30C200 70 400 70 600 30S1000-10 1200 30V60H0Z'/%3E%3C/svg%3E") 0 0 / 100% calc(100% - 2px) no-repeat, linear-gradient(#000 0 0) 0 100% / 100% 3px no-repeat; }
+
+/* A form: with no script its fallback stands in its place. The fields of a row
+   share it by their widths, and stack where it is narrow. */
+site-form:not(:defined) form { display: none; }
+site-form:defined:has(form) .site-form-fallback { display: none; }
+site-form [hidden] { display: none; }
+.site-form-row { display: flex; flex-direction: column; gap: calc(var(--spacing) * 4); }
+@container (width >= 28rem) {
+  .site-form-row { flex-direction: row; }
+  .site-form-row > * { flex: var(--width) 1 0; min-width: 0; }
+}
+.site-form-said { color: var(--color-danger); }
+site-form [aria-invalid] { border-color: var(--color-danger); }
+.site-form-trap { position: absolute; left: -100vw; }

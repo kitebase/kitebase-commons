@@ -7,14 +7,15 @@ data a page shows comes through the dispatcher (app.call), under that context.
 
 A page is `<base>/<name>`, built by engine.Site from the site folder; the files
 under `<base>/_assets/` come from `<folder>/assets/`, the compiled CSS among them;
-`<base>/_widgets/<type>.js` is the script of a widget.
+`<base>/_widgets/<type>.js` is the script of a widget, `<base>/_form/<name>` what
+answers a form (forms.py).
 
 Whoever logs in (`website: login:`) is a row of the application's frontend
 table, never a user of the staff: the browser keeps a signed cookie, not a
 token for the dispatcher, and the pages read as `<prefix>:<username>` with the
 roles the section gives, plus the visitor's. The row is read again at every
 request, so an account switched off is out at the next page. A POST from a
-page of another site is refused (its Origin is not this host).
+page of another site is refused (its Origin is not this host), but to a form that lists it.
 """
 import logging
 import mimetypes
@@ -31,6 +32,7 @@ from kitebase.web import WebReply, WebRequest, register_web, set_cookie, sign, u
 
 from website.engine import (LoginRequired, PageNotFound, Site, SiteError, SourceRefused,
                             load_widgets)
+from website import forms
 from website.themes import Theme, load_themes
 
 log = logging.getLogger('kitebase')
@@ -38,6 +40,7 @@ log = logging.getLogger('kitebase')
 ASSETS = '_assets/'
 VISITOR_ROLE = 'website.visitor'
 SCRIPTS = '_widgets/'
+FORMS = '_form/'
 SESSION = 'kitebase_site'                   # the cookie of whoever has logged in
 LOGIN_PAGE = 'login'
 
@@ -54,7 +57,11 @@ def options(app: Any) -> Dict[str, Any]:
             if not login.get(key):
                 raise SiteError(f"website.login.{key}: required, as in "
                                 f"login: {{table: Member, prefix: member, roles: [shop.member]}}")
+    sent = found.get('forms') or {}
     return {'base': found.get('base'), 'login': login or None,
+            # Where the forms of an exported site are sent, and the sites they come from.
+            'forms': {'url': str(sent.get('url') or '').rstrip('/'),
+                      'origins': [str(o).rstrip('/') for o in sent.get('origins') or []]},
             'folder': app.plugins.resolve_path(found.get('folder') or 'site')}
 
 
@@ -93,7 +100,8 @@ def build_site(app: Any, base: str, api: str, static: bool = False) -> Site:
                 [folder for _, folder in reversed(plugin_folders(app, 'pages'))],
                 allowed, viewer, bool(opts['login']) and not static, ask,
                 {name: {'defaults': theme.defaults, 'frame': theme.frame, 'rhythm': theme.rhythm}
-                 for name, theme in themes_of(app).items()}, static)
+                 for name, theme in themes_of(app).items()}, static,
+                opts['forms']['url'] if static else None)
 
 
 _SITES: Dict[int, Site] = {}
@@ -247,6 +255,13 @@ def log_in(app: Any, site: Site, request: WebRequest) -> WebReply:
 def handle(app: Any, request: WebRequest) -> WebReply:
     site = site_of(app, request.api)
     login = options(app)['login']
+    if request.path.startswith(FORMS):
+        try:
+            with kitebase.context.use(who(app, request)):
+                return forms.answer(site.root, request.path[len(FORMS):], request,
+                                    options(app)['forms']['origins'])
+        except PageNotFound as e:
+            raise NotFound(str(e)) from e
     if request.method == 'POST':
         if not _same_origin(request):
             return WebReply('A form from another site', 403, content_type='text/plain')
