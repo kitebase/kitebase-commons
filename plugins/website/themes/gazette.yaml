@@ -14,6 +14,7 @@ depth: flat
 colors: {surface: "#fffdf7"}
 width: narrow
 frame: {header: top, header_align: center, nav: underline, nav_mobile: dropdown, footer: columns, footer_tone: primary}
+rhythm: {alternate: [surface], join: line}
 defaults:
   hero: {tone: primary, align: left}
   card: {elevation: flat}

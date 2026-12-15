@@ -119,7 +119,7 @@ def test_a_theme_chooses_the_variant_and_the_page_has_the_last_word(tmp_path):
         {'type': 'card', 'title': 'a'}, {'type': 'card', 'title': 'b', 'elevation': 'raised'}]}), encoding='utf-8')
     (tmp_path / 'pages/lost.yaml').write_text(yaml.safe_dump({'theme': 'nobody', 'content': []}), encoding='utf-8')
     site = Site(tmp_path, WIDGETS, [PLUGIN / 'templates'],
-                themes={'default': {}, 'plain': {'card': {'elevation': 'flat'}}})
+                themes={'default': {}, 'plain': {'defaults': {'card': {'elevation': 'flat'}}}})
     page, _ = site.page('')
     assert [w['elevation'] for w in page['content']] == ['flat', 'raised']
     assert "no theme 'nobody'" in site.page('lost')[1][0]
@@ -152,7 +152,7 @@ def framed(tmp_path):
         (tmp_path / 'pages/index.yaml').write_text(yaml.safe_dump({'content': content}), encoding='utf-8')
         (tmp_path / 'site.yaml').write_text(yaml.safe_dump({'title': 'Library', **site}), encoding='utf-8')
         return Site(tmp_path, WIDGETS, [PLUGIN / 'templates'], icons=[PLUGIN / 'icons'],
-                    frames={'default': frame}).render('')
+                    themes={'default': {'frame': frame}}).render('')
     return make
 
 
@@ -191,3 +191,53 @@ def test_no_footer_loses_a_link_nor_shows_a_refused_one(framed, footer):
                                          {'label': 'Loans', 'href': '/loans', 'access': 'Loan.read'}]},
         {'label': 'Privacy', 'href': '/privacy'}])
     assert '>Catalog</a>' in html and '>Privacy</a>' in html and 'Loans' not in html
+
+
+# ── The rhythm ───────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def tied(tmp_path):
+    """(tone, rhythm) of each band of a page: a tone, an image, or None for neither."""
+    def make(rhythm: dict, bands: list) -> list:
+        def band(b):
+            if isinstance(b, dict):
+                return b
+            return {'type': 'section', **({'image': b} if b and '/' in b else {'tone': b} if b else {})}
+        (tmp_path / 'pages').mkdir(exist_ok=True)
+        (tmp_path / 'pages/index.yaml').write_text(
+            yaml.safe_dump({'content': [band(b) for b in bands]}), encoding='utf-8')
+        site = Site(tmp_path, WIDGETS, [PLUGIN / 'templates'], themes={'default': {'rhythm': rhythm}})
+        site.render('')
+        return [(w.get('tone'), w.get('rhythm', '').split()) for w in site.page('')[0]['content']]
+    return make
+
+
+def test_the_tones_alternate_around_those_the_page_wrote(tied):
+    tones = lambda bands: [t for t, _ in tied({'alternate': ['surface', 'muted']}, bands)]
+    assert tones([None, None, None]) == ['surface', 'muted', 'surface']
+    assert tones(['muted', None, None]) == ['muted', 'surface', 'muted']
+    assert tones(['none', None]) == ['none', 'muted']
+    assert tones([None, 'primary', None]) == ['surface', 'primary', 'muted']
+
+
+@pytest.mark.parametrize('join, classes', [('merge', ['site-joined']), ('space', []), ('line', ['site-ruled'])])
+def test_two_bands_of_one_tone_are_joined(tied, join, classes):
+    assert [c for _, c in tied({'join': join}, ['none', 'surface', 'muted'])] == [[], classes, []]
+
+
+def test_the_band_of_one_colour_draws_the_edge_and_the_other_makes_room(tied):
+    up, down = ['site-edge-up', 'site-edge-wave'], ['site-edge-down', 'site-edge-wave']
+    classes = [c for _, c in tied({'edge': 'wave'}, [{'type': 'hero'}, 'surface', '/a.jpg', '/b.jpg', 'muted'])]
+    assert classes == [['site-room-bottom'], up + down, ['site-room-top'], ['site-room-bottom'], up]
+
+
+def test_what_is_not_drawn_and_what_is_no_band_tie_nothing(tied):
+    hidden = {'type': 'section', 'tone': 'muted', 'access': 'Loan.read'}
+    assert tied({}, ['surface', hidden, 'surface'])[2][1] == ['site-joined']
+    assert tied({}, ['surface', {'type': 'card'}, 'surface'])[2][1] == []
+
+
+def test_a_wrong_rhythm_is_named(load):
+    theme = load({'t': {'rhythm': {'alternate': ['pink'], 'edge': 'zigzag', 'join': 'line', 'beat': 1}}})['t']
+    assert theme.rhythm == {'join': 'line'}
+    assert all(f'rhythm.{k}:' in '\n'.join(theme.warnings) for k in ('alternate', 'edge', 'beat'))

@@ -17,15 +17,15 @@
   {% block main %}
   {% if aside %}
   <div class="mx-auto grid max-w-wide gap-x-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-    <main class="min-w-0">
+    <main class="@container min-w-0">
       {{ body }}
     </main>
-    <aside class="min-w-0 space-y-6 self-start px-4 py-12">
+    <aside class="@container min-w-0 space-y-6 self-start px-4 py-12">
       {{ aside }}
     </aside>
   </div>
   {% else %}
-  <main>
+  <main class="@container">
     {{ body }}
   </main>
   {% endif %}

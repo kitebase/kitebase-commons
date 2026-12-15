@@ -23,6 +23,7 @@ which `website-css` compiles with the classes of the widgets.
     veil: 0.5                # how dark an image gets under a text
     colors: {surface: "#fffdf8"}     # a colour written by hand, over the computed
     frame: {header: sticky, nav: plain}   # header, menu and footer: templates/_frame.yaml
+    rhythm: {alternate: [surface, muted], join: merge, edge: wave}   # engine.rhythm()
     defaults: {card: {elevation: flat}}   # what a widget does when a page says nothing
 
 The colours are computed in OKLCH, where the same lightness looks equally light
@@ -40,7 +41,7 @@ import yaml
 
 from kitebase.utils import deep_merge
 
-from website.engine import FRAME
+from website.engine import EDGES, FRAME, JOINS
 
 DEFAULT = 'default'
 NAME = re.compile(r'^[a-z0-9][a-z0-9_-]*$')
@@ -82,7 +83,7 @@ START: Dict[str, Any] = {
     'scale': 1.25, 'density': 'normal', 'shape': 'round', 'depth': 'soft',
     'width': 'normal', 'veil': 0.5,
 }
-KEYS = {*START, 'accent', 'text', 'colors', 'defaults', 'frame', 'extends'}
+KEYS = {*START, 'accent', 'text', 'colors', 'defaults', 'frame', 'rhythm', 'extends'}
 COLORS = ('primary', 'on-primary', 'accent', 'on-accent', 'link', 'surface', 'surface-muted',
           'fg', 'muted', 'border', 'on-image')
 
@@ -92,6 +93,7 @@ RADII = {'sharp': (0, 0, 0, '0rem'), 'soft': (0, 0.375, 0.75, '0.375rem'),
 # The width of a page to read, and of a wide band.
 WIDTHS = {'narrow': ('44rem', '64rem'), 'normal': ('56rem', '80rem'), 'wide': ('68rem', '96rem'),
           'full': ('80rem', '100%')}
+TONES = ('surface', 'muted', 'primary', 'accent')
 # Sizes of text as powers of `scale`; the small ones are fixed, to stay readable.
 SIZES = {'lg': 0.5, 'xl': 1, '2xl': 2, '3xl': 3, '4xl': 4, '5xl': 5}
 NARROW, WIDE = 22.5, 80             # rem: the screens between which a size grows
@@ -181,6 +183,7 @@ class Theme:
     defaults: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     warnings: List[str] = field(default_factory=list)
     frame: Dict[str, str] = field(default_factory=dict)
+    rhythm: Dict[str, Any] = field(default_factory=dict)
 
     def colors(self) -> Dict[str, str]:
         v = self.values
@@ -288,7 +291,7 @@ def _checked(raw: Dict[str, Any], warn: Callable[[str], None]) -> Dict[str, Any]
             warn(f"scale: a ratio between 1 and 1.7, not {value!r}")
         elif key == 'veil' and not is_number(value, 0, 1):
             warn(f"veil: between 0 and 1, not {value!r}")
-        elif key in ('fonts', 'text', 'colors', 'defaults', 'frame') and not isinstance(value, dict):
+        elif key in ('fonts', 'text', 'colors', 'defaults', 'frame', 'rhythm') and not isinstance(value, dict):
             warn(f"{key}: a mapping, not {value!r}")
         else:
             out[key] = value
@@ -316,11 +319,19 @@ def _checked(raw: Dict[str, Any], warn: Callable[[str], None]) -> Dict[str, Any]
                 return f"{name}: a number, not {v!r}"
         return None
 
+    def tie(name: str, value: Any) -> Optional[str]:
+        if name == 'alternate':
+            good = isinstance(value, list) and all(t in TONES for t in value)
+            return None if good else f"a list of {', '.join(TONES)}, not {value!r}"
+        known = JOINS if name == 'join' else EDGES
+        return None if value in known else f"{value!r} is not one of {', '.join(known)}"
+
     # A family goes into the CSS as it is: what would close the declaration is refused.
     keep('fonts', ROLES, lambda _, f: None if isinstance(f, str) and f and not re.search(r'[;{}<]', f)
          else f"a family, or one of {', '.join(FONTS)}, not {f!r}")
     keep('colors', COLORS, lambda _, c: None if is_hex(c) else f'a colour as "#4f46e5", not {c!r}')
     keep('text', ROLES, setting)
+    keep('rhythm', ('alternate', 'join', 'edge'), tie)
     keep('frame', FRAME, lambda name, c: None if c in list(FRAME[name].options or {})
          else f"{c!r} is not one of {', '.join(FRAME[name].options or {})}")
     return out
@@ -387,10 +398,10 @@ def load_themes(folders: List[Path], widgets: Dict[str, Any]) -> Dict[str, Theme
             warnings.append("a name is lowercase letters, digits, - and _")
         values = merged(name, warnings.append, warnings.append)
         defaults = _defaults(values.pop('defaults', {}), widgets, warnings.append)
-        frame = values.pop('frame', {})
+        frame, rhythm = values.pop('frame', {}), values.pop('rhythm', {})
         full = copy.deepcopy(START)
         deep_merge(full, values)
-        themes[name] = Theme(name, full, defaults, warnings, frame)
+        themes[name] = Theme(name, full, defaults, warnings, frame, rhythm)
         themes[name].check()
     if DEFAULT not in themes:
         themes[DEFAULT] = Theme(DEFAULT, copy.deepcopy(START))

@@ -53,7 +53,8 @@ asks to log in; refused to someone logged in, it is not there.
 How the widgets look is the theme's (themes.py), named by `theme:` on the site
 or on a page: the tokens behind their classes, and the variant a widget takes
 when the page names none, and the frame: where the header stays, how the menu
-looks and opens, the footer (`templates/_frame.yaml`). A page chooses among variants and writes no style:
+looks and opens, the footer (`templates/_frame.yaml`), and the rhythm: how the
+bands of a page follow one another (`rhythm()`). A page chooses among variants and writes no style:
 a look that is missing is a token, a variant or a widget to add. In a template
 `style=` only carries a value into a CSS variable (`--cols`, `--image`).
 
@@ -62,6 +63,10 @@ drawn, with its properties as the parameters, as the current context may: the
 template reads the answer as `d` (None when it is refused), so a statistic
 keeps its own shape and its computation stays in Python, behind the
 endpoint's permission.
+
+A widget that fills the width of the page says `band:` in its schema, `solid`
+when one colour fills it and `filled` otherwise, and puts `w.rhythm` among the
+classes of its root: the rhythm of the theme ties it to its neighbours.
 
 A widget whose output depends on who is looking says `viewer: true` in its
 schema: a page that holds one cannot be cached or exported as it is.
@@ -149,6 +154,7 @@ class Widget:
     example: Optional[Dict[str, Any]] = None
     script: Optional[Path] = None
     viewer: bool = False
+    band: Optional[str] = None          # solid | filled: it crosses the page
     endpoint: Optional[str] = None      # asked for `d` before the template is drawn
 
 
@@ -212,12 +218,15 @@ def load_widgets(folders: List[Tuple[str, Path]]) -> Dict[str, Widget]:
             asks = data.get('endpoint')
             if asks is not None and not (isinstance(asks, str) and asks):
                 raise SiteError(f"{where}: endpoint: is the name of the endpoint its data come from")
+            band = data.get('band')
+            if band not in (None, 'solid', 'filled'):
+                raise SiteError(f"{where}: band: solid or filled, not {band!r}")
             script = schema.with_suffix('.js')
             widgets[kind] = Widget(kind, data.get('name', kind), data.get('category', 'content'),
                                    data.get('description', ''), {p.name: p for p in props},
                                    template, plugin, data.get('example'),
                                    script if script.exists() else None, bool(data.get('viewer')),
-                                   asks)
+                                   band, asks)
     return widgets
 
 
@@ -519,6 +528,54 @@ class Validator:
 
 # ── Phase 3: render ──────────────────────────────────────────────────────────
 
+JOINS = ('merge', 'space', 'line')
+EDGES = ('straight', 'slant', 'wave')
+
+
+def rhythm(raw: Any, items: List[Dict[str, Any]], chosen: Dict[str, Any],
+           widgets: Dict[str, Widget], allows: Callable[[Optional[str]], bool]) -> None:
+    """Tie the bands of a page as its theme says: the `rhythm` classes of each, and
+    the tone of those that name none. `raw` is the content as the page wrote it.
+
+        alternate: [surface, muted]   # the tones that follow one another
+        join: merge                   # two bands of one tone: merge | space | line
+        edge: straight                # where the tone changes: straight | slant | wave
+
+    Only what the viewer sees counts: a band that is not drawn ties nothing."""
+    tones = chosen.get('alternate') or []
+    join, edge = chosen.get('join', 'merge'), chosen.get('edge', 'straight')
+    written = raw if isinstance(raw, list) else [raw]
+    before: Optional[Dict[str, Any]] = None
+    fill: Optional[str] = None      # the colour of `before`, None when it is not one
+    turn = 0
+    for item, w in zip(written, items):
+        band = widgets[w['type']].band
+        if not allows(w.get('access')):
+            continue
+        if not band:
+            before = fill = None
+            continue
+        solid = band == 'solid' and not w.get('image')
+        if solid and tones and 'tone' not in item:
+            if tones[turn % len(tones)] == fill:
+                turn += 1
+            w['tone'] = tones[turn % len(tones)]
+            turn += 1
+        # The page is a surface: a band without a tone shows it.
+        color = ('surface' if w.get('tone') == 'none' else w.get('tone')) if solid else None
+        w['rhythm'] = ''
+        if before is not None:
+            if color and color == fill:
+                w['rhythm'] = {'merge': 'site-joined', 'line': 'site-ruled'}.get(join, '')
+            elif edge != 'straight' and (color or fill):
+                # The band of one colour draws the edge, over the other one.
+                over, under = (w, before) if color else (before, w)
+                side, room = ('up', 'bottom') if color else ('down', 'top')
+                over['rhythm'] += f' site-edge-{side} site-edge-{edge}'
+                under['rhythm'] += f' site-room-{room}'
+        before, fill = w, color
+
+
 def _field(row: Dict[str, Any], name: str, where: str) -> Any:
     """A field of a row: `title`, or `publisher.name` as a key or as a nested record."""
     if name in row:
@@ -592,11 +649,9 @@ class Site:
                  viewer: Optional[Callable[[], Optional[Dict[str, Any]]]] = None,
                  login: bool = False,
                  ask: Optional[Callable[[str, Dict[str, Any]], Any]] = None,
-                 themes: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None,
-                 frames: Optional[Dict[str, Dict[str, str]]] = None) -> None:
+                 themes: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None) -> None:
         self.root = root
-        self.themes = themes        # the defaults each theme gives the widgets, by theme
-        self.frames = frames or {}  # what each theme chooses for the frame, by theme
+        self.themes = themes        # by name, what each chooses: defaults, frame, rhythm
         self._theme = ''
         self.widgets = widgets
         self.base = base
@@ -696,7 +751,11 @@ class Site:
 
     def validator(self) -> 'Validator':
         return Validator(self.widgets, self.icons, self.image, self.rows, self.allows,
-                         (self.themes or {}).get(self._theme))
+                         self.chosen('defaults'))
+
+    def chosen(self, what: str) -> Dict[str, Any]:
+        """What the theme of the page chooses for its `defaults`, `frame` or `rhythm`."""
+        return (self.themes or {}).get(self._theme, {}).get(what) or {}
 
     def rows(self, spec: Dict[str, Any], where: str) -> List[Dict[str, Any]]:
         """The items of a list property read from its source: `item` filled by each row."""
@@ -784,6 +843,7 @@ class Site:
         page = validator.page(raw)
         if validator.errors:
             raise SiteError(f"page '{name or 'index'}':\n  " + '\n  '.join(validator.errors))
+        rhythm(raw.get('content'), page['content'], self.chosen('rhythm'), self.widgets, self.allows)
         return page, validator.warnings
 
     def allows(self, access: Optional[str]) -> bool:
@@ -857,7 +917,7 @@ class Site:
             loaded = self.env.get_template(template)
         except TemplateNotFound:
             raise SiteError(f"page '{name or 'index'}': frame '{frame}' has no template {template}")
-        chosen = self.frames.get(self._theme, {})
+        chosen = self.chosen('frame')
         choices = {n: chosen.get(n, prop.default) for n, prop in FRAME.items()}
         return loaded.render(
             site=site, page=page, theme=self._theme, frame=choices,

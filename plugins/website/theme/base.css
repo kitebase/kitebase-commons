@@ -24,14 +24,15 @@ site-tabs:defined .site-tabheading { display: none; }
 site-carousel:defined .site-carousel-track { scrollbar-width: none; }
 site-carousel:defined .site-carousel-track::-webkit-scrollbar { display: none; }
 
-/* The gallery and the list: their own number of columns from md up. */
-@media (min-width: 48rem) {
+/* The gallery and the list: their own number of columns where there is room
+   for them, which is the room of the band or cell that holds them. */
+@container (width >= 40rem) {
   .site-gallery, .site-list { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
 }
 
-/* The bento: the cells stack on a narrow screen and take their spans from md up. */
+/* The bento: the cells stack where it is narrow and take their spans where it is not. */
 .site-bento { display: grid; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 48rem) {
+@container (width >= 40rem) {
   .site-bento { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
   .site-bento > * { grid-column: span var(--span); grid-row: span var(--rows); }
 }
@@ -59,3 +60,20 @@ site-carousel:defined .site-carousel-track::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: reduce) { .site-menu { transition: none; } }
 /* An anchor stops below a header that stays, not under it. */
 html:has(.site-header-sticky) { scroll-padding-top: 6rem; }
+
+/* The rhythm: how a band is tied to the one before it. An edge is drawn by the
+   band of one colour over its neighbour, which makes room for it with a border:
+   its padding stays the one it chose. The edge goes 2px into its own band, or a
+   hairline would show between the two. */
+:root { --edge: clamp(1.25rem, 4vw, 3.5rem); }
+.site-joined { padding-top: 0; }
+.site-ruled, .site-edge-up, .site-edge-down { position: relative; }
+.site-ruled::before { content: ""; position: absolute; top: 0; left: 50%; width: min(100% - 2rem, var(--container-page)); translate: -50% 0; border-top: 1px solid var(--color-border); }
+.site-room-top, .site-room-bottom { background-origin: border-box; border: 0 solid transparent; }
+.site-room-top { border-top-width: var(--edge); }
+.site-room-bottom { border-bottom-width: var(--edge); }
+.site-edge-up::before, .site-edge-down::after { content: ""; position: absolute; z-index: 1; left: 0; width: 100%; height: calc(var(--edge) + 2px); background: inherit; pointer-events: none; }
+.site-edge-up::before { bottom: calc(100% - 2px); }
+.site-edge-down::after { top: calc(100% - 2px); rotate: 180deg; }
+.site-edge-slant::before, .site-edge-slant::after { clip-path: polygon(0 calc(100% - 2px), 100% 0, 100% 100%, 0 100%); }
+.site-edge-wave::before, .site-edge-wave::after { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 60' preserveAspectRatio='none'%3E%3Cpath d='M0 30C200 70 400 70 600 30S1000-10 1200 30V60H0Z'/%3E%3C/svg%3E") 0 0 / 100% calc(100% - 2px) no-repeat, linear-gradient(#000 0 0) 0 100% / 100% 3px no-repeat; }

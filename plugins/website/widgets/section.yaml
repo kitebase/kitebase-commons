@@ -1,5 +1,6 @@
 name: Section
 category: layout
+band: solid
 description: >-
   A full-width band with its content centered: the background bleeds to the
   edges, the content stays in a readable container.

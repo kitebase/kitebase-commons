@@ -1,5 +1,6 @@
 name: Hero
 category: content
+band: filled
 description: The opening band, with a background image, a title, a subtitle and a call to action.
 properties:
   - {name: title, type: text}

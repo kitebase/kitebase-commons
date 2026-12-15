@@ -10,8 +10,8 @@ properties:
     default: one
     options:
       one: w-full
-      two: w-full md:w-[calc((100%-1rem)/2)]
-      three: w-full md:w-[calc((100%-2rem)/3)]
+      two: w-full @min-[40rem]:w-[calc((100%-1rem)/2)]
+      three: w-full @min-[40rem]:w-[calc((100%-2rem)/3)]
   - name: items
     type: list
     description: The slides

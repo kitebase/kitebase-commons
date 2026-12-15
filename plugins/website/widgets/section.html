@@ -1,6 +1,6 @@
-<section class="w-full {{ v.tone }} {{ v.space }}{% if w.image %} site-image{% if w.parallax %} bg-fixed{% endif %}{% endif %}"
+<section class="w-full {{ v.tone }} {{ v.space }} {{ w.get('rhythm', '') }}{% if w.image %} site-image{% if w.parallax %} bg-fixed{% endif %}{% endif %}"
   {%- if w.image %} style="--image: url('{{ w.image }}');"{% endif %}{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
-  <div class="{{ v.width }}">
+  <div class="@container {{ v.width }}">
     {{ render(w.content) }}
   </div>
 </section>

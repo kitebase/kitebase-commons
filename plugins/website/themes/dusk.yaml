@@ -9,3 +9,4 @@ depth: strong
 veil: 0.6
 width: wide
 frame: {header: overlay, nav: pills, footer: columns, footer_tone: muted}
+rhythm: {alternate: [surface, muted], edge: slant}

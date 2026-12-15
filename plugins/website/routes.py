@@ -97,8 +97,8 @@ def site_of(app: Any, api: str = '') -> Site:
                     dict(plugin_folders(app, 'templates')), api,
                     [folder for _, folder in reversed(plugin_folders(app, 'pages'))],
                     allowed, viewer, bool(opts['login']), ask,
-                    {name: theme.defaults for name, theme in themes.items()},
-                    {name: theme.frame for name, theme in themes.items()})
+                    {name: {'defaults': theme.defaults, 'frame': theme.frame, 'rhythm': theme.rhythm}
+                     for name, theme in themes.items()})
         _SITES[id(app)] = site
     return site
 
