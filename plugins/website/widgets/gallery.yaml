@@ -5,7 +5,7 @@ description: >-
   the script each image is a link to itself. The images may come from a
   source, `images: {from: ..., item: {src: "{url}"}}`.
 properties:
-  - {name: columns, type: number, default: 3, description: Columns from md up; two on a phone}
+  - {name: columns, type: number, default: 3, description: Columns where there is room; two where it is narrow}
   - name: ratio
     type: select
     description: The proportion of the thumbnails, cropped to fill it

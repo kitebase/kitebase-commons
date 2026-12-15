@@ -6,7 +6,7 @@ description: >-
 properties:
   - name: per_view
     type: select
-    description: Slides in view from md up; one on a phone
+    description: Slides in view where there is room; one where it is narrow
     default: one
     options:
       one: w-full

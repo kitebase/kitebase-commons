@@ -1,0 +1,221 @@
+# website
+
+Pages for the people a service is for, public or after a login, with the data
+of the application in them, read under its own permissions. A page is a tree of
+widgets in YAML, rendered by the server.
+
+```yaml
+# site/pages/index.yaml
+title: Town library
+content:
+  - type: hero
+    title: Town library
+    image: /_assets/front.jpg
+    cta: {label: Events, href: /events}
+  - type: section
+    content:
+      - type: list
+        query: {table: Book, select: [id, title, cover], order_by: [title]}
+        variants: {cover: thumb}
+        item: {type: card, image: "{cover}", title: "{title}", href: "/books/{id}"}
+        columns: 3
+        page_size: 6
+```
+
+## Setting it up
+
+```yaml
+# config.yaml of the application
+website:
+  base: /site        # where the site is mounted; '' at the root, with no client there
+  folder: site       # relative to config.yaml
+```
+
+```
+site/
+  site.yaml          title, theme, lang, nav, footer, footer_links, aside
+  pages/             one file per page
+  particles/         pieces shared by the pages
+  assets/            files served as they are, under /_assets/
+  widgets/ themes/ templates/ icons/ theme.css     optional, the site's own
+```
+
+The menu, in `site.yaml`: an item is `{label, href}` or `{label, children}`;
+`footer_links` is written the same way.
+
+**The CSS** holds the classes of every widget of the application, so it is the
+application that compiles it, with the `tailwindcss` program (the standalone
+binary is enough; `KITEBASE_TAILWIND` names one that is not on the PATH):
+
+```python
+from website.css import build_css
+
+build_css(app)        # writes <folder>/assets/site.css
+```
+
+A page is read at every request. Widget schemas and themes are read when the
+server starts; a new class or a changed theme also wants the CSS compiled.
+
+## A page
+
+| key | |
+|---|---|
+| `title`, `description`, `lang` | the head of the page |
+| `content`, `aside` | widgets, and those beside them; `aside: []` drops the site's |
+| `extends` | a page this one starts from: mappings merge, lists are replaced |
+| `theme` | another theme for this page |
+| `frame` | `landing` is drawn by `_page_landing.html` |
+| `access` | who may see it |
+| `record` | the record the page shows |
+
+`include: cta` puts a particle where it stands, `with:` merges over it;
+`disabled: true` leaves a widget out. `id:` on a widget is the target of
+`href: "/about#hours"`.
+
+`pages/books/[id].yaml` answers `books/42`, with `{path.id}` = 42. Its `record:`
+is a source, whose first row fills `{record.title}`; no row is a 404.
+
+A mistake in a page is an error that names the field; a variant or a property
+that does not exist is a warning in the log, and the page goes on without it.
+
+## The widgets
+
+`type: catalog` on a page draws them all, with their properties and an example,
+from their schemas. Layout: `section`, `bento`, `panel`, `backdrop`, `tabs`.
+Content: `hero`, `richtext`, `card`, `cite`, `image`, `gallery`, `video`,
+`carousel`, `accordion`, `list`. And `login`.
+
+Markdown takes no HTML: a text may come from whoever writes in the admin.
+
+### Writing one
+
+Two files in the `widgets/` folder of any plugin, or of the site:
+
+```yaml
+# notice.yaml
+name: Notice
+category: content
+description: A line that asks to be read.
+properties:
+  - {name: text, type: markdown, required: true}
+  - {use: tone, default: accent}        # shared, from _properties.yaml
+  - name: size
+    type: select
+    default: normal
+    options: {normal: p-4, large: p-8}  # what the template finds in v.size
+example: {type: notice, text: "Closed on **Monday**."}
+```
+
+```html
+<!-- notice.html -->
+<div class="rounded-soft {{ v.tone }} {{ v.size }}">{{ md(w.text) }}</div>
+```
+
+A template gets `w`, the checked values, and `v`, what its variants map to; with
+`md()`, `url()`, `icon()`, `render()` for the children and `compose()` to build
+on another widget. `notice.js` beside them is loaded by the pages that use it:
+the HTML has to read without it. A schema may also say `endpoint:`, asked with
+the properties of the widget, whose answer is `d`; `band: solid` or `filled`,
+when the widget fills the width of the page, with `w.rhythm` among its classes;
+`viewer: true`, when what it shows depends on who is looking.
+
+**A widget names roles, never a look**: `role-heading`, `bg-surface`,
+`shadow-raised`, `rounded-soft`. `style=` only carries a value into a CSS
+variable. Pages have neither `class` nor `style`: a look that is missing is a
+token, a variant or a widget.
+
+## The data
+
+A source is `query:`, in the syntax of the querybuilder (with `variants:` for its
+images), or `endpoint:` with `params:`. It goes through the dispatcher as whoever
+is looking: the roles and the record rules are those of the application.
+
+`list` draws a widget for each row. Any property may come from a source:
+
+```yaml
+- type: gallery
+  images:
+    from: {endpoint: dms_documents, params: {container: site, tag: Events, kind: file}}
+    item: {src: "{url}", caption: "{title}"}
+- type: card
+  image: {from: {...}, item: "{url}"}       # the first row; with none, not written
+```
+
+What the visitor may not read shows as empty, with a line in the log. A visitor
+who has not logged in holds the role `website.visitor`, which grants nothing
+until the application redeclares it in its `acl.yaml`:
+
+```yaml
+roles:
+  website.visitor:
+    label: Site visitor
+    client: false
+    grants: [Book.read]
+```
+
+## Logging in
+
+```yaml
+website:
+  login:
+    table: Member              # the people of the site, not the staff
+    prefix: member             # they read as member:<username>
+    roles: [shop.member]
+    context: {member_id: id}   # columns the record rules may need
+    days: 14
+    secure: true               # behind HTTPS
+```
+
+The browser keeps a signed cookie, never a token for the API, and the row is read
+again at every request. `username_field`, `password_field` and `active_field`
+name other columns. The page `login` comes with the plugin.
+
+`access:` on a page, a widget or an item of the menu is a permission
+(`Loan.read`), `$user` or `$anonymous`. A page refused to a visitor asks to log
+in; refused to a member, it does not exist.
+
+Nothing limits the attempts at a password yet: put a limit in the proxy.
+
+## Themes
+
+`theme: gazette` in `site.yaml`, or on a page. A theme is a file in the `themes/`
+folder of a plugin or of the site, whose own come first:
+
+```yaml
+# site/themes/mine.yaml
+extends: default
+brand: "#0f766e"
+fonts: {body: humanist, display: slab}
+shape: soft            # sharp | soft | round
+depth: flat            # flat | soft | strong
+density: airy          # compact | normal | airy
+width: normal          # narrow | normal | wide | full
+frame: {header: side, header_tone: muted}
+rhythm: {alternate: [surface, muted], join: merge, edge: wave}
+defaults: {hero: {align: left}}
+```
+
+Palette, sizes, spaces, corners and shadows are computed from these; a text too
+close to its background is a warning when the CSS is compiled. Every key is
+listed at the top of `themes.py`, the choices of the frame in
+`templates/_frame.yaml`.
+
+- `frame`: where the header stays (`top`, `sticky`, `overlay` on the image of the
+  hero, `side`), how the menu looks and opens on a phone, the footer;
+- `rhythm`: the tones that follow one another, what happens between two bands of
+  one tone (`merge`, `space`, `line`) and where the tone changes (`straight`,
+  `slant`, `wave`);
+- `defaults`: the variant a widget takes when the page names none.
+
+The fonts are those on the reader's machine. Another one is an `@font-face` in
+the site's `theme.css`, and its name under `fonts:`.
+
+A site that wants another structure writes its `templates/_page.html`, which can
+extend `website/_page.html` and rewrite the blocks `head`, `header`, `main` and
+`footer`.
+
+## Tests
+
+```bash
+(cd commons/demo && uv run pytest ../plugins/website/tests)
+```

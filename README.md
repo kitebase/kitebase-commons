@@ -35,6 +35,7 @@ plugins/            the shared root: one directory per subject, each a plugin
   projects/           projects and their tasks on the project's own stages
   dms/                documents across the filesystem, indexed in the database
   dms_partners/       the documents of a partner
+  website/            pages with the application's data, for the people it serves
   office/             users, printing, mail and the tables browser, together
 demo/               reference app: the office plugins together
 documents/          the document archive (dms) on its own

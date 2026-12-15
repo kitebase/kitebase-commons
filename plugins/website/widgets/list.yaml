@@ -16,6 +16,6 @@ properties:
     required: true
     description: "The widget of each row; {field} in its texts takes the value of the row, as in {type: card, title: \"{title}\"}"
   - {name: page_size, type: number, default: 0, description: Rows per page; 0 shows them all}
-  - {name: columns, type: number, default: 1, description: Columns from md up; one on a phone}
+  - {name: columns, type: number, default: 1, description: Columns where there is room; one where it is narrow}
   - {use: gap}
   - {name: empty, type: text, default: Nothing to show yet., description: What shows when there is no row}
