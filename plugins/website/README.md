@@ -117,7 +117,8 @@ on another widget. `notice.js` beside them is loaded by the pages that use it:
 the HTML has to read without it. A schema may also say `endpoint:`, asked with
 the properties of the widget, whose answer is `d`; `band: solid` or `filled`,
 when the widget fills the width of the page, with `w.rhythm` among its classes;
-`viewer: true`, when what it shows depends on who is looking.
+`viewer: true`, when what it shows depends on who is looking, which an export
+leaves out.
 
 **A widget names roles, never a look**: `role-heading`, `bg-surface`,
 `shadow-raised`, `rounded-soft`. `style=` only carries a value into a CSS
@@ -213,6 +214,32 @@ the site's `theme.css`, and its name under `fonts:`.
 A site that wants another structure writes its `templates/_page.html`, which can
 extend `website/_page.html` and rewrite the blocks `head`, `header`, `main` and
 `footer`.
+
+## Exporting it
+
+The site as a folder of files, for any static host:
+
+```python
+from website.export import export_site
+
+print(export_site(app, 'public'))                  # at the root of a domain
+print(export_site(app, 'public', base='/library'))  # under a path
+```
+
+It draws every page of `pages/` as the visitor sees it and follows their links, so
+the page of each record and the further pages of a list come by themselves. `about`
+is `about/index.html`, the second page of a list `page/2/`, or `<id>/2/` for a list
+with an `id`. Images are copied in the size they are shown, under a name that holds
+a hash of their content. A page called `404` is what the host answers with when
+there is no file.
+
+Left out: the pages the visitor may not see, the login, the widgets with
+`viewer: true`, what says `access: $user` or `$anonymous`. The report names the
+pages left out and the links that lead nowhere.
+
+Run it again after a change: only the files that differ are written, the ones no
+longer needed are removed, and what you put beside them (a `CNAME`) stays. It wants
+a new folder, or one it wrote. A page with a mistake stops it before it writes.
 
 ## Tests
 

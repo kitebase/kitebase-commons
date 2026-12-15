@@ -1,5 +1,6 @@
 name: Login
 category: forms
+viewer: true
 description: >-
   The form that logs a member in: username and password, posted to the site,
   which keeps a signed cookie. After logging in the browser goes back to the

@@ -78,6 +78,24 @@ def themes_of(app: Any) -> Dict[str, Theme]:
     return load_themes([f for f in folders if f.is_dir()], load_widgets(widget_folders(app)))
 
 
+def build_site(app: Any, base: str, api: str, static: bool = False) -> Site:
+    """The site of this application mounted at `base`, with the API at `api`."""
+    opts = options(app)
+    own = opts['folder']
+
+    def folders(name: str) -> List[Path]:
+        """Those of the plugins, the site's own before them."""
+        found = [own / name] + [folder for _, folder in reversed(plugin_folders(app, name))]
+        return [f for f in found if f.is_dir()]
+
+    return Site(own, load_widgets(widget_folders(app)), folders('templates'), base,
+                folders('icons'), fetch, dict(plugin_folders(app, 'templates')), api,
+                [folder for _, folder in reversed(plugin_folders(app, 'pages'))],
+                allowed, viewer, bool(opts['login']) and not static, ask,
+                {name: {'defaults': theme.defaults, 'frame': theme.frame, 'rhythm': theme.rhythm}
+                 for name, theme in themes_of(app).items()}, static)
+
+
 _SITES: Dict[int, Site] = {}
 
 
@@ -86,20 +104,7 @@ def site_of(app: Any, api: str = '') -> Site:
     `api` is where the API is mounted, as the request says."""
     site = _SITES.get(id(app))
     if site is None:
-        opts = options(app)
-        templates = [opts['folder'] / 'templates'] + \
-            [folder for _, folder in reversed(plugin_folders(app, 'templates'))]
-        icons = [opts['folder'] / 'icons'] + [folder for _, folder in reversed(plugin_folders(app, 'icons'))]
-        themes = themes_of(app)
-        site = Site(opts['folder'], load_widgets(widget_folders(app)),
-                    [t for t in templates if t.is_dir()], opts['base'] or '',
-                    [i for i in icons if i.is_dir()], fetch,
-                    dict(plugin_folders(app, 'templates')), api,
-                    [folder for _, folder in reversed(plugin_folders(app, 'pages'))],
-                    allowed, viewer, bool(opts['login']), ask,
-                    {name: {'defaults': theme.defaults, 'frame': theme.frame, 'rhythm': theme.rhythm}
-                     for name, theme in themes.items()})
-        _SITES[id(app)] = site
+        site = _SITES[id(app)] = build_site(app, options(app)['base'] or '', api)
     return site
 
 

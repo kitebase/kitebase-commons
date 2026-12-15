@@ -69,7 +69,7 @@ when one colour fills it and `filled` otherwise, and puts `w.rhythm` among the
 classes of its root: the rhythm of the theme ties it to its neighbours.
 
 A widget whose output depends on who is looking says `viewer: true` in its
-schema: a page that holds one cannot be cached or exported as it is.
+schema: an export leaves it out.
 
 This module knows no application: `Site` gets the folders it reads and the
 function that reads data, which is what lets it be tested on its own.
@@ -271,6 +271,15 @@ class Loader:
         self.pages = root / 'pages'
         self.particles = root / 'particles'
         self.more = list(more or [])     # the pages plugins bring (login), after the site's
+
+    def names(self) -> List[str]:
+        """The pages of the site with a name of their own: neither a base nor a `[parameter]`."""
+        found = []
+        for path in sorted(self.pages.rglob('*.yaml')):
+            parts = path.relative_to(self.pages).with_suffix('').parts
+            if all(NAME.match(p) for p in parts):
+                found.append('/'.join(parts[:-1] if parts[-1] == 'index' else parts))
+        return found
 
     def file(self, name: str, base: bool = False) -> Path:
         """pages/<name>.yaml or pages/<name>/index.yaml. A segment starting with
@@ -636,6 +645,9 @@ class Site:
     in (None for the anonymous visitor), `login` whether the site has a login.
     `pages` are the folders of the pages plugins bring, after the site's own.
 
+    `static` is a site drawn into files (export.py), where nobody is looking: what
+    depends on the viewer is not drawn, and two lists turn their pages each alone.
+
     `base` is where the site is mounted ('/site', '' at the root): the links of
     the pages are written relative to the site and joined to it here. `api` is
     where the API is mounted ('/kitebase'), which the media files hang from.
@@ -649,9 +661,11 @@ class Site:
                  viewer: Optional[Callable[[], Optional[Dict[str, Any]]]] = None,
                  login: bool = False,
                  ask: Optional[Callable[[str, Dict[str, Any]], Any]] = None,
-                 themes: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None) -> None:
+                 themes: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None,
+                 static: bool = False) -> None:
         self.root = root
         self.themes = themes        # by name, what each chooses: defaults, frame, rhythm
+        self.static = static
         self._theme = ''
         self.widgets = widgets
         self.base = base
@@ -780,7 +794,7 @@ class Site:
 
     def here(self, key: str, page: int, anchor: Optional[str] = None) -> str:
         """This page with `key` at `page` in its query, the other parameters kept."""
-        params = {k: v for k, v in self._params.items() if k != key}
+        params = {} if self.static else {k: v for k, v in self._params.items() if k != key}
         if page > 1:
             params[key] = str(page)
         query = urlencode(sorted(params.items()))
@@ -856,6 +870,8 @@ class Site:
         """Whether the current viewer may see what says `access:`; nothing said is everyone."""
         if not access:
             return True
+        if self.static and access in ('$user', '$anonymous'):
+            return False
         if self.allowed is None:
             return access == '$anonymous'
         return self.allowed(access)
@@ -883,6 +899,10 @@ class Site:
             if not self.allows(w.get('access')):
                 continue
             spec = self.widgets[w['type']]
+            if self.static and spec.viewer:
+                log.warning("website: page '%s': '%s' depends on who is looking, left out",
+                            self._name or 'index', spec.type)
+                continue
             self._used.add(spec.type)
             template = self.env.get_template(f"widget:{w['type']}")
             parts.append(template.render(w=w, v=self.variants(spec, w), d=self.data(spec, w),
