@@ -157,7 +157,7 @@ def framed(tmp_path):
 
 
 def header_of(html: str) -> str:
-    return re.search(r'<header class="([^"]*)"', html).group(1)
+    return re.search(r'<header(?: data-site-header)? class="([^"]*)"', html).group(1)
 
 
 def test_a_theme_chooses_the_frame_and_a_wrong_choice_is_named(load):
@@ -241,3 +241,24 @@ def test_a_wrong_rhythm_is_named(load):
     theme = load({'t': {'rhythm': {'alternate': ['pink'], 'edge': 'zigzag', 'join': 'line', 'beat': 1}}})['t']
     assert theme.rhythm == {'join': 'line'}
     assert all(f'rhythm.{k}:' in '\n'.join(theme.warnings) for k in ('alternate', 'edge', 'beat'))
+
+
+# ── What follows the scroll ──────────────────────────────────────────────────
+
+def test_the_script_of_the_header_is_there_only_where_it_does_something(framed):
+    hero = {'type': 'hero', 'title': 'a', 'image': '/a.jpg'}
+    assert '_frame.js' not in framed({}, [hero], nav=[{'label': 'Events', 'href': '/events'}])
+    assert '_frame.js' in framed({'header': 'overlay'}, [hero])
+    assert '_frame.js' in framed({}, [], nav=[{'label': 'Us', 'href': '/#us'}])
+
+
+def test_a_menu_at_the_side_opens_the_group_of_the_page(framed):
+    nav = [{'label': 'Here', 'children': [{'label': 'Us', 'href': '/#us'}]},
+           {'label': 'There', 'children': [{'label': 'Events', 'href': '/events'}]}]
+    assert framed({'header': 'side'}, [], nav=nav).count('<details class="site-nav" open>') == 1
+    assert '<details class="site-nav" open>' not in framed({}, [], nav=nav)
+
+
+def test_a_hero_may_fill_the_screen(framed):
+    assert 'min-h-svh' in framed({}, [{'type': 'hero', 'size': 'screen'}])
+    assert 'min-h-svh' not in framed({}, [{'type': 'hero'}])

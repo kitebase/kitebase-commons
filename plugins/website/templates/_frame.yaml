@@ -5,7 +5,8 @@
   type: select
   description: >-
     Where the header stays. `overlay` lies on the image of the hero a page opens
-    with, and is `top` on a page that opens otherwise; `side` is a column on a
+    with, takes its own fill as the page scrolls, and is `sticky` on a page that
+    opens otherwise; `side` is a column on a
     wide screen.
   default: sticky
   options: [top, sticky, overlay, side]
@@ -23,9 +24,9 @@
   description: How the items of the menu look, and the one of the current page
   default: plain
   options:
-    plain: rounded-soft hover:bg-current/10 aria-[current=page]:bg-current/10
-    underline: border-b-2 border-transparent hover:border-current/40 aria-[current=page]:border-current
-    pills: rounded-control hover:bg-current/10 aria-[current=page]:bg-primary aria-[current=page]:text-on-primary
+    plain: rounded-soft hover:bg-current/10 aria-[current]:bg-current/10
+    underline: border-b-2 border-transparent hover:border-current/40 aria-[current]:border-current
+    pills: rounded-control hover:bg-current/10 aria-[current]:bg-primary aria-[current]:text-on-primary
 - name: nav_mobile
   type: select
   description: How the menu opens on a narrow screen, from the side or from the top

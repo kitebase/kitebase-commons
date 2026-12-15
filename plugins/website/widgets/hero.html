@@ -1,4 +1,4 @@
-<header class="relative flex min-h-(--height) flex-col justify-center px-4 {{ 'site-image-veiled text-on-image' if w.image else v.tone }} {{ w.get('rhythm', '') }}"
+<header class="relative flex {{ v.size }} flex-col justify-center px-4 {{ 'site-image-veiled text-on-image' if w.image else v.tone }} {{ w.get('rhythm', '') }}"
   style="--height: {{ w.height }}px;{% if w.image %} --image: url('{{ w.image }}');{% endif %}"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
   <div class="mx-auto flex w-full max-w-wide flex-col {{ v.align }}">
   <div class="max-w-3xl">

@@ -1,16 +1,20 @@
 {# The menu is one list: in the header on a wide screen, a popover its button opens
-   on a narrow one, which needs no script. #}
+   on a narrow one, which needs no script. `_frame.js` adds what follows the scroll. #}
 {% set first = page.content[0] if page.content else none %}
 {% set side = frame.header == 'side' %}
 {% set over = frame.header == 'overlay' and first and first.type == 'hero' and first.image and allows(first.get('access')) %}
+{% set live = over or '#' in site.get('nav') | string %}
 {% macro link(item) %}
 <a href="{{ url(item.href) }}"{% if here(item.href) %} aria-current="page"{% endif %} class="block px-3 py-2 {{ look.nav }}">{{ item.label }}</a>
 {% endmacro %}
-<header class="
-  {%- if over %}absolute inset-x-0 top-0 z-10 text-on-image
-  {%- else %}{{ look.header_tone }} border-b border-current/15
+{% if live %}
+<script type="module" src="{{ url('_widgets/_frame.js') }}"></script>
+{% endif %}
+<header{% if live %} data-site-header{% endif %} class="{{ look.header_tone }} border-b border-current/15
+  {%- if over %} site-header-over absolute inset-x-0 top-0 z-10
+  {%- else %}
     {%- if side %} site-header-sticky sticky top-0 z-10 lg:h-dvh lg:w-64 lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-b-0
-    {%- elif frame.header == 'sticky' %} site-header-sticky sticky top-0 z-10{% endif %}
+    {%- elif frame.header != 'top' %} site-header-sticky sticky top-0 z-10{% endif %}
   {%- endif %}">
   <div class="flex items-center justify-between px-4 py-3 {{ 'lg:h-full lg:flex-col lg:items-stretch lg:justify-start lg:gap-6 lg:py-8' if side else 'mx-auto max-w-wide ' ~ look.header_align }}">
     <a href="{{ url('') }}" class="role-heading{{ ' lg:px-3 lg:text-xl' if side else ' lg:text-2xl' if frame.header_align == 'center' }}">{{ site.get('title', '') }}</a>
@@ -24,7 +28,7 @@
         {% for item in site.get('nav') or [] if allows(item.get('access')) %}
         <li class="relative">
           {% if item.get('children') %}
-          <details class="site-nav">
+          <details class="site-nav"{% if side and item.children | selectattr('href', 'here') | list %} open{% endif %}>
             <summary class="flex cursor-pointer list-none items-center justify-between gap-1 px-3 py-2 {{ look.nav }}">{{ item.label }}{{ icon('down', 'size-4') }}</summary>
             <ul class="pl-4 {{ '' if side else 'lg:absolute lg:right-0 lg:z-10 lg:mt-1 lg:min-w-48 lg:rounded-soft lg:border lg:border-border lg:bg-surface lg:p-1 lg:text-fg lg:shadow-lifted' }}">
               {% for child in item.children if allows(child.get('access')) %}

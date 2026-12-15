@@ -697,7 +697,9 @@ class Site:
                                 compose=self.compose, uid=self.uid, catalog=self.catalog,
                                 listing=self.listing, allows=self.allows, viewer=self.viewer,
                                 login=login, param=lambda name: self._params.get(name),
-                                here=lambda href: self.url(href) == self.url(self._name))
+                                here=self.here_is)
+        # The links to this page, the ones to a section of it included.
+        self.env.tests['here'] = lambda href: self.here_is(str(href).split('#')[0])
 
     def _widget_template(self, name: str) -> Optional[Tuple[str, str, Callable[[], bool]]]:
         if not name.startswith('widget:'):
@@ -729,6 +731,10 @@ class Site:
 
     def md(self, text: Optional[str]) -> Markup:
         return Markup(self.markdown.render(text or ''))
+
+    def here_is(self, href: Optional[str]) -> bool:
+        """Whether a link leads to the page being drawn."""
+        return self.url(href) == self.url(self._name)
 
     def icon(self, name: Optional[str], cls: str = '') -> Markup:
         """The SVG of an icon, inline so it takes the colour of the text around it."""
@@ -893,7 +899,10 @@ class Site:
         return self.ask(spec.endpoint, params)
 
     def script(self, kind: str) -> Optional[Path]:
-        """The script of a widget type, served at `_widgets/<type>.js`."""
+        """The script of a widget type, served at `_widgets/<type>.js`; `_frame` is the
+        one of the header."""
+        if kind == '_frame':
+            return Path(__file__).parent / 'templates/_frame.js'
         spec = self.widgets.get(kind)
         return spec.script if spec else None
 

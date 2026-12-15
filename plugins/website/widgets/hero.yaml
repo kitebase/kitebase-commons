@@ -6,6 +6,13 @@ properties:
   - {name: title, type: text}
   - {name: subtitle, type: text}
   - {name: image, type: image, description: The background image; without one the tone paints the band}
+  - name: size
+    type: select
+    description: How tall the band is, its height or the whole screen
+    default: height
+    options:
+      height: min-h-(--height)
+      screen: min-h-svh
   - {name: height, type: number, default: 420, description: Minimum height in pixels}
   - name: tone
     type: select

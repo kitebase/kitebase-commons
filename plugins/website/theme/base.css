@@ -59,7 +59,14 @@ site-carousel:defined .site-carousel-track::-webkit-scrollbar { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .site-menu { transition: none; } }
 /* An anchor stops below a header that stays, not under it. */
-html:has(.site-header-sticky) { scroll-padding-top: 6rem; }
+html:has(.site-header-sticky), html:has(.site-header-over[data-live]) { scroll-padding-top: 6rem; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+/* A header over an image has the fill of its tone only once the page scrolls,
+   which the script says; without it, it stays where the image is. */
+.site-header-over { transition: background-color 0.2s, color 0.2s; }
+.site-header-over[data-live] { position: fixed; }
+.site-header-over:not([data-scrolled]) { background: transparent; color: var(--color-on-image); border-color: transparent; }
 
 /* The rhythm: how a band is tied to the one before it. An edge is drawn by the
    band of one colour over its neighbour, which makes room for it with a border:
