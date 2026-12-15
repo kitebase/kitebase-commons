@@ -90,13 +90,15 @@ def site_of(app: Any, api: str = '') -> Site:
         templates = [opts['folder'] / 'templates'] + \
             [folder for _, folder in reversed(plugin_folders(app, 'templates'))]
         icons = [opts['folder'] / 'icons'] + [folder for _, folder in reversed(plugin_folders(app, 'icons'))]
+        themes = themes_of(app)
         site = Site(opts['folder'], load_widgets(widget_folders(app)),
                     [t for t in templates if t.is_dir()], opts['base'] or '',
                     [i for i in icons if i.is_dir()], fetch,
                     dict(plugin_folders(app, 'templates')), api,
                     [folder for _, folder in reversed(plugin_folders(app, 'pages'))],
                     allowed, viewer, bool(opts['login']), ask,
-                    {name: theme.defaults for name, theme in themes_of(app).items()})
+                    {name: theme.defaults for name, theme in themes.items()},
+                    {name: theme.frame for name, theme in themes.items()})
         _SITES[id(app)] = site
     return site
 

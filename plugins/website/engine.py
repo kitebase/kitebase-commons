@@ -52,7 +52,8 @@ asks to log in; refused to someone logged in, it is not there.
 
 How the widgets look is the theme's (themes.py), named by `theme:` on the site
 or on a page: the tokens behind their classes, and the variant a widget takes
-when the page names none. A page chooses among variants and writes no style:
+when the page names none, and the frame: where the header stays, how the menu
+looks and opens, the footer (`templates/_frame.yaml`). A page chooses among variants and writes no style:
 a look that is missing is a token, a variant or a widget to add. In a template
 `style=` only carries a value into a CSS variable (`--cols`, `--image`).
 
@@ -220,6 +221,14 @@ def load_widgets(folders: List[Tuple[str, Path]]) -> Dict[str, Widget]:
     return widgets
 
 
+def load_frame(folder: Path) -> Dict[str, Prop]:
+    """What a theme may choose for the frame of the page: `templates/_frame.yaml`,
+    written as the properties of a widget."""
+    shared = _read(folder / 'widgets/_properties.yaml', '_properties.yaml')
+    where = 'templates/_frame.yaml'
+    return {p.name: p for p in (_prop(raw, shared, where) for raw in _read(folder / where, where))}
+
+
 # ── Phase 1: load ────────────────────────────────────────────────────────────
 
 def _read(path: Path, what: str) -> Any:
@@ -227,6 +236,9 @@ def _read(path: Path, what: str) -> Any:
         return yaml.safe_load(path.read_text(encoding='utf-8'))
     except yaml.YAMLError as e:
         raise SiteError(f"{what}: {e}") from e
+
+
+FRAME = load_frame(Path(__file__).parent)
 
 
 def _prune(node: Any) -> Any:
@@ -580,9 +592,11 @@ class Site:
                  viewer: Optional[Callable[[], Optional[Dict[str, Any]]]] = None,
                  login: bool = False,
                  ask: Optional[Callable[[str, Dict[str, Any]], Any]] = None,
-                 themes: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None) -> None:
+                 themes: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None,
+                 frames: Optional[Dict[str, Dict[str, str]]] = None) -> None:
         self.root = root
         self.themes = themes        # the defaults each theme gives the widgets, by theme
+        self.frames = frames or {}  # what each theme chooses for the frame, by theme
         self._theme = ''
         self.widgets = widgets
         self.base = base
@@ -627,7 +641,8 @@ class Site:
         self.env.globals.update(url=self.url, md=self.md, icon=self.icon,
                                 compose=self.compose, uid=self.uid, catalog=self.catalog,
                                 listing=self.listing, allows=self.allows, viewer=self.viewer,
-                                login=login, param=lambda name: self._params.get(name))
+                                login=login, param=lambda name: self._params.get(name),
+                                here=lambda href: self.url(href) == self.url(self._name))
 
     def _widget_template(self, name: str) -> Optional[Tuple[str, str, Callable[[], bool]]]:
         if not name.startswith('widget:'):
@@ -842,8 +857,11 @@ class Site:
             loaded = self.env.get_template(template)
         except TemplateNotFound:
             raise SiteError(f"page '{name or 'index'}': frame '{frame}' has no template {template}")
+        chosen = self.frames.get(self._theme, {})
+        choices = {n: chosen.get(n, prop.default) for n, prop in FRAME.items()}
         return loaded.render(
-            site=site, page=page, theme=self._theme,
+            site=site, page=page, theme=self._theme, frame=choices,
+            look={n: FRAME[n].options[c] for n, c in choices.items()},
             lang=page.get('lang') or site.get('lang', 'en'), body=body, aside=aside,
             scripts=scripts)
 

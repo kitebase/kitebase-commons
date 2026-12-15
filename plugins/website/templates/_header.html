@@ -1,33 +1,51 @@
-<header class="sticky top-0 z-10 border-b border-border bg-surface">
-  <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
-    <a href="{{ url('') }}" class="role-heading">{{ site.get('title', '') }}</a>
-    <nav class="role-ui text-sm">
-      <ul class="flex flex-wrap items-center gap-1">
+{# The menu is one list: in the header on a wide screen, a popover its button opens
+   on a narrow one, which needs no script. #}
+{% set first = page.content[0] if page.content else none %}
+{% set side = frame.header == 'side' %}
+{% set over = frame.header == 'overlay' and first and first.type == 'hero' and first.image and allows(first.get('access')) %}
+{% macro link(item) %}
+<a href="{{ url(item.href) }}"{% if here(item.href) %} aria-current="page"{% endif %} class="block px-3 py-2 {{ look.nav }}">{{ item.label }}</a>
+{% endmacro %}
+<header class="
+  {%- if over %}absolute inset-x-0 top-0 z-10 text-on-image
+  {%- else %}{{ look.header_tone }} border-b border-current/15
+    {%- if side %} site-header-sticky sticky top-0 z-10 lg:h-dvh lg:w-64 lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-b-0
+    {%- elif frame.header == 'sticky' %} site-header-sticky sticky top-0 z-10{% endif %}
+  {%- endif %}">
+  <div class="flex items-center justify-between px-4 py-3 {{ 'lg:h-full lg:flex-col lg:items-stretch lg:justify-start lg:gap-6 lg:py-8' if side else 'mx-auto max-w-wide ' ~ look.header_align }}">
+    <a href="{{ url('') }}" class="role-heading{{ ' lg:px-3 lg:text-xl' if side else ' lg:text-2xl' if frame.header_align == 'center' }}">{{ site.get('title', '') }}</a>
+    <button type="button" popovertarget="site-menu" aria-label="Menu" class="-mr-2 rounded-soft p-2 hover:bg-current/10 lg:hidden">{{ icon('menu', 'size-6') }}</button>
+    <nav id="site-menu" popover aria-label="Menu" class="site-menu {{ look.nav_mobile }} {{ look.header_tone }} role-ui text-sm backdrop:bg-veil {{ 'lg:grow' if side }}{{ ' lg:bg-transparent lg:text-inherit' if over }}">
+      <div class="flex items-center justify-between px-4 py-3 lg:hidden">
+        <span class="role-heading text-base">{{ site.get('title', '') }}</span>
+        <button type="button" popovertarget="site-menu" popovertargetaction="hide" aria-label="Close" class="-mr-2 rounded-soft p-2 hover:bg-current/10">{{ icon('close', 'size-6') }}</button>
+      </div>
+      <ul class="flex flex-col gap-1 p-4 pt-0 lg:p-0 {{ 'lg:h-full' if side else 'lg:flex-row lg:flex-wrap lg:items-center' }}">
         {% for item in site.get('nav') or [] if allows(item.get('access')) %}
         <li class="relative">
           {% if item.get('children') %}
           <details class="site-nav">
-            <summary class="cursor-pointer list-none rounded-soft px-3 py-2 hover:bg-surface-muted">{{ item.label }}</summary>
-            <ul class="absolute right-0 mt-1 min-w-48 rounded-soft border border-border bg-surface p-1 shadow-lifted">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-1 px-3 py-2 {{ look.nav }}">{{ item.label }}{{ icon('down', 'size-4') }}</summary>
+            <ul class="pl-4 {{ '' if side else 'lg:absolute lg:right-0 lg:z-10 lg:mt-1 lg:min-w-48 lg:rounded-soft lg:border lg:border-border lg:bg-surface lg:p-1 lg:text-fg lg:shadow-lifted' }}">
               {% for child in item.children if allows(child.get('access')) %}
-              <li><a href="{{ url(child.href) }}" class="block rounded-soft px-3 py-2 hover:bg-surface-muted">{{ child.label }}</a></li>
+              <li>{{ link(child) }}</li>
               {% endfor %}
             </ul>
           </details>
           {% else %}
-          <a href="{{ url(item.href) }}" class="block rounded-soft px-3 py-2 hover:bg-surface-muted">{{ item.label }}</a>
+          {{ link(item) }}
           {% endif %}
         </li>
         {% endfor %}
         {% if login %}
-        <li class="ml-2 flex items-center gap-2 border-l border-border pl-3">
+        <li class="mt-2 flex items-center justify-between gap-2 border-t border-current/15 pt-2 {{ 'lg:mt-auto' if side else 'lg:mt-0 lg:ml-2 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-3' }}">
           {% if viewer() %}
-          <span class="text-muted">{{ viewer().get('name') or viewer().username.split(':', 1)[1] }}</span>
+          <span class="px-3 lg:px-0">{{ viewer().get('name') or viewer().username.split(':', 1)[1] }}</span>
           <form method="post" action="{{ url('_logout') }}">
-            <button class="rounded-soft px-3 py-2 hover:bg-surface-muted">Log out</button>
+            <button class="rounded-soft px-3 py-2 hover:bg-current/10">Log out</button>
           </form>
           {% else %}
-          <a href="{{ url('login') }}" class="block rounded-soft px-3 py-2 hover:bg-surface-muted">Log in</a>
+          {{ link({'href': 'login', 'label': 'Log in'}) }}
           {% endif %}
         </li>
         {% endif %}

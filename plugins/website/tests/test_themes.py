@@ -140,3 +140,54 @@ def test_a_widget_leaves_the_look_to_the_theme(path):
         plain = re.sub(r'\{\{.*?\}\}|\{%.*?%\}', 'x', style)
         for declaration in filter(None, (d.strip(' x') for d in plain.split(';'))):
             assert declaration.startswith('--'), f'{declaration!r}: a decision, not a value'
+
+
+# ── The frame ────────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def framed(tmp_path):
+    """The page `content` drawn with a frame, the menu and the links of a site."""
+    def make(frame: dict, content: list, **site) -> str:
+        (tmp_path / 'pages').mkdir(exist_ok=True)
+        (tmp_path / 'pages/index.yaml').write_text(yaml.safe_dump({'content': content}), encoding='utf-8')
+        (tmp_path / 'site.yaml').write_text(yaml.safe_dump({'title': 'Library', **site}), encoding='utf-8')
+        return Site(tmp_path, WIDGETS, [PLUGIN / 'templates'], icons=[PLUGIN / 'icons'],
+                    frames={'default': frame}).render('')
+    return make
+
+
+def header_of(html: str) -> str:
+    return re.search(r'<header class="([^"]*)"', html).group(1)
+
+
+def test_a_theme_chooses_the_frame_and_a_wrong_choice_is_named(load):
+    found = load({'a': {'frame': {'header': 'side', 'nav': 'pills'}},
+                  'b': {'extends': 'a', 'frame': {'nav': 'neon', 'logo': 'x', 'footer': ['columns']}}})
+    assert found['b'].frame == {'header': 'side', 'nav': 'pills'}
+    said = '\n'.join(found['b'].warnings)
+    assert 'frame.nav:' in said and 'frame.logo:' in said and 'frame.footer:' in said
+
+
+def test_the_header_lies_on_the_hero_only_when_the_page_opens_with_its_image(framed):
+    hero = {'type': 'hero', 'title': 'a', 'image': '/a.jpg'}
+    assert 'absolute' in header_of(framed({'header': 'overlay'}, [hero]))
+    for content in ([], [{'type': 'hero', 'title': 'a'}], [{'type': 'card', 'title': 'a'}, hero],
+                    [{**hero, 'access': 'Loan.read'}]):
+        # White on the page would not be read.
+        assert 'absolute' not in header_of(framed({'header': 'overlay'}, content))
+
+
+def test_the_menu_is_written_once_and_names_the_current_page(framed):
+    html = framed({}, [], nav=[{'label': 'Home', 'href': '/'}, {'label': 'Events', 'href': '/events'}])
+    assert html.count('>Events</a>') == 1
+    assert re.findall(r'aria-current="page"[^>]*>(\w+)', html) == ['Home']
+    assert 'popovertarget="site-menu"' in html and 'id="site-menu" popover' in html
+
+
+@pytest.mark.parametrize('footer', ['minimal', 'columns'])
+def test_no_footer_loses_a_link_nor_shows_a_refused_one(framed, footer):
+    html = framed({'footer': footer}, [], footer_links=[
+        {'label': 'Online', 'children': [{'label': 'Catalog', 'href': '/catalog'},
+                                         {'label': 'Loans', 'href': '/loans', 'access': 'Loan.read'}]},
+        {'label': 'Privacy', 'href': '/privacy'}])
+    assert '>Catalog</a>' in html and '>Privacy</a>' in html and 'Loans' not in html

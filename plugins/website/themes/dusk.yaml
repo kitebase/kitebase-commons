@@ -7,3 +7,5 @@ fonts: {body: sans, display: geometric}
 shape: soft
 depth: strong
 veil: 0.6
+width: wide
+frame: {header: overlay, nav: pills, footer: columns, footer_tone: muted}

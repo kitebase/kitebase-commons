@@ -1,3 +1,40 @@
-<footer class="border-t border-border py-8 text-center role-ui text-sm text-muted">
-  <p>{{ site.get('footer') or site.get('title', '') }}</p>
+{# `footer_links` of site.yaml, written as the menu: a link, or a group with its `children`. #}
+{% set links = site.get('footer_links') or [] %}
+{% macro link(item) %}
+<a href="{{ url(item.href) }}" class="hover:underline">{{ item.label }}</a>
+{% endmacro %}
+<footer class="border-t border-current/15 {{ look.footer_tone }} role-ui text-sm">
+  <div class="mx-auto max-w-wide px-4 {{ 'py-12' if frame.footer == 'columns' and links else 'py-8 text-center' }}">
+    {% if frame.footer == 'columns' and links %}
+    <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+      <p class="role-heading text-base">{{ site.get('title', '') }}</p>
+      {% for group in links if allows(group.get('access')) %}
+      <div>
+        {% if group.get('children') %}
+        <p class="mb-3 role-heading text-base">{{ group.label }}</p>
+        <ul class="space-y-2">
+          {% for item in group.children if allows(item.get('access')) %}
+          <li>{{ link(item) }}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        {{ link(group) }}
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <p class="mt-10 border-t border-current/15 pt-6">{{ site.get('footer') or site.get('title', '') }}</p>
+    {% else %}
+    {% if links %}
+    <ul class="mb-4 flex flex-wrap justify-center gap-x-6 gap-y-2">
+      {% for group in links if allows(group.get('access')) %}
+      {% for item in group.get('children') or [group] if allows(item.get('access')) %}
+      <li>{{ link(item) }}</li>
+      {% endfor %}
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <p>{{ site.get('footer') or site.get('title', '') }}</p>
+    {% endif %}
+  </div>
 </footer>

@@ -19,8 +19,10 @@ which `website-css` compiles with the classes of the widgets.
     density: normal          # compact | normal | airy: every space
     shape: round             # sharp | soft | round: every corner
     depth: soft              # flat | soft | strong: every shadow
+    width: normal            # narrow | normal | wide | full: how far the content goes
     veil: 0.5                # how dark an image gets under a text
     colors: {surface: "#fffdf8"}     # a colour written by hand, over the computed
+    frame: {header: sticky, nav: plain}   # header, menu and footer: templates/_frame.yaml
     defaults: {card: {elevation: flat}}   # what a widget does when a page says nothing
 
 The colours are computed in OKLCH, where the same lightness looks equally light
@@ -37,6 +39,8 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import yaml
 
 from kitebase.utils import deep_merge
+
+from website.engine import FRAME
 
 DEFAULT = 'default'
 NAME = re.compile(r'^[a-z0-9][a-z0-9_-]*$')
@@ -69,20 +73,25 @@ TEXT: Dict[str, Dict[str, Any]] = {
 CHOICES = {
     'mode': ('light', 'dark'), 'density': ('compact', 'normal', 'airy'),
     'shape': ('sharp', 'soft', 'round'), 'depth': ('flat', 'soft', 'strong'),
+    'width': ('narrow', 'normal', 'wide', 'full'),
 }
 TEXT_CHOICES = {'case': ('none', 'uppercase', 'lowercase', 'capitalize'),
                 'style': ('normal', 'italic')}
 START: Dict[str, Any] = {
     'mode': 'light', 'brand': '#4f46e5', 'neutral': 'slate', 'fonts': {'body': 'sans', 'mono': 'mono'},
-    'scale': 1.25, 'density': 'normal', 'shape': 'round', 'depth': 'soft', 'veil': 0.5,
+    'scale': 1.25, 'density': 'normal', 'shape': 'round', 'depth': 'soft',
+    'width': 'normal', 'veil': 0.5,
 }
-KEYS = {*START, 'accent', 'text', 'colors', 'defaults', 'extends'}
+KEYS = {*START, 'accent', 'text', 'colors', 'defaults', 'frame', 'extends'}
 COLORS = ('primary', 'on-primary', 'accent', 'on-accent', 'link', 'surface', 'surface-muted',
           'fg', 'muted', 'border', 'on-image')
 
 SPACING = {'compact': 0.22, 'normal': 0.25, 'airy': 0.285}          # rem, one step
 RADII = {'sharp': (0, 0, 0, '0rem'), 'soft': (0, 0.375, 0.75, '0.375rem'),
          'round': (0, 1, 1.5, '9999px')}                            # sharp, soft, round, control
+# The width of a page to read, and of a wide band.
+WIDTHS = {'narrow': ('44rem', '64rem'), 'normal': ('56rem', '80rem'), 'wide': ('68rem', '96rem'),
+          'full': ('80rem', '100%')}
 # Sizes of text as powers of `scale`; the small ones are fixed, to stay readable.
 SIZES = {'lg': 0.5, 'xl': 1, '2xl': 2, '3xl': 3, '4xl': 4, '5xl': 5}
 NARROW, WIDE = 22.5, 80             # rem: the screens between which a size grows
@@ -171,6 +180,7 @@ class Theme:
     values: Dict[str, Any]
     defaults: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     warnings: List[str] = field(default_factory=list)
+    frame: Dict[str, str] = field(default_factory=dict)
 
     def colors(self) -> Dict[str, str]:
         v = self.values
@@ -239,6 +249,7 @@ class Theme:
                                    f'{slope * 100:.3f}vw, {high:.3f}rem)')
 
         out['spacing'] = f"{SPACING[v['density']]}rem"
+        out['container-page'], out['container-wide'] = WIDTHS[v['width']]
         sharp, soft, round_, control = RADII[v['shape']]
         out.update({'radius-sharp': f'{sharp}rem', 'radius-soft': f'{soft}rem',
                     'radius-round': f'{round_}rem', 'radius-control': control})
@@ -277,7 +288,7 @@ def _checked(raw: Dict[str, Any], warn: Callable[[str], None]) -> Dict[str, Any]
             warn(f"scale: a ratio between 1 and 1.7, not {value!r}")
         elif key == 'veil' and not is_number(value, 0, 1):
             warn(f"veil: between 0 and 1, not {value!r}")
-        elif key in ('fonts', 'text', 'colors', 'defaults') and not isinstance(value, dict):
+        elif key in ('fonts', 'text', 'colors', 'defaults', 'frame') and not isinstance(value, dict):
             warn(f"{key}: a mapping, not {value!r}")
         else:
             out[key] = value
@@ -310,6 +321,8 @@ def _checked(raw: Dict[str, Any], warn: Callable[[str], None]) -> Dict[str, Any]
          else f"a family, or one of {', '.join(FONTS)}, not {f!r}")
     keep('colors', COLORS, lambda _, c: None if is_hex(c) else f'a colour as "#4f46e5", not {c!r}')
     keep('text', ROLES, setting)
+    keep('frame', FRAME, lambda name, c: None if c in list(FRAME[name].options or {})
+         else f"{c!r} is not one of {', '.join(FRAME[name].options or {})}")
     return out
 
 
@@ -374,9 +387,10 @@ def load_themes(folders: List[Path], widgets: Dict[str, Any]) -> Dict[str, Theme
             warnings.append("a name is lowercase letters, digits, - and _")
         values = merged(name, warnings.append, warnings.append)
         defaults = _defaults(values.pop('defaults', {}), widgets, warnings.append)
+        frame = values.pop('frame', {})
         full = copy.deepcopy(START)
         deep_merge(full, values)
-        themes[name] = Theme(name, full, defaults, warnings)
+        themes[name] = Theme(name, full, defaults, warnings, frame)
         themes[name].check()
     if DEFAULT not in themes:
         themes[DEFAULT] = Theme(DEFAULT, copy.deepcopy(START))
@@ -396,7 +410,7 @@ def css(themes: Dict[str, Theme]) -> str:
 
     # A token is a class of Tailwind when its first word is a namespace of Tailwind;
     # the rest is read by the utilities below.
-    named = ('color-', 'text-', 'radius-', 'spacing')
+    named = ('color-', 'text-', 'radius-', 'container-', 'spacing')
     base = themes[DEFAULT].tokens()
     out = '@theme {\n' + lines({k: v for k, v in base.items() if k.startswith(named)})
     # Tailwind writes the value of a shadow into the class: a variable there is

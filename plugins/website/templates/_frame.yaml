@@ -1,0 +1,41 @@
+# What a theme chooses for the frame of the page, under `frame:`. The options
+# are written as those of a widget: the templates of the frame receive the
+# choice in `frame.<name>` and what it maps to in `look.<name>`.
+- name: header
+  type: select
+  description: >-
+    Where the header stays. `overlay` lies on the image of the hero a page opens
+    with, and is `top` on a page that opens otherwise; `side` is a column on a
+    wide screen.
+  default: sticky
+  options: [top, sticky, overlay, side]
+- name: header_align
+  type: select
+  description: The name of the site and its menu; a header at the side has one way only
+  default: split
+  options:
+    split: lg:flex-row lg:items-center lg:justify-between
+    start: lg:flex-row lg:items-center lg:gap-8
+    center: lg:flex-col lg:items-center lg:gap-2
+- {use: tone, name: header_tone, description: Fill of the header and of the menu that opens from it}
+- name: nav
+  type: select
+  description: How the items of the menu look, and the one of the current page
+  default: plain
+  options:
+    plain: rounded-soft hover:bg-current/10 aria-[current=page]:bg-current/10
+    underline: border-b-2 border-transparent hover:border-current/40 aria-[current=page]:border-current
+    pills: rounded-control hover:bg-current/10 aria-[current=page]:bg-primary aria-[current=page]:text-on-primary
+- name: nav_mobile
+  type: select
+  description: How the menu opens on a narrow screen, from the side or from the top
+  default: drawer
+  options:
+    drawer: site-menu-drawer
+    dropdown: site-menu-dropdown
+- name: footer
+  type: select
+  description: The links of the footer, one after the other or in a column for each group
+  default: minimal
+  options: [minimal, columns]
+- {use: tone, name: footer_tone, description: Fill of the footer}

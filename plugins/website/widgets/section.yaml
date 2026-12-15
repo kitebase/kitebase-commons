@@ -9,8 +9,8 @@ properties:
     description: Width of the content inside the band
     default: contained
     options:
-      contained: mx-auto w-full max-w-4xl px-4
-      wide: mx-auto w-full max-w-7xl px-4
+      contained: mx-auto w-full max-w-page px-4
+      wide: mx-auto w-full max-w-wide px-4
       full: w-full px-4
   - {use: tone, default: none}
   - name: space

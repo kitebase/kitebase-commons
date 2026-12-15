@@ -39,3 +39,23 @@ site-carousel:defined .site-carousel-track::-webkit-scrollbar { display: none; }
 /* An image behind a content, its URL in --image; veiled where a text lies on it. */
 .site-image, .site-image-veiled { background-image: var(--image); background-position: center; background-size: cover; background-repeat: no-repeat; }
 .site-image-veiled { background-image: linear-gradient(var(--color-veil), var(--color-veil)), var(--image); }
+
+/* The menu: part of the header on a wide screen, where the browser would hide a
+   popover; a panel over the page on a narrow one, from the side or from the top. */
+.site-menu { margin: 0; }
+@media (width >= 64rem) {
+  .site-menu { display: block; position: static; width: auto; height: auto; max-height: none; overflow: visible; }
+}
+@media (width < 64rem) {
+  .site-menu { position: fixed; max-width: none; max-height: 100dvh; overflow-y: auto; transition: translate 0.2s, display 0.2s allow-discrete, overlay 0.2s allow-discrete; }
+  .site-menu-drawer { inset: 0 0 0 auto; width: min(20rem, 85vw); height: 100dvh; translate: 100% 0; }
+  .site-menu-dropdown { inset: 0 0 auto 0; width: 100%; height: auto; translate: 0 -100%; }
+  .site-menu:popover-open { translate: 0 0; }
+  @starting-style {
+    .site-menu-drawer:popover-open { translate: 100% 0; }
+    .site-menu-dropdown:popover-open { translate: 0 -100%; }
+  }
+}
+@media (prefers-reduced-motion: reduce) { .site-menu { transition: none; } }
+/* An anchor stops below a header that stays, not under it. */
+html:has(.site-header-sticky) { scroll-padding-top: 6rem; }
