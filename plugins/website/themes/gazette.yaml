@@ -1,0 +1,18 @@
+# A printed page: old style letters, ruled boxes, no shadow and no round corner.
+brand: "#8f1d21"
+accent: "#1f4e5f"
+neutral: sand
+fonts: {body: serif, display: oldstyle, ui: humanist}
+text:
+  display: {weight: 600, leading: 1.05, tracking: -0.01}
+  heading: {weight: 600}
+  ui: {weight: 600, tracking: 0.06, case: uppercase}
+scale: 1.333
+density: airy
+shape: sharp
+depth: flat
+colors: {surface: "#fffdf7"}
+defaults:
+  hero: {tone: primary, align: left}
+  card: {elevation: flat}
+  cite: {elevation: flat, tone: surface}

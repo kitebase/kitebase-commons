@@ -50,6 +50,12 @@ whoever holds it: a permission (`Loan.read`), `$user` for whoever has logged
 in, `$anonymous` for whoever has not. A page refused to the anonymous visitor
 asks to log in; refused to someone logged in, it is not there.
 
+How the widgets look is the theme's (themes.py), named by `theme:` on the site
+or on a page: the tokens behind their classes, and the variant a widget takes
+when the page names none. A page chooses among variants and writes no style:
+a look that is missing is a token, a variant or a widget to add. In a template
+`style=` only carries a value into a CSS variable (`--cols`, `--image`).
+
 A widget whose schema names an `endpoint:` asks it for its data before it is
 drawn, with its properties as the parameters, as the current context may: the
 template reads the answer as `d` (None when it is refused), so a statistic
@@ -91,7 +97,7 @@ FIELD = re.compile(r'\{([a-z_][a-z0-9_.]*)\}')
 # fetch(source, offset, limit).
 Fetch = Callable[[Dict[str, Any], int, Optional[int]], Optional[Tuple[List[Dict[str, Any]], int]]]
 # What any widget may carry besides its schema: the engine reads them.
-ENGINE_KEYS = {'type', 'id', 'class', 'access'}
+ENGINE_KEYS = {'type', 'id', 'access'}
 PAGE_KEYS = {'title', 'description', 'theme', 'lang', 'frame', 'access', 'record', 'content',
              'aside'}
 NAME = re.compile(r'^[a-z0-9][a-z0-9_-]*$')
@@ -343,8 +349,10 @@ class Validator:
     def __init__(self, widgets: Dict[str, Widget], icons: Optional[Dict[str, Path]] = None,
                  image: Optional[Callable[[str], str]] = None,
                  rows: Optional[Callable[[Dict[str, Any], str], List[Any]]] = None,
-                 allows: Optional[Callable[[Optional[str]], bool]] = None) -> None:
+                 allows: Optional[Callable[[Optional[str]], bool]] = None,
+                 defaults: Optional[Dict[str, Dict[str, Any]]] = None) -> None:
         self.widgets = widgets
+        self.defaults = defaults or {}      # the variants the theme chooses, by widget
         self.icons = icons or {}
         self.image = image          # where an image's URL hangs from (Site.image)
         self.rows = rows            # the items of a list read from a source (Site.rows)
@@ -398,7 +406,7 @@ class Validator:
         if self.allows and not self.allows(item.get('access')):
             self.reading = False
         try:
-            out.update(self.values(spec.props, item, path))
+            out.update(self.values(spec.props, {**self.defaults.get(spec.type, {}), **item}, path))
         finally:
             self.reading = reading
         return out
@@ -571,8 +579,11 @@ class Site:
                  allowed: Optional[Callable[[str], bool]] = None,
                  viewer: Optional[Callable[[], Optional[Dict[str, Any]]]] = None,
                  login: bool = False,
-                 ask: Optional[Callable[[str, Dict[str, Any]], Any]] = None) -> None:
+                 ask: Optional[Callable[[str, Dict[str, Any]], Any]] = None,
+                 themes: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None) -> None:
         self.root = root
+        self.themes = themes        # the defaults each theme gives the widgets, by theme
+        self._theme = ''
         self.widgets = widgets
         self.base = base
         self.api = api
@@ -669,7 +680,8 @@ class Site:
         return widget
 
     def validator(self) -> 'Validator':
-        return Validator(self.widgets, self.icons, self.image, self.rows, self.allows)
+        return Validator(self.widgets, self.icons, self.image, self.rows, self.allows,
+                         (self.themes or {}).get(self._theme))
 
     def rows(self, spec: Dict[str, Any], where: str) -> List[Dict[str, Any]]:
         """The items of a list property read from its source: `item` filled by each row."""
@@ -740,6 +752,7 @@ class Site:
     def page(self, name: str) -> Tuple[Dict[str, Any], List[str]]:
         """Phases 1 and 2: the validated page, and the warnings it left."""
         raw, params = self.loader.load(name)
+        self._theme = str(raw.get('theme') or self.config().get('theme') or 'default')
         if not self.allows(raw.get('access')):
             if self.login and self.viewer() is None:
                 raise LoginRequired(f"page '{name or 'index'}': log in to see it")
@@ -749,6 +762,10 @@ class Site:
         if 'record' in raw:
             raw = _fill(raw, {'record': self.record(name, raw['record'])}, f"page '{name}'", only=True)
         validator = self.validator()
+        if self.themes is not None and self._theme not in self.themes:
+            validator.warnings.append(f"theme: no theme '{self._theme}' "
+                                      f"(known: {', '.join(sorted(self.themes))})")
+            self._theme = 'default'
         page = validator.page(raw)
         if validator.errors:
             raise SiteError(f"page '{name or 'index'}':\n  " + '\n  '.join(validator.errors))
@@ -826,7 +843,7 @@ class Site:
         except TemplateNotFound:
             raise SiteError(f"page '{name or 'index'}': frame '{frame}' has no template {template}")
         return loaded.render(
-            site=site, page=page, theme=page.get('theme') or site.get('theme'),
+            site=site, page=page, theme=self._theme,
             lang=page.get('lang') or site.get('lang', 'en'), body=body, aside=aside,
             scripts=scripts)
 

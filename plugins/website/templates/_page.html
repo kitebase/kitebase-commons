@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ lang }}"{% if theme and theme != 'default' %} data-theme="{{ theme }}"{% endif %}>
+<html lang="{{ lang }}"{% if theme != 'default' %} data-theme="{{ theme }}"{% endif %}>
 <head>
   {% block head %}
   <meta charset="utf-8">
@@ -11,7 +11,7 @@
   {% endfor %}
   {% endblock %}
 </head>
-<body class="min-h-screen bg-surface text-fg antialiased">
+<body class="min-h-screen bg-surface role-body text-fg antialiased">
   {% block header %}{% include '_header.html' %}{% endblock %}
   {% block main %}
   {% if aside %}

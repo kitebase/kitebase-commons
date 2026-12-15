@@ -1,0 +1,9 @@
+# An evening: amber on warm black, deep shadows.
+mode: dark
+brand: "#f59e0b"
+accent: "#ec4899"
+neutral: stone
+fonts: {body: sans, display: geometric}
+shape: soft
+depth: strong
+veil: 0.6

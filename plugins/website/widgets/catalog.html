@@ -1,13 +1,13 @@
 {% macro props(list) %}
 <table class="mt-2 w-full border-collapse text-left text-sm">
   <thead><tr class="border-b border-border text-muted">
-    <th class="py-2 pr-4 font-medium">Property</th><th class="py-2 pr-4 font-medium">Type</th><th class="py-2 font-medium">Description</th>
+    <th class="py-2 pr-4 role-ui">Property</th><th class="py-2 pr-4 role-ui">Type</th><th class="py-2 role-ui">Description</th>
   </tr></thead>
   <tbody>
   {% for p in list %}
   <tr class="border-b border-border align-top">
-    <td class="py-2 pr-4 font-mono">{{ p.name }}{% if p.required %} *{% endif %}</td>
-    <td class="py-2 pr-4 font-mono text-primary">{{ p.type }}</td>
+    <td class="py-2 pr-4 role-mono">{{ p.name }}{% if p.required %} *{% endif %}</td>
+    <td class="py-2 pr-4 role-mono text-link">{{ p.type }}</td>
     <td class="py-2 text-muted">
       {{ p.description }}
       {% if p.options %}
@@ -25,18 +25,18 @@
 </table>
 {% endmacro %}
 {% set entries = catalog() %}
-<div class="{{ w.get('class', '') }}"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
+<div{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
   <nav class="flex flex-wrap gap-2">
-    {% for e in entries %}<a href="#{{ e.widget.type }}" class="rounded-full border border-border px-3 py-1 text-sm hover:bg-surface-muted">{{ e.widget.name }}</a>{% endfor %}
+    {% for e in entries %}<a href="#{{ e.widget.type }}" class="rounded-control border border-border px-3 py-1 role-ui text-sm hover:bg-surface-muted">{{ e.widget.name }}</a>{% endfor %}
   </nav>
   <div class="mt-10 space-y-16">
   {% for e in entries %}
     <section id="{{ e.widget.type }}" class="scroll-mt-20">
       <div class="flex flex-wrap items-baseline gap-3">
-        <h2 class="text-2xl font-semibold">{{ e.widget.name }}</h2>
+        <h2 class="role-heading text-2xl">{{ e.widget.name }}</h2>
         <code class="rounded-sharp bg-surface-muted px-2 py-0.5 text-sm">type: {{ e.widget.type }}</code>
-        <span class="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-on-primary">{{ e.widget.category }}</span>
-        {% if e.widget.viewer %}<span class="rounded-full border border-border px-2 py-0.5 text-xs">depends on the viewer</span>{% endif %}
+        <span class="rounded-control bg-primary px-2 py-0.5 text-xs role-ui text-on-primary">{{ e.widget.category }}</span>
+        {% if e.widget.viewer %}<span class="rounded-control border border-border px-2 py-0.5 text-xs">depends on the viewer</span>{% endif %}
         <span class="text-xs text-muted">{{ e.widget.plugin }}</span>
       </div>
       <p class="mt-2 max-w-2xl text-muted">{{ e.widget.description }}</p>

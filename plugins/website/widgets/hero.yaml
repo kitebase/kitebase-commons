@@ -11,10 +11,10 @@ properties:
     description: The fill of the band when there is no image
     default: brand
     options:
-      brand: "linear-gradient(135deg, var(--color-primary), var(--color-accent))"
-      primary: var(--color-primary)
-      accent: var(--color-accent)
-      dark: var(--color-fg)
+      brand: bg-linear-135 from-primary to-accent text-on-primary
+      primary: bg-primary text-on-primary
+      accent: bg-accent text-on-accent
+      dark: bg-fg text-surface
   - name: align
     type: select
     default: center

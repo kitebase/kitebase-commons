@@ -8,7 +8,8 @@
 #
 # The folder holds site.yaml (title, theme, lang, nav), pages/, particles/ and
 # assets/ (site.css, compiled with `website-css`), and if the application wants
-# templates/ to replace the frame and theme.css with its tokens.
+# templates/ to replace the frame, themes/ with its own (themes.py), widgets/ and
+# theme.css, plain CSS after the tokens (an @font-face).
 name: website
 version: 0.0.1
 description: Pages built from widgets declared in YAML, served under a path of their own

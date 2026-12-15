@@ -1,0 +1,41 @@
+/* Markdown has no classes of its own: its elements take the tokens here. */
+.site-richtext h1, .site-richtext h2, .site-richtext h3 { margin: 0.6em 0 0.4em; }
+.site-richtext h1 { @apply role-display text-4xl; }
+.site-richtext h2 { @apply role-heading text-2xl; }
+.site-richtext h3 { @apply role-heading text-xl; }
+.site-richtext p { margin: 0.75em 0; }
+.site-richtext a { color: var(--color-link); text-decoration: underline; }
+.bg-primary .site-richtext a, .bg-accent .site-richtext a { color: inherit; }
+.site-richtext ul { list-style: disc; padding-left: 1.5em; margin: 0.75em 0; }
+.site-richtext ol { list-style: decimal; padding-left: 1.5em; margin: 0.75em 0; }
+.site-richtext code { font-family: var(--mono-font); background: var(--color-surface-muted); padding: 0 0.25em; border-radius: 0.25em; font-size: 0.9em; }
+.site-richtext strong { font-weight: 700; }
+
+.site-nav > summary::-webkit-details-marker { display: none; }
+.site-accordion > summary::-webkit-details-marker { display: none; }
+.site-richtext blockquote { @apply role-display; font-style: italic; font-weight: inherit; line-height: 1.4; border-left: 3px solid currentColor; padding-left: 1em; margin: 0.5em 0; }
+.site-richtext blockquote p { margin: 0.4em 0; }
+
+/* What only the script makes work stays out of sight until it runs: the tab
+   labels and the carousel arrows. Without it the panels show with a heading. */
+site-tabs:not(:defined) .site-tablist,
+site-carousel:not(:defined) .site-carousel-arrows { display: none; }
+site-tabs:defined .site-tabheading { display: none; }
+site-carousel:defined .site-carousel-track { scrollbar-width: none; }
+site-carousel:defined .site-carousel-track::-webkit-scrollbar { display: none; }
+
+/* The gallery and the list: their own number of columns from md up. */
+@media (min-width: 48rem) {
+  .site-gallery, .site-list { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+}
+
+/* The bento: the cells stack on a narrow screen and take their spans from md up. */
+.site-bento { display: grid; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 48rem) {
+  .site-bento { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+  .site-bento > * { grid-column: span var(--span); grid-row: span var(--rows); }
+}
+
+/* An image behind a content, its URL in --image; veiled where a text lies on it. */
+.site-image, .site-image-veiled { background-image: var(--image); background-position: center; background-size: cover; background-repeat: no-repeat; }
+.site-image-veiled { background-image: linear-gradient(var(--color-veil), var(--color-veil)), var(--image); }

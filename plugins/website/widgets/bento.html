@@ -1,4 +1,4 @@
-<div class="site-bento {{ v.gap }} {{ w.get('class', '') }}" style="--cols: {{ w.columns | int }};"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
+<div class="site-bento {{ v.gap }}" style="--cols: {{ w.columns | int }};"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
   {% for item in w['items'] %}
   <div class="@container" style="--span: {{ [item.span | int, w.columns | int] | min }}; --rows: {{ item.rows | int }};">
     {{ render(item.content) }}

@@ -1,15 +1,15 @@
 {% if login %}
-<form method="post" action="{{ url('_login') }}" class="mx-auto flex w-full max-w-sm flex-col gap-4 rounded-soft border border-border bg-surface p-6 {{ v.elevation }} {{ w.get('class', '') }}"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
-  {% if w.title %}<h2 class="text-xl font-semibold">{{ w.title }}</h2>{% endif %}
+<form method="post" action="{{ url('_login') }}" class="mx-auto flex w-full max-w-sm flex-col gap-4 rounded-soft border border-border bg-surface p-6 {{ v.elevation }}"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
+  {% if w.title %}<h2 class="role-heading text-xl">{{ w.title }}</h2>{% endif %}
   {% if param('error') %}<p class="rounded-soft bg-surface-muted px-3 py-2 text-sm" role="alert">{{ w.error }}</p>{% endif %}
-  <label class="flex flex-col gap-1 text-sm">Username
-    <input name="username" autocomplete="username" required class="rounded-soft border border-border bg-surface px-3 py-2 text-base">
+  <label class="flex flex-col gap-1 role-ui text-sm">Username
+    <input name="username" autocomplete="username" required class="rounded-soft border border-border bg-surface px-3 py-2 role-body text-base">
   </label>
-  <label class="flex flex-col gap-1 text-sm">Password
-    <input name="password" type="password" autocomplete="current-password" required class="rounded-soft border border-border bg-surface px-3 py-2 text-base">
+  <label class="flex flex-col gap-1 role-ui text-sm">Password
+    <input name="password" type="password" autocomplete="current-password" required class="rounded-soft border border-border bg-surface px-3 py-2 role-body text-base">
   </label>
   <input type="hidden" name="next" value="{{ param('next') or '' }}">
-  <button class="rounded-soft bg-primary px-4 py-2 font-semibold text-on-primary">{{ w.button }}</button>
+  <button class="rounded-control bg-primary px-4 py-2 role-ui text-on-primary">{{ w.button }}</button>
 </form>
 {% else %}
 <p class="text-sm text-muted">This site has no login.</p>

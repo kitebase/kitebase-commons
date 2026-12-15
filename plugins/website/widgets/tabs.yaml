@@ -9,8 +9,8 @@ properties:
     description: How the labels look
     default: underline
     options:
-      underline: border-b-2 border-transparent aria-selected:border-primary aria-selected:text-primary
-      pills: rounded-full aria-selected:bg-primary aria-selected:text-on-primary
+      underline: border-b-2 border-transparent aria-selected:border-primary aria-selected:text-link
+      pills: rounded-control aria-selected:bg-primary aria-selected:text-on-primary
   - name: items
     type: list
     of:

@@ -31,6 +31,7 @@ from kitebase.web import WebReply, WebRequest, register_web, set_cookie, sign, u
 
 from website.engine import (LoginRequired, PageNotFound, Site, SiteError, SourceRefused,
                             load_widgets)
+from website.themes import Theme, load_themes
 
 log = logging.getLogger('kitebase')
 
@@ -70,6 +71,13 @@ def widget_folders(app: Any) -> List[Tuple[str, Path]]:
     return plugin_folders(app, 'widgets') + ([('site', own)] if own.is_dir() else [])
 
 
+def themes_of(app: Any) -> Dict[str, Theme]:
+    """The themes of the site and of the plugins, the site's own first."""
+    folders = [options(app)['folder'] / 'themes'] + \
+        [folder for _, folder in reversed(plugin_folders(app, 'themes'))]
+    return load_themes([f for f in folders if f.is_dir()], load_widgets(widget_folders(app)))
+
+
 _SITES: Dict[int, Site] = {}
 
 
@@ -87,7 +95,8 @@ def site_of(app: Any, api: str = '') -> Site:
                     [i for i in icons if i.is_dir()], fetch,
                     dict(plugin_folders(app, 'templates')), api,
                     [folder for _, folder in reversed(plugin_folders(app, 'pages'))],
-                    allowed, viewer, bool(opts['login']), ask)
+                    allowed, viewer, bool(opts['login']), ask,
+                    {name: theme.defaults for name, theme in themes_of(app).items()})
         _SITES[id(app)] = site
     return site
 

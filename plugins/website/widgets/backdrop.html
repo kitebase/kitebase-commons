@@ -1,4 +1,4 @@
-<div class="h-full bg-cover bg-center bg-no-repeat{% if w.parallax %} bg-fixed{% endif %}{% if w.rounded %} overflow-hidden rounded-soft{% endif %} {{ v.padding }} {{ w.get('class', '') }}"
-  style="background-image: url('{{ w.image }}');"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
+<div class="site-image h-full{% if w.parallax %} bg-fixed{% endif %}{% if w.rounded %} overflow-hidden rounded-soft{% endif %} {{ v.padding }}"
+  style="--image: url('{{ w.image }}');"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
   {{ render(w.content) }}
 </div>

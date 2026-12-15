@@ -19,7 +19,7 @@ elevation:
   default: raised
   options:
     flat: ""
-    raised: shadow-sm hover:shadow-md
+    raised: shadow-raised hover:shadow-lifted
     floating: shadow-floating hover:-translate-y-1
 
 radius:

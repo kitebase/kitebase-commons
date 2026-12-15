@@ -1,21 +1,28 @@
 """
 The CSS of the site, compiled by Tailwind from the templates that use it.
 
-The classes are in the widgets and the frame of every plugin and of the site,
-and in the pages (the `class` escape hatch): the CSS belongs to the application, which is the one
-that knows all of them. `build_css(app)` writes `<folder>/assets/site.css`.
+The classes are in the widgets and the frame of every plugin and of the site:
+the CSS belongs to the application, which is the one that knows all of them.
+Pages have none, they choose among the variants of the widgets. The tokens are
+computed from the themes (themes.py), then come the `theme/base.css` of the
+plugins and the site's `theme.css`. `build_css(app)` writes
+`<folder>/assets/site.css`.
 
 Tailwind is the `tailwindcss` program: KITEBASE_TAILWIND names it, else the one
 on the PATH (the standalone binary, no Node needed), else the client's in the
 workspace beside the application.
 """
+import logging
 import os
 import shutil
 import subprocess
 from pathlib import Path
 from typing import Any, List, Optional
 
-from website.routes import options, plugin_folders, widget_folders
+from website import themes
+from website.routes import options, plugin_folders, themes_of, widget_folders
+
+log = logging.getLogger('kitebase')
 
 
 def find_tailwind(app: Any) -> Path:
@@ -36,18 +43,23 @@ def css_input(app: Any) -> str:
     folder = options(app)['folder']
     sources: List[Path] = [f for _, f in widget_folders(app)]
     sources += [f for _, f in plugin_folders(app, 'templates')]
-    sources += [folder / sub for sub in ('pages', 'particles', 'templates') if (folder / sub).is_dir()]
-    themes = [f / 'tokens.css' for _, f in plugin_folders(app, 'theme') if (f / 'tokens.css').exists()]
+    if (folder / 'templates').is_dir():
+        sources.append(folder / 'templates')
+    sheets = [f / 'base.css' for _, f in plugin_folders(app, 'theme') if (f / 'base.css').exists()]
     if (folder / 'theme.css').exists():
-        themes.append(folder / 'theme.css')
+        sheets.append(folder / 'theme.css')
     lines = ['@import "tailwindcss" source(none);']
     lines += [f'@source "{s}";' for s in sources]
-    lines += [f'@import "{t}";' for t in themes]
-    return '\n'.join(lines) + '\n'
+    lines += [f'@import "{s}";' for s in sheets]
+    # After the imports, which CSS wants first.
+    return '\n'.join(lines) + '\n' + themes.css(themes_of(app))
 
 
 def build_css(app: Any, tailwind: Optional[Path] = None) -> Path:
     tailwind = tailwind or find_tailwind(app)
+    for theme in themes_of(app).values():
+        for warning in theme.warnings:
+            log.warning("website: theme '%s': %s", theme.name, warning)
     out = options(app)['folder'] / 'assets' / 'site.css'
     out.parent.mkdir(parents=True, exist_ok=True)
     # Read from stdin, in the folder of the program: an npm install resolves

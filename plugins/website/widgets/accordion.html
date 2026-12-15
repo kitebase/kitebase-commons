@@ -1,13 +1,13 @@
 {% set group = uid('accordion') %}
-<div class="divide-y divide-border overflow-hidden border border-border {{ v.tone }} {{ v.radius }} {{ w.get('class', '') }}"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
+<div class="divide-y divide-border overflow-hidden border border-border {{ v.tone }} {{ v.radius }}"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
   {% for item in w['items'] %}
   <details class="site-accordion group"{% if w.exclusive %} name="{{ group }}"{% endif %}{% if item.open %} open{% endif %}>
-    <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium">
+    <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 role-heading py-4">
       {{ item.title }}
       <span class="transition group-open:rotate-45" aria-hidden="true">+</span>
     </summary>
     <div class="px-5 pb-5">
-      {% if item.text %}<div class="site-richtext leading-relaxed opacity-80">{{ md(item.text) }}</div>{% endif %}
+      {% if item.text %}<div class="site-richtext opacity-80">{{ md(item.text) }}</div>{% endif %}
       {{ render(item.content) }}
     </div>
   </details>

@@ -1,4 +1,4 @@
-<article class="@container h-full {{ w.get('class', '') }}"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
+<article class="@container h-full"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
   <div class="flex h-full flex-col overflow-hidden border transition @md:flex-row {{ v.radius }} {{ v.tone }} {{ v.elevation }} {{ 'border-border' if w.tone in ('surface', 'none') else 'border-transparent' }}">
     {% if w.image %}
     <img src="{{ w.image }}" alt="{{ w.title or '' }}" loading="lazy" decoding="async"
@@ -9,10 +9,10 @@
     </div>
     {% endif %}
     <div class="flex flex-col gap-2 p-5">
-      {% if w.title %}<h3 class="text-lg font-semibold">{{ w.title }}</h3>{% endif %}
-      {% if w.text %}<div class="site-richtext text-sm leading-relaxed opacity-80">{{ md(w.text) }}</div>{% endif %}
+      {% if w.title %}<h3 class="role-heading text-lg">{{ w.title }}</h3>{% endif %}
+      {% if w.text %}<div class="site-richtext text-sm opacity-80">{{ md(w.text) }}</div>{% endif %}
       {% if w.href %}
-      <a href="{{ url(w.href) }}" class="mt-auto inline-block pt-2 text-sm font-medium underline underline-offset-2 opacity-90 hover:opacity-100">{{ w.link }} &rarr;</a>
+      <a href="{{ url(w.href) }}" class="mt-auto inline-block pt-2 role-ui text-sm underline underline-offset-2 opacity-90 hover:opacity-100">{{ w.link }} &rarr;</a>
       {% endif %}
     </div>
   </div>
