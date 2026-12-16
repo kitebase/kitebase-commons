@@ -1,8 +1,14 @@
 # kitebase-commons
 
-Shared, reusable [Kitebase](https://github.com/kitebase/kitebase) plugins —
-the parts that nearly every management application needs, kept out of both the
-framework core and any individual customer app.
+The shared plugins of [Kitebase](https://github.com/kitebase/kitebase), a framework for
+management applications declared in YAML: the parts that nearly every one of them needs,
+from users and partners to a CRM, projects and a document archive, kept out of both the
+framework core and any individual customer app. An application takes the ones it wants.
+
+Kitebase is in pre-beta, and [its README](https://github.com/kitebase/kitebase#where-it-stands)
+says what that means. Here each plugin says for itself whether it is usable or still
+provisional ([What a version says](#what-a-version-says)), and [the demo](#the-demo-app)
+shows them together.
 
 The core is *mechanism*: it knows how to turn YAML into models, queries and UI.
 This repository is *policy*: what a user is, what a business partner is, which
@@ -13,7 +19,7 @@ reasons, which is why they are separate repositories.
 
 ```
 plugins/            the shared root: one directory per subject, each a plugin
-  common/             reusable types (ID, Money, Address, Archivable...) and Config
+  common/             reusable types (ID, Money, Address, Archivable...)
   users/              who signs in, and the change of a password
   acl/                roles declared by the plugins, and what each one grants
   settings/           settings declared by the plugins, changed by the installation
