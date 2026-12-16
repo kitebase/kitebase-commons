@@ -54,12 +54,15 @@ Two days, most of them waiting for the glue.
 """},
     {'title': 'Which paper for a fountain pen', 'days': -9, 'author': 'Alex Carter',
      'tags': ['Topics/Paper', 'Topics/Pens'],
+     'pictures': {'counter-pens.jpg': 'PN-RED'},
      'summary': 'The ink spreads, or it does not dry. The sheet decides which.',
      'body': """A fountain pen lays down more ink than a ballpoint, and the paper has to hold it.
 
 - On a **rough** sheet the line spreads into the fibres.
 - On a **glossy** one it stays on top, and the hand drags it away.
 - A smooth paper of 90 grams or more is the place in between.
+
+![Pens on the counter](counter-pens.jpg "The ones we try every paper with")
 
 Bring your pen: we keep a sheet of each on the counter.
 """},

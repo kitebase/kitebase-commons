@@ -93,6 +93,7 @@ import yaml
 from jinja2 import (ChoiceLoader, Environment, FileSystemLoader, FunctionLoader, PrefixLoader,
                     StrictUndefined, TemplateNotFound)
 from markdown_it import MarkdownIt
+from markdown_it.token import Token
 from markupsafe import Markup
 
 from kitebase.utils import deep_merge
@@ -662,6 +663,21 @@ def _source(spec: Any, where: str) -> Dict[str, Any]:
     return {'endpoint': spec['endpoint'], 'params': copy.deepcopy(spec.get('params') or {})}
 
 
+def figures(state: Any) -> None:
+    """An image alone in its paragraph is a figure, its title the caption."""
+    for opened, inline, closed in zip(state.tokens, state.tokens[1:], state.tokens[2:]):
+        if opened.type != 'paragraph_open' or inline.type != 'inline':
+            continue
+        children = inline.children or []
+        if len(children) != 1 or children[0].type != 'image':
+            continue
+        opened.tag = closed.tag = 'figure'
+        title = children[0].attrs.pop('title', None)
+        if title:
+            caption = Token('text', '', 0, content=title)
+            children += [Token('caption_open', 'figcaption', 1), caption, Token('caption_close', 'figcaption', -1)]
+
+
 class Site:
     """One site: its folder, the widgets, the templates of the frame.
 
@@ -725,7 +741,14 @@ class Site:
             tokens[idx].attrSet('href', url(tokens[idx].attrGet('href')))
             return renderer.renderToken(tokens, idx, options, env)
 
+        def image(renderer: Any, tokens: List[Any], idx: int, options: Any, env: Any) -> str:
+            tokens[idx].attrSet('src', url(tokens[idx].attrGet('src')))
+            tokens[idx].attrSet('loading', 'lazy')
+            return renderer.image(tokens, idx, options, env)
+
         self.markdown.add_render_rule('link_open', link_open)
+        self.markdown.add_render_rule('image', image)
+        self.markdown.core.ruler.push('figures', figures)
         self.env = Environment(
             loader=ChoiceLoader([
                 FunctionLoader(self._widget_template),

@@ -180,6 +180,17 @@ def test_a_cover_is_a_picture_of_the_blog(write):
     assert call('blog_publish_apply', {'id': row, 'cover': 'nobody'})['status'] == 'error'
 
 
+def test_the_pictures_of_the_text_come_with_their_address(two):
+    ok('dms_upload', {'container': 'blog', 'file': UploadedFile('desk.png', iter([PNG]))})
+    ok('dms_upload', {'container': 'plain', 'file': UploadedFile('plan.png', iter([PNG]))})
+    month = apptime.today().strftime('%Y/%m')
+    two('Shown', day(0), body=f'![A desk](desk.png "Ours")\n\n![Plan](../../../plain/{month}/plan.png)')
+    body = ok('blog_post', {'blog': 'blog', 'slug': 'shown', 'variants': {'body': 'medium'}},
+              ['reader'])[0]['body']
+    assert f'![A desk](media/dms/blog/{month}/desk.png?v=medium&' in body and '"Ours")' in body
+    assert 'media/dms/plain' not in body
+
+
 def test_a_post_without_a_cover_says_none(write):
     write('Bare', day(0))
     assert read()[0]['cover'] is None

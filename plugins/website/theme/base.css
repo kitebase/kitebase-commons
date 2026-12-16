@@ -15,6 +15,9 @@
 .site-accordion > summary::-webkit-details-marker { display: none; }
 .site-richtext blockquote { @apply role-display; font-style: italic; font-weight: inherit; line-height: 1.4; border-left: 3px solid currentColor; padding-left: 1em; margin: 0.5em 0; }
 .site-richtext blockquote p { margin: 0.4em 0; }
+.site-richtext img { max-width: 100%; height: auto; @apply rounded-soft; }
+.site-richtext figure { margin: 1.5em 0; }
+.site-richtext figcaption { @apply text-muted text-sm; margin-top: 0.5em; }
 .site-richtext table { border-collapse: collapse; margin: 1em 0; display: block; overflow-x: auto; }
 .site-richtext :is(th, td) { text-align: left; vertical-align: top; padding: 0.4em 1.5em 0.4em 0; border-bottom: 1px solid var(--color-border); }
 

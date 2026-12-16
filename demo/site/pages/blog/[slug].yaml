@@ -3,4 +3,4 @@
 extends: _post
 record:
   endpoint: blog_post
-  params: {blog: blog, slug: "{path.slug}", variants: {cover: large}}
+  params: {blog: blog, slug: "{path.slug}", variants: {cover: large, body: large}}

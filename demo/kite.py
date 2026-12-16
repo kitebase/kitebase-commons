@@ -336,6 +336,9 @@ def seed_blog(app, model):
                 picture = store.add_file(blog, UploadedFile(f"{code.lower()}.jpg", iter([photo(code)])),
                                          {"title": names.get(code, code)})
                 fields["cover"] = picture["uuid"]
+            # A picture of the text is named by its file, beside the one of the note
+            for name, code in post.get("pictures", {}).items():
+                store.add_file(blog, UploadedFile(name, iter([photo(code)])), {"title": names.get(code, code)})
             store.add_note(blog, post["title"], post["body"], {"tags": post["tags"], "fields": fields})
 
 

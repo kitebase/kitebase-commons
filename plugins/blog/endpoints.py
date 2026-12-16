@@ -29,7 +29,7 @@ from kitebase.flow import form_view
 from kitebase.i18n import _, _f
 from tags.model import name_key
 
-from dms import card, disk, explore, store
+from dms import card, disk, explore, pictures, store
 
 SLUG = re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*$')
 SLUG_MAX = 120
@@ -95,7 +95,7 @@ def _related(rows: List[Dict[str, Any]], address: Any) -> List[Dict[str, Any]]:
 
 def _picture(session: Any, container: str, uuid: Any, variants: Dict[str, str]) -> Dict[str, Optional[str]]:
     """The URLs of a cover, `cover` and one for each of `variants`; None without one."""
-    names = {'cover': None, **variants}
+    names = {'cover': None, **{k: v for k, v in variants.items() if k != 'body'}}
     Document = kitebase.utils.get_app().models['Document']
     found = session.query(Document).filter(
         Document.uuid == str(uuid), Document.container_id == container,
@@ -124,7 +124,14 @@ def _post(session: Any, row: Dict[str, Any], variants: Dict[str, str],
             'tags': row['tags'],
             **_picture(session, row['blog'], fields.get('cover'), variants)}
     if body:
-        post['body'] = text or ''
+        # The pictures of the text, which its reader sees because the post is out
+        def images(paths: List[str]) -> List[str]:
+            Document = kitebase.utils.get_app().models['Document']
+            return [path for path, in session.query(Document.path).filter(
+                Document.path.in_(paths), Document.mime.startswith('image/'))]
+
+        found = pictures.addresses(row['path'], text or '', images, variants.get('body') or '')
+        post['body'] = pictures.with_addresses(text or '', found)
     return post
 
 
@@ -190,7 +197,8 @@ def blog_tags(data):
 def blog_post(data):
     """One post by its address, `slug`, in its `blog`, which may be left unsaid when there
     is one only; with its text in `body`, in markdown: a list of one, or of none when
-    there is no such post or it is not out. `variants` as in `blog_posts`."""
+    there is no such post or it is not out. `variants` as in `blog_posts`, and `body` is
+    the size of the pictures in the text: {cover: large, body: large}."""
     variants = _variants(data)
     with access.system(), kitebase.utils.get_app().get_session() as session:
         if data.get('blog') is None and len(_blogs(session)) > 1:
@@ -284,13 +292,13 @@ def blog_publish(data):
     doc = _note(data)
     fields = doc['envelope'].get('fields') or {}
     view, values = form_view('blog_publish_form')
-    pictures = _pictures(doc['container_id'])
-    card._with_choices(view, 'cover', pictures)
+    covers = _pictures(doc['container_id'])
+    card._with_choices(view, 'cover', covers)
     values.update({k: fields.get(k) for k in ('author', 'summary')})
     values['published'] = str(fields.get('published') or apptime.today())[:10]
     values['slug'] = fields.get('slug') or slug_from(doc['envelope'].get('title'))
     values['author'] = values['author'] or _writer()
-    values['cover'] = fields.get('cover') if fields.get('cover') in {p['value'] for p in pictures} else None
+    values['cover'] = fields.get('cover') if fields.get('cover') in {p['value'] for p in covers} else None
     return {'status': 'success', 'data': {
         'action': 'form', 'title': _f('Publish {title}', title=doc['envelope'].get('title')),
         'view': view, 'values': values,

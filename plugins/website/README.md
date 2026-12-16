@@ -93,7 +93,8 @@ Content: `hero`, `richtext`, `button`, `card`, `cite`, `image`, `gallery`, `vide
 A `panel` with an `image` or an `icon` puts it beside any content: a form next to a
 picture is a `form` inside a `panel`.
 
-Markdown takes no HTML: a text may come from whoever writes in the admin.
+Markdown takes no HTML: a text may come from whoever writes in the admin. An image alone in
+its paragraph is a figure, and its title is the caption: `![A desk](/_assets/desk.jpg "Ours")`.
 
 ### The icons
 

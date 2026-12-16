@@ -764,3 +764,13 @@ def test_a_list_with_no_row_and_no_empty_text_is_not_there(site):
     assert 'See also' not in s.render('')
     s = site({'pages/index.yaml': {'content': [{**nothing, 'flow': 'inline'}]}}, fetch=books)
     assert 'See also' in s.render('') and 'flex-wrap' in s.render('')
+
+
+def test_an_image_alone_in_its_paragraph_is_a_figure(site):
+    text = ('![A desk](media/dms/a.jpg?e=1&s=2 "Ours, <old>")\n\n![B](/_assets/b.jpg)\n\n'
+            'Beside ![C](https://example.org/c.jpg "t") words')
+    html = site({'pages/index.yaml': {'content': [{'type': 'richtext', 'text': text}]}}).render('')
+    assert ('<figure><img src="/kitebase/media/dms/a.jpg?e=1&amp;s=2" alt="A desk" loading="lazy" />'
+            '<figcaption>Ours, &lt;old&gt;</figcaption></figure>') in html
+    assert '<figure><img src="/site/_assets/b.jpg" alt="B" loading="lazy" /></figure>' in html
+    assert '<p>Beside <img src="https://example.org/c.jpg" alt="C" title="t" loading="lazy" /> words</p>' in html

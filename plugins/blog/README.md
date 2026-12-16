@@ -60,6 +60,10 @@ For the subjects of one, the tags are enough.
 | Author, Summary | free |
 | Cover | one of the pictures of the container, brought in with **Add pictures** |
 
+The text takes pictures too, from the button Picture of the note: they are those of the
+container, and each may have a caption, which the site shows under it. The cover is not
+among them unless you put it there.
+
 To take a post back, publish it without a day: it keeps its address. The tags are those
 of the card of the document.
 
@@ -91,7 +95,8 @@ Three endpoints, which give what is out and nothing else:
 blogs, and `blog_post` wants it as soon as there are two.
 
 A post says `blog` and `blog_label`, `slug`, `title`, `published`, `author`, `summary`, `tags`, `cover` (none when it
-has none). `variants: {cover: medium}` gives the cover the size of a media variant.
+has none). `variants: {cover: medium}` gives the cover the size of a media variant, and for
+`blog_post` `body` is the size of the pictures in the text: `{cover: large, body: large}`.
 
 ```yaml
 # site/pages/blog/index.yaml
@@ -113,7 +118,7 @@ content:
 title: "{record.title}"
 record:
   endpoint: blog_post
-  params: {blog: blog, slug: "{path.slug}"}
+  params: {blog: blog, slug: "{path.slug}", variants: {cover: large, body: large}}
 image: "{record.cover}"          # beside a link to it, on a social network
 content:
   - type: section
