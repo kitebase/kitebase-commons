@@ -22,14 +22,14 @@
     <nav id="site-menu" popover aria-label="Menu" class="site-menu {{ look.nav_mobile }} {{ look.header_tone }} role-ui text-sm backdrop:bg-veil {{ 'lg:grow' if side }}{{ ' lg:bg-transparent lg:text-inherit' if over }}">
       <div class="flex items-center justify-between px-4 py-3 lg:hidden">
         <span class="role-heading text-base">{{ site.get('title', '') }}</span>
-        <button type="button" popovertarget="site-menu" popovertargetaction="hide" aria-label="Close" class="-mr-2 rounded-soft p-2 hover:bg-current/10">{{ icon('close', 'size-6') }}</button>
+        <button type="button" popovertarget="site-menu" popovertargetaction="hide" aria-label="Close" class="-mr-2 rounded-soft p-2 hover:bg-current/10">{{ icon('x', 'size-6') }}</button>
       </div>
       <ul class="flex flex-col gap-1 p-4 pt-0 lg:p-0 {{ 'lg:h-full' if side else 'lg:flex-row lg:flex-wrap lg:items-center' }}">
         {% for item in site.get('nav') or [] if allows(item.get('access')) %}
         <li class="relative">
           {% if item.get('children') %}
           <details class="site-nav"{% if side and item.children | selectattr('href', 'here') | list %} open{% endif %}>
-            <summary class="flex cursor-pointer list-none items-center justify-between gap-1 px-3 py-2 {{ look.nav }}">{{ item.label }}{{ icon('down', 'size-4') }}</summary>
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-1 px-3 py-2 {{ look.nav }}">{{ item.label }}{{ icon('chevron-down', 'size-4') }}</summary>
             <ul class="pl-4 {{ '' if side else 'lg:absolute lg:right-0 lg:z-10 lg:mt-1 lg:min-w-48 lg:rounded-soft lg:border lg:border-border lg:bg-surface lg:p-1 lg:text-fg lg:shadow-lifted' }}">
               {% for child in item.children if allows(child.get('access')) %}
               <li>{{ link(child) }}</li>

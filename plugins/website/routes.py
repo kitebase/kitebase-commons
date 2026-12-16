@@ -27,7 +27,10 @@ import kitebase.access
 import kitebase.context
 import kitebase.transforms
 import kitebase.utils
+from kitebase.clientui import client_settings
+from kitebase.diagnostics import make_issue
 from kitebase.errors import NotFound
+from kitebase.sections import register_section
 from kitebase.web import WebReply, WebRequest, register_web, set_cookie, sign, unsign
 
 from website.engine import (LoginRequired, PageNotFound, Site, SiteError, SourceRefused,
@@ -296,4 +299,29 @@ def handle(app: Any, request: WebRequest) -> WebReply:
                         f'<h1>The page could not be built</h1><pre>{escape(str(e))}</pre>', 500)
 
 
+def check(app: Any) -> List[Dict[str, Any]]:
+    """What `kitebase check` says of the site: a site with no access control shows
+    any row its pages ask for, and one at the root hides a client mounted there."""
+    base = options(app)['base']
+    if base is None:
+        return []
+    issues = []
+    with kitebase.context.use(visitor()):
+        # Nobody declares this permission: whoever holds it holds them all.
+        unguarded = kitebase.access.can('website.unguarded')
+    if unguarded:
+        issues.append(make_issue(
+            'warning', 'website-open', 'website',
+            'there is no access control: the pages read every row they ask for, whoever is '
+            'looking; add the plugin acl, and grant website.visitor what a stranger may read',
+            'website'))
+    if base == '' and client_settings(app.plugins.config).base == '':
+        issues.append(make_issue(
+            'warning', 'website-hides-client', 'website.base',
+            'the site and the client are both at the root, where the site answers: '
+            'client: role: admin puts the client under /admin/', 'website'))
+    return issues
+
+
+register_section('website', check=check)
 register_web('website', handle, base=lambda config: (config.get('website') or {}).get('base'))

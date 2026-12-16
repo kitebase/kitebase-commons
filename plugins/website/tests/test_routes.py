@@ -288,3 +288,16 @@ def test_forms_and_addresses_of_other_sites_are_refused(app):
     assert reply.headers['Location'] == '/site/'
     out = post(app, '_logout', {})
     assert out.status == 303 and 'Max-Age=0' in out.cookies[0]
+
+
+def test_check_warns_of_a_site_with_no_access_control_and_of_a_hidden_client(app, monkeypatch):
+    from website import routes
+
+    assert routes.check(app) == []
+    monkeypatch.setattr(routes.kitebase.access, 'can', lambda permission: True)
+    monkeypatch.setitem(app.plugins.config['website'], 'base', '')
+    assert [i['code'] for i in routes.check(app)] == ['website-open', 'website-hides-client']
+    monkeypatch.setitem(app.plugins.config, 'client', {'role': 'admin'})
+    assert [i['code'] for i in routes.check(app)] == ['website-open']
+    monkeypatch.setitem(app.plugins.config['website'], 'base', None)
+    assert routes.check(app) == []

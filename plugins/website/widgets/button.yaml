@@ -1,0 +1,18 @@
+name: Button
+category: content
+description: A link that has to be seen, such as the one that closes a page.
+properties:
+  - {name: label, type: text, required: true}
+  - {name: href, type: text, required: true}
+  - name: style
+    type: select
+    description: How much it asks for
+    default: full
+    options:
+      full: bg-primary text-on-primary hover:opacity-90
+      outline: border border-current hover:bg-current/10
+  - name: align
+    type: select
+    default: left
+    options: {left: "", center: text-center, right: text-right}
+example: {type: button, label: See the programme, href: "#"}

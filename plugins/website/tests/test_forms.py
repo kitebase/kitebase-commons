@@ -102,6 +102,12 @@ def test_the_declared_fields_arrive_in_their_types_and_no_other(desk):
         'day': '2026-12-15', 'about': 'r', 'message': 'one\n\ntwo', 'privacy': True})]
 
 
+def test_the_params_of_the_form_go_with_the_fields_whatever_is_sent(desk):
+    desk.declare({**CONTACT, 'params': {'campaign': 'Website'}})
+    assert desk.send({**GOOD, 'campaign': 'Mine'})[0] == 200
+    assert desk.got[0][1]['campaign'] == 'Website'
+
+
 def test_what_is_wrong_is_said_by_field(desk):
     status, data, _ = desk.send({'name': 'x' * 21, 'email': 'a@b, c@example.org', 'seats': 'many', 'day': '2026-13-01',
                                  'about': 'z'})
@@ -157,6 +163,7 @@ def test_what_a_stranger_wrote_stays_a_parameter_of_the_message(desk, monkeypatc
     ({'fields': [{'name': 'a', 'type': 'file'}]}, "type 'file'"), ({'fields': [{'name': 'homepage'}]}, 'homepage'),
     ({'fields': [{'name': 'a'}, {'row': [{'name': 'a'}]}]}, 'two fields'),
     ({'fields': [{'name': 'a', 'type': 'select'}]}, 'options'), ({'fields': [{'name': 'a', 'max': 0}]}, 'max'),
+    ({'params': {'name': 'x'}}, 'already'), ({'params': 'x'}, 'mapping'),
     ({'mail': {'to': 'a@b.c'}}, 'account'), ({'messages': {'wow': 'x'}}, 'messages'),
     ({'mail': {'account': 'o', 'to': 'a@b.c', 'subject': '{who}'}}, '{who}'),
     ({'mail': {'account': 'o', 'to': 'a@b.c', 'subject': 's', 'reply_to': 'name'}}, 'reply_to'),

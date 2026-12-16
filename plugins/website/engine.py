@@ -22,7 +22,7 @@ on its own, the script only enhances it. `_properties.yaml` holds properties
 several widgets share (`use: tone`). The site's own `widgets/` come after
 the plugins', for what only that site draws. A type already registered by
 another plugin is an error, unless the new schema says `replaces: true`. An icon is
-`<name>.svg` in an `icons/` folder, the site's own before the plugins'.
+a name of Lucide, of another set or a file of the site (icons.py).
 
 The frame of a page is `_page.html`, with the blocks `head`, `header`, `main`
 and `footer`. A page (or site.yaml, for every page) says `frame: <name>` to be
@@ -91,6 +91,8 @@ from markdown_it import MarkdownIt
 from markupsafe import Markup
 
 from kitebase.utils import deep_merge
+
+from website.icons import Icons
 
 log = logging.getLogger('kitebase')
 
@@ -244,7 +246,9 @@ def _read(path: Path, what: str) -> Any:
     try:
         return yaml.safe_load(path.read_text(encoding='utf-8'))
     except yaml.YAMLError as e:
-        raise SiteError(f"{what}: {e}") from e
+        # What a text trips on most, and YAML says without naming the way out.
+        hint = "\nA text with ? : or , in it wants quotes inside { }." if 'flow' in str(e) else ''
+        raise SiteError(f"{what}: {e}{hint}") from e
 
 
 FRAME = load_frame(Path(__file__).parent)
@@ -376,14 +380,14 @@ class Loader:
 # ── Phase 2: validate ────────────────────────────────────────────────────────
 
 class Validator:
-    def __init__(self, widgets: Dict[str, Widget], icons: Optional[Dict[str, Path]] = None,
+    def __init__(self, widgets: Dict[str, Widget], icons: Optional[Icons] = None,
                  image: Optional[Callable[[str], str]] = None,
                  rows: Optional[Callable[[Dict[str, Any], str], List[Any]]] = None,
                  allows: Optional[Callable[[Optional[str]], bool]] = None,
                  defaults: Optional[Dict[str, Dict[str, Any]]] = None) -> None:
         self.widgets = widgets
         self.defaults = defaults or {}      # the variants the theme chooses, by widget
-        self.icons = icons or {}
+        self.icons = icons or Icons([])
         self.image = image          # where an image's URL hangs from (Site.image)
         self.rows = rows            # the items of a list read from a source (Site.rows)
         self.allows = allows        # whether the viewer sees a widget: a refused one reads nothing
@@ -502,7 +506,8 @@ class Validator:
             return self.image(value)
         if prop.type == 'icon' and str(value) not in self.icons:
             self.errors.append(f"{path}: no icon '{value}' "
-                               f"(known: {', '.join(sorted(self.icons)) or 'none'})")
+                               + (f"(is it {', '.join(like)}?)" if (like := self.icons.like(str(value)))
+                                  else '(https://lucide.dev/icons lists them)'))
             return None
         return str(value)
 
@@ -681,11 +686,7 @@ class Site:
         self.ask = ask              # ask(endpoint, params): its data, None if refused
         self._name = ''
         self._params: Dict[str, str] = {}
-        # The first folder that has a name wins: the site's own icons come first.
-        self.icons: Dict[str, Path] = {}
-        for folder in icons or []:
-            for svg in sorted(folder.glob('*.svg')):
-                self.icons.setdefault(svg.stem, svg)
+        self.icons = Icons(icons or [])
         self._uid = itertools.count(1)
         self._used: set = set()
         self.loader = Loader(root, pages)
@@ -715,7 +716,7 @@ class Site:
                                 compose=self.compose, uid=self.uid, catalog=self.catalog,
                                 listing=self.listing, allows=self.allows, viewer=self.viewer,
                                 login=login, param=lambda name: self._params.get(name),
-                                here=self.here_is, form=self.form)
+                                here=self.here_is, form=self.form, icon_search=self.icons.search)
         # The links to this page, the ones to a section of it included.
         self.env.tests['here'] = lambda href: self.here_is(str(href).split('#')[0])
 
@@ -733,18 +734,18 @@ class Site:
         return data or {}
 
     def url(self, href: Optional[str]) -> str:
-        """A link of the site: '/about' and 'about' hang from the base, the rest stays."""
+        """A link of the site: '/about' and 'about' hang from the base, `media/...` (a
+        file's signed URL, as the data carries it) from the API, the rest stays."""
         if not href:
             return f'{self.base}/'
+        if href.startswith('media/'):
+            return f'{self.api}/{href}'
         if re.match(r'^[a-z][a-z0-9+.-]*:|^#|^//', href):
             return href
         return f"{self.base}/{href.lstrip('/')}"
 
     def image(self, href: str) -> str:
-        """The URL of an image: `media/<root>/<path>`, a file's signed URL as the data
-        carries it, hangs from where the API is mounted; the rest is a link of the site."""
-        if href.startswith('media/'):
-            return f'{self.api}/{href}'
+        """The URL of an image, as any other link."""
         return self.url(href)
 
     def md(self, text: Optional[str]) -> Markup:
@@ -767,9 +768,9 @@ class Site:
 
     def icon(self, name: Optional[str], cls: str = '') -> Markup:
         """The SVG of an icon, inline so it takes the colour of the text around it."""
-        if not name or name not in self.icons:
+        svg = self.icons.svg(name) if name else None
+        if svg is None:
             return Markup('')
-        svg = self.icons[name].read_text(encoding='utf-8').strip()
         attrs = f'<svg aria-hidden="true" class="{Markup.escape(cls)}" ' if cls else '<svg aria-hidden="true" '
         return Markup(svg.replace('<svg ', attrs, 1))
 

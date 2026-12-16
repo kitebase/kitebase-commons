@@ -1,0 +1,15 @@
+{% set asked = param('icon') or '' %}
+{% set found = icon_search(asked) %}
+<form method="get" class="mb-6 flex gap-2" role="search">
+  <input name="icon" value="{{ asked }}" aria-label="Name of the icon" placeholder="arrow, mail, cart..." autofocus class="w-full rounded-soft border border-border bg-surface px-3 py-2 text-fg">
+  <button class="rounded-control bg-primary px-6 py-2 role-ui text-on-primary">Search</button>
+</form>
+{% if found %}
+<ul class="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-4">
+  {% for name in found %}
+  <li class="flex flex-col items-center gap-2 rounded-soft border border-border p-4 text-center">{{ icon(name, 'size-8') }}<code class="text-sm break-all select-all">{{ name }}</code></li>
+  {% endfor %}
+</ul>
+{% elif asked %}
+<p class="text-muted">No icon has {{ asked }} in its name.</p>
+{% endif %}

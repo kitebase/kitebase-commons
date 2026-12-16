@@ -22,6 +22,6 @@ example:
       content:
         - {type: card, title: Wide cell, text: "In a wide cell the card turns **horizontal** on its own.", image: "https://picsum.photos/seed/bento-a/800/500"}
     - content:
-        - {type: card, title: Narrow, text: "One column, stacked.", icon: bolt, tone: primary}
+        - {type: card, title: Narrow, text: "One column, stacked.", icon: zap, tone: primary}
     - content:
         - {type: card, title: Narrow, text: "One column, stacked.", icon: globe, tone: accent}

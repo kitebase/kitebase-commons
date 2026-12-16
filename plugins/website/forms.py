@@ -14,7 +14,8 @@ the widget `form`:
     button: Send
     done: Thank you, we will write back.      # what shows once it has left
     fallback: Write to info@example.com       # in place of the form, with no script
-    endpoint: contact_request                 # gets the fields as its parameters
+    endpoint: crm_request_send                # gets the fields as its parameters
+    params: {campaign: Website}               # and these, which the browser never sees
     mail: {account: office, to: info@example.com, subject: "From the site: {name}",
            reply_to: email}                   # the field the answer goes to
     messages: {required: Please fill this in} # MESSAGES, in the words of the site
@@ -74,7 +75,7 @@ MESSAGES = {
     'sending': 'Sending...',
 }
 EMAIL = re.compile(r'^[^\s@,;:<>()\[\]"\\]+@[^\s@,;:<>()\[\]"\\]+\.[^\s@,;:<>()\[\]"\\]+$')
-KEYS = {'fields', 'button', 'done', 'fallback', 'endpoint', 'mail', 'messages'}
+KEYS = {'fields', 'button', 'done', 'fallback', 'endpoint', 'params', 'mail', 'messages'}
 FIELD_KEYS = {'name', 'type', 'label', 'required', 'max', 'width', 'options', 'help',
               'placeholder', 'autocomplete'}
 MAIL_KEYS = {'account', 'to', 'cc', 'subject', 'reply_to'}
@@ -104,6 +105,7 @@ class Form:
     messages: Dict[str, str]
     endpoint: Optional[str] = None
     mail: Optional[Dict[str, Any]] = None
+    params: Dict[str, Any] = field(default_factory=dict)    # for the endpoint, beside the fields
 
     @property
     def inputs(self) -> List[Input]:
@@ -181,11 +183,17 @@ def load_form(root: Path, name: str) -> Form:
         lost = [f for f in FIELD.findall(str(mail['subject'])) if f not in names]
         if lost:
             raise SiteError(f"{where}: mail.subject: {{{lost[0]}}} is not a field of the form")
+    params = data.get('params') or {}
+    if not isinstance(params, dict) or (params and not endpoint):
+        raise SiteError(f"{where}: params: a mapping, for the endpoint")
+    if set(params) & set(names):
+        raise SiteError(f"{where}: params: {', '.join(sorted(set(params) & set(names)))}: "
+                        f"a field of the form already")
     if not mail and not endpoint:
         raise SiteError(f"{where}: what is sent goes nowhere: name an endpoint or a mail")
     return Form(name, rows, str(data.get('button') or 'Send'), str(data.get('done') or 'Thank you.'),
                 str(data.get('fallback') or 'This form needs JavaScript.'),
-                {**MESSAGES, **{k: str(v) for k, v in messages.items()}}, endpoint, mail)
+                {**MESSAGES, **{k: str(v) for k, v in messages.items()}}, endpoint, mail, params)
 
 
 # ── The proof ────────────────────────────────────────────────────────────────
@@ -301,7 +309,7 @@ def send_mail(form: Form, got: Dict[str, Any]) -> None:
 def _deliver(form: Form, got: Dict[str, Any]) -> Optional[str]:
     """Hand the fields over; the words of a refusal for whoever sent them, or None."""
     if form.endpoint:
-        reply = kitebase.utils.get_app().call(form.endpoint, got)
+        reply = kitebase.utils.get_app().call(form.endpoint, {**got, **form.params})
         if reply.get('status') != 'success':
             log.warning("website: form '%s': endpoint %s answered %s (%s)", form.name, form.endpoint,
                         reply.get('code'), reply.get('message'))

@@ -27,7 +27,8 @@ content:
 ```yaml
 # config.yaml of the application
 website:
-  base: /site        # where the site is mounted; '' at the root, with no client there
+  base: /site        # where the site is mounted; '' at the root, with the client under
+                     # /admin/ (client: role: admin)
   folder: site       # relative to config.yaml
 ```
 
@@ -83,13 +84,33 @@ that does not exist is a warning in the log, and the page goes on without it.
 
 `type: catalog` on a page draws them all, with their properties and an example,
 from their schemas. Layout: `section`, `bento`, `panel`, `backdrop`, `tabs`.
-Content: `hero`, `richtext`, `card`, `cite`, `image`, `gallery`, `video`,
+Content: `hero`, `richtext`, `button`, `card`, `cite`, `image`, `gallery`, `video`,
 `carousel`, `accordion`, `list`. And `form` and `login`.
 
 A `panel` with an `image` or an `icon` puts it beside any content: a form next to a
 picture is a `form` inside a `panel`.
 
 Markdown takes no HTML: a text may come from whoever writes in the admin.
+
+### The icons
+
+`icon: truck` is the icon of that name in [Lucide](https://lucide.dev/icons), which
+comes with the plugin and is the set the admin's menus use. A name that is not there
+is an error that says which ones look like it, and `type: icons` on a page searches
+them.
+
+Another library goes by its prefix, `icon: bi:truck`, once its file is in the
+`icons/` folder of the site. Iconify publishes them all in one format
+([icon-sets](https://github.com/iconify/icon-sets/tree/master/json)), one file each:
+
+```bash
+curl -L -o site/icons/bi.json https://raw.githubusercontent.com/iconify/icon-sets/master/json/bi.json
+```
+
+For a few icons, or for your own logo, a file is enough: `site/icons/our-logo.svg` is
+`icon: our-logo`. A page carries only the drawings it shows, whatever the sets weigh.
+Mind the licence of each set. Lucide itself is updated the same way, over
+`icons/lucide.json`.
 
 ### Writing one
 
@@ -128,6 +149,9 @@ leaves out.
 `shadow-raised`, `rounded-soft`. `style=` only carries a value into a CSS
 variable. Pages have neither `class` nor `style`: a look that is missing is a
 token, a variant or a widget.
+
+**Include the plugin `acl`.** Without it there is no access control and the pages read
+every row they ask for, whoever is looking; `kitebase check` says so.
 
 ## The data
 
@@ -204,6 +228,10 @@ A field is `text`, `email`, `tel`, `number`, `date`, `textarea`, `select` (with
 `options:`) or `checkbox`, with `required`, `max` (200 characters, 5000 for a
 textarea), `help`, `placeholder` and `autocomplete`. `messages:` says what is wrong
 in the words of the site; the names are `MESSAGES` in `forms.py`.
+
+`params:` are fixed values for the endpoint, beside the fields: the browser neither
+sees nor changes them. With the CRM, `endpoint: crm_request_send` and `params:
+{campaign: Website}` put what is sent among its requests (the plugin `crm_requests`).
 
 What is sent goes to `mail:`, through an account of the `smtp` plugin, whose log
 keeps the message even when it does not leave; or to `endpoint:`, called with the

@@ -26,6 +26,7 @@ says so when the site reads no data.
 
     (cd server && uv run pytest -q ../commons/plugins/website/tests)
 """
+import json
 import sys
 from pathlib import Path
 
@@ -313,12 +314,30 @@ def test_an_unknown_icon_is_refused_and_the_site_icon_wins(site):
     assert 'data-own="1"' in s.render('index')
 
 
+def test_an_icon_of_another_set_goes_by_its_prefix(site):
+    s = site({'pages/index.yaml': {'content': []},
+              'icons/mine.json': json.dumps({'prefix': 'mine', 'icons': {
+                  'kite': {'body': '<path d="M1 1"/>', 'width': 20}, 'gone': {'body': '<g/>', 'hidden': True}},
+                  'aliases': {'glider': {'parent': 'kite'}}}),
+              'icons/half.json': '404: Not Found'})
+    assert s.icons.svg('mine:glider') == s.icons.svg('mine:kite')
+    assert 'viewBox="0 0 20 16"' in s.icons.svg('mine:kite')
+    assert 'kite' not in s.icons and 'half:kite' not in s.icons and 'truck' in s.icons
+    assert s.icons.search('mine') == ['mine:kite']
+
+
+def test_an_icon_written_wrong_says_which_look_like_it(site):
+    s = site({'pages/index.yaml': {'content': [{'type': 'card', 'icon': 'trukc'}]}})
+    with pytest.raises(SiteError, match=r"no icon 'trukc' \(is it truck"):
+        s.page('index')
+
+
 def test_cite_is_a_card_with_the_quote_defaults(site):
     s = site({'pages/index.yaml': {'content': [{'type': 'cite', 'text': 'Read <more>', 'author': 'Ann'}]}})
     html = s.render('index')
     assert '<blockquote>' in html and 'Read &lt;more&gt;' in html and 'Ann' in html
     assert 'bg-surface-muted' in html and 'shadow-floating' in html      # muted, floating
-    assert '<path d="M10 6H5' in html                                     # the quote icon
+    assert str(s.icon('quote', 'h-16 w-16 opacity-90')) in html
 
 
 def test_uid_is_unique_in_a_page_and_starts_again_on_the_next(site):
@@ -663,3 +682,16 @@ def test_a_widget_with_an_endpoint_needs_a_site_that_reads(site, tmp_path):
         s.render('')
     with pytest.raises(SiteError, match='endpoint: is the name of the endpoint'):
         load_widgets(counter_widgets(tmp_path, endpoint=['x']))
+
+
+def test_a_text_yaml_cannot_read_says_how_to_write_it(site):
+    s = site({'pages/index.yaml': {'content': []}})
+    (s.root / 'pages/index.yaml').write_text('content: [{type: card, title: Open today?, text: Yes}]\n', encoding='utf-8')
+    with pytest.raises(SiteError, match='wants quotes'):
+        s.render('')
+
+
+def test_a_link_may_be_a_file_of_the_application(site):
+    s = site({'pages/index.yaml': {'content': [{'type': 'card', 'title': 'a', 'href': 'media/dms/a.pdf?e=1&s=2'}]}})
+    s.api = '/kitebase'
+    assert 'href="/kitebase/media/dms/a.pdf?e=1&amp;s=2"' in s.render('')

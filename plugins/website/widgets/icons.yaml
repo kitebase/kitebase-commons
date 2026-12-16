@@ -1,0 +1,7 @@
+name: Icons
+category: reference
+description: >-
+  The icons a page may name, found by their names: for who writes the site, not
+  for who visits it. An export leaves it out.
+viewer: true
+properties: []
