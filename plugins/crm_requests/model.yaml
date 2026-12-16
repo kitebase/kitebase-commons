@@ -1,0 +1,87 @@
+tables:
+
+  CrmRequest:
+    name: crm_requests
+    label: "Request"
+    help: |
+      What someone asked, from the site or by phone, before it is anything
+      else. Read it and decide: it becomes an opportunity, it is answered, or
+      it is not wanted. What has been decided on is archived.
+    tags: [document]
+    mixins: [TimeStamp, Archivable]
+    columns:
+      - name: id
+        type: ID
+
+      - name: name
+        type: Description
+        nullable: false
+        label: "Name"
+        help: "Who asks, as they wrote it."
+
+      - name: email
+        type: Email
+        length: 120
+        label: "Email"
+
+      - name: phone
+        type: String
+        length: 40
+        label: "Phone"
+
+      - name: zip
+        type: String
+        length: 20
+        label: "ZIP"
+
+      - name: city
+        type: String
+        length: 80
+        label: "City"
+
+      - name: about
+        type: String
+        length: 80
+        label: "About"
+
+      - name: message
+        type: Text
+        nullable: false
+        label: "Message"
+
+      # A campaign is where it came from: the site, a fair, a help desk
+      - name: campaign_id
+        label: "Campaign"
+        help: "Where it came from."
+        foreign_key:
+          target: Campaign.id
+          relation: campaign
+          backref: requests
+
+      # Written by the commands of the list, never by hand: a state that says
+      # opportunity is true only when there is one
+      - name: state
+        type: ShortStr
+        default: "'new'"
+        nullable: false
+        editable: false
+        label: "State"
+        choices:
+          - { value: new, label: New }
+          - { value: accepted, label: Opportunity }
+          - { value: answered, label: Answered }
+          - { value: unwanted, label: Not wanted }
+
+      - name: handled_at
+        type: DateTime
+        editable: false
+        label: "Decided on"
+
+      - name: opportunity_id
+        editable: false
+        label: "Opportunity"
+        foreign_key:
+          target: Opportunity.id
+          relation: opportunity
+          backref: requests
+          ondelete: SET NULL

@@ -1,0 +1,4 @@
+# Who may send a request: an application gives it to whoever writes from
+# outside, as the visitor of a site, who reads nothing of what is here.
+permissions:
+  crm_requests.send: { label: Send a request }

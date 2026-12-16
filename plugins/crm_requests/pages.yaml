@@ -1,0 +1,139 @@
+# The pages of the requests. Menu-silent like the rest of the commons.
+
+pages:
+
+  crmrequest_list:
+    title: Requests
+    help: What people asked and nobody has decided on yet. Read each one, then make it an opportunity, say it was answered, or that it is not wanted. "Archive" shows those already decided on.
+    content:
+      $ref: views.crm_request_table
+      source:
+        model: CrmRequest
+        joins:
+          - Campaign: {type: left, "on": "CrmRequest.campaign_id = Campaign.id"}
+        order_by: [[created_at, desc]]
+
+  crmrequest_form:
+    title: Request
+    content:
+      type: form
+      source:
+        model: CrmRequest
+        id: $props.id
+      layout:
+        - id: who
+          type: section
+          columns:
+            - id: main
+              fields:
+                - { name: name, width: 40% }
+                - { name: email, width: 35% }
+                - { name: phone, width: 25% }
+                - { name: zip, width: 15% }
+                - { name: city, width: 25% }
+                - { name: about, width: 30% }
+                - { name: campaign_id, width: 30% }
+                - { name: message, widget: textarea, width: 100% }
+        - id: decided
+          type: section
+          columns:
+            - id: main
+              fields:
+                - { name: state, width: 25% }
+                - { name: handled_at, width: 25% }
+                - { name: opportunity_id, width: 50% }
+
+views:
+
+  crm_request_table:
+    type: table
+    columns:
+      - field: created_at
+        title: Arrived
+        formatter: date
+        width: 110
+      - field: name
+        title: Name
+        width: 180
+      - field: about
+        title: About
+        width: 120
+      - field: message
+        title: Message
+      - field: email
+        title: Email
+        width: 200
+      - field: Campaign.name as campaign
+        title: Campaign
+        width: 130
+      - field: state
+        title: State
+        width: 110
+        tone: { values: { accepted: success, answered: success, unwanted: danger } }
+    navigator:
+      commands:
+        - id: accept
+          label: Make an opportunity
+          help: Writes an opportunity from this request, on the partner you choose. Whoever has the same email is proposed, but an email proves nothing, so look at what is written.
+          icon: handshake
+          toolbar: true
+          scope: row
+          key: o
+          endpoint: crm_request_accept
+        - id: answered
+          label: Answered
+          help: The request was dealt with and nothing comes of it. It goes to the archive.
+          icon: check
+          toolbar: true
+          scope: global
+          endpoint: crm_request_decide
+          params: { state: answered }
+        - id: unwanted
+          label: Not wanted
+          help: Advertising, or a joke. It goes to the archive marked as such, until the old ones are deleted.
+          icon: ban
+          toolbar: true
+          scope: global
+          endpoint: crm_request_decide
+          params: { state: unwanted }
+        - id: renew
+          label: Back to the new ones
+          help: Takes the decision back.
+          icon: undo-2
+          scope: global
+          endpoint: crm_request_decide
+          params: { state: new }
+        - id: archive
+          label: Archive
+          scope: global
+          key: a
+          endpoint: archivable
+        - id: delete_old
+          label: Delete the old ones
+          help: Deletes for good the requests decided on some time ago. The opportunities they became stay.
+          icon: trash-2
+          scope: global
+          endpoint: crm_requests_old
+
+  crm_requests_old_form:
+    type: form
+    presentation: dialog
+    source: {}
+    layout:
+      - type: section
+        id: which
+        fields:
+          - name: which
+            label: Which ones
+            type: String
+            widget: combobox
+            required: true
+            default: unwanted
+            choices:
+              - { value: unwanted, label: Only those not wanted }
+              - { value: all, label: All those decided on }
+          - name: days
+            label: Decided on more than this many days ago
+            type: Integer
+            required: true
+            default: 90

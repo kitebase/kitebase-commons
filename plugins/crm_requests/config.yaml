@@ -1,0 +1,13 @@
+# What people ask before they are anybody's customer: the contacts of a site, a
+# call, a fair. A request waits here until someone has read it, and only then
+# becomes an opportunity of the CRM, or is answered, or put aside. Nothing a
+# stranger writes reaches the partners by itself.
+#
+# See README.md.
+name: crm_requests
+version: 0.0.1
+description: Requests from outside, read by a person before they reach the CRM
+license: MIT
+author: "Claudio Driussi"
+url: https://claudiodriussi.it
+depends_on: [crm]

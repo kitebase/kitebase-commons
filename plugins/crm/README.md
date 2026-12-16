@@ -8,6 +8,9 @@ It depends on `partners` and `activities`; `smtp` is optional. Like the rest of
 the commons it is menu-silent: it draws pages and commands, and the
 application puts them in its menu. The demo does it in `demo_crm`.
 
+What is asked from outside, as from the contacts of a site, waits in the plugin
+`crm_requests` until someone has read it.
+
 ## The model
 
 - **Opportunity**: a real negotiation, someone showed interest. Not one per
