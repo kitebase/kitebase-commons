@@ -8,7 +8,7 @@ data a page shows comes through the dispatcher (app.call), under that context.
 A page is `<base>/<name>`, built by engine.Site from the site folder; the files
 under `<base>/_assets/` come from `<folder>/assets/`, the compiled CSS among them;
 `<base>/_widgets/<type>.js` is the script of a widget, `<base>/_form/<name>` what
-answers a form (forms.py).
+answers a form (forms.py), `<base>/<name>/feed.xml` the feed of a page (feed.py).
 
 Whoever logs in (`website: login:`) is a row of the application's frontend
 table, never a user of the staff: the browser keeps a signed cookie, not a
@@ -35,7 +35,7 @@ from kitebase.web import WebReply, WebRequest, register_web, set_cookie, sign, u
 
 from website.engine import (LoginRequired, PageNotFound, Site, SiteError, SourceRefused,
                             load_widgets)
-from website import forms
+from website import feed, forms
 from website.themes import Theme, load_themes
 
 log = logging.getLogger('kitebase')
@@ -61,7 +61,10 @@ def options(app: Any) -> Dict[str, Any]:
                 raise SiteError(f"website.login.{key}: required, as in "
                                 f"login: {{table: Member, prefix: member, roles: [shop.member]}}")
     sent = found.get('forms') or {}
-    return {'base': found.get('base'), 'login': login or None,
+    url = str(found.get('url') or '').rstrip('/')
+    if url and not url.startswith(('http://', 'https://')):
+        raise SiteError(f"website.url: the whole address of the site, as https://example.com, not {url}")
+    return {'base': found.get('base'), 'login': login or None, 'url': url,
             # Where the forms of an exported site are sent, and the sites they come from.
             'forms': {'url': str(sent.get('url') or '').rstrip('/'),
                       'origins': [str(o).rstrip('/') for o in sent.get('origins') or []]},
@@ -88,8 +91,9 @@ def themes_of(app: Any) -> Dict[str, Theme]:
     return load_themes([f for f in folders if f.is_dir()], load_widgets(widget_folders(app)))
 
 
-def build_site(app: Any, base: str, api: str, static: bool = False) -> Site:
-    """The site of this application mounted at `base`, with the API at `api`."""
+def build_site(app: Any, base: str, api: str, static: bool = False, address: Optional[str] = None) -> Site:
+    """The site of this application mounted at `base`, with the API at `api`; published at
+    `address`, the one of config.yaml unless it is said."""
     opts = options(app)
     own = opts['folder']
 
@@ -104,7 +108,7 @@ def build_site(app: Any, base: str, api: str, static: bool = False) -> Site:
                 allowed, viewer, bool(opts['login']) and not static, ask,
                 {name: {'defaults': theme.defaults, 'frame': theme.frame, 'rhythm': theme.rhythm}
                  for name, theme in themes_of(app).items()}, static,
-                opts['forms']['url'] if static else None)
+                opts['forms']['url'] if static else None, opts['url'] if address is None else address)
 
 
 _SITES: Dict[int, Site] = {}
@@ -282,10 +286,14 @@ def handle(app: Any, request: WebRequest) -> WebReply:
             raise NotFound(f'No script {request.path}')
         return WebReply(script.read_bytes(), content_type='text/javascript; charset=utf-8',
                         headers={'Cache-Control': 'no-cache'})
+    headers = {'Cache-Control': 'private, no-store'} if login else {}
+    page, _, last = request.path.rpartition('/')
     try:
         with kitebase.context.use(who(app, request)):
-            return WebReply(site.render(request.path, request.query),
-                            headers={'Cache-Control': 'private, no-store'} if login else {})
+            if last == feed.FILE:
+                return WebReply(site.feed(page), content_type='application/rss+xml; charset=utf-8',
+                                headers=headers)
+            return WebReply(site.render(request.path, request.query), headers=headers)
     except LoginRequired:
         asked = site.url(request.path) + ('?' + '&'.join(f'{k}={quote(v)}' for k, v in
                                                           request.query.items()) if request.query else '')

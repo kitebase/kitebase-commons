@@ -128,6 +128,44 @@ def test_by_tag_by_number_and_by_choice(write):
     assert [p['slug'] for p in turned['records']] == ['post-3'] and turned['total'] == 3
 
 
+def tags(**params):
+    return ok('blog_tags', params, ['reader'])
+
+
+def test_the_categories_are_the_tags_of_what_is_out(write):
+    write('One', day(-1), tags=['Paper/Cotton', 'Ink'])
+    write('Two', day(-2), tags=['Paper'])
+    write('Draft', tags=['Secret'])
+    write('Later', day(1), tags=['Secret too'])
+    assert tags(blog='blog')[0]['blog'] == 'blog'
+    assert [{k: v for k, v in t.items() if k != 'blog'} for t in tags()] == [
+        {'slug': 'paper-cotton', 'tag': 'Paper/Cotton', 'label': 'Cotton', 'posts': 1},
+        {'slug': 'ink', 'tag': 'Ink', 'label': 'Ink', 'posts': 1},
+        {'slug': 'paper', 'tag': 'Paper', 'label': 'Paper', 'posts': 2}]
+    assert [t['slug'] for t in tags(post='two')] == ['paper']
+    assert [t['tag'] for t in tags(slug='paper-cotton')] == ['Paper/Cotton']
+    assert tags(slug='secret') == [] and tags(post='draft') == []
+    assert call('blog_tags', {}, [])['code'] == 403
+
+
+def test_a_tag_goes_by_its_address_too(write):
+    write('One', day(-1), tags=['Paper/Cotton'])
+    write('Two', day(-2), tags=['Paper'])
+    assert [p['slug'] for p in read(tag='paper-cotton')] == ['one']
+    assert [p['slug'] for p in read(tag='paper')] == ['one', 'two']
+
+
+def test_related_posts_share_a_tag_the_closest_first(write):
+    write('This', day(-1), tags=['Paper', 'Ink'])
+    write('One in common', day(-2), tags=['Paper'])
+    write('Two in common', day(-3), tags=['Paper', 'Ink'])
+    write('None', day(-4), tags=['Pens'])
+    write('Draft', tags=['Paper', 'Ink'])
+    assert [p['slug'] for p in read(related='this')] == ['two-in-common', 'one-in-common']
+    assert [p['slug'] for p in read(related='this', last=1)] == ['two-in-common']
+    assert read(related='none') == [] and read(related='nothing') == []
+
+
 def test_a_cover_is_a_picture_of_the_blog(write):
     picture = ok('dms_upload', {'container': 'blog', 'file': UploadedFile('desk.png', iter([PNG]))})
     row = write('With a cover', day(0))

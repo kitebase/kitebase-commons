@@ -3,6 +3,7 @@
 title: Example Trading
 theme: trading
 lang: en
+image: /_assets/front.jpg      # beside a link to the site, where the page has none of its own
 footer: Example Trading Ltd, 1 Market Street, Springfield. A kitebase demo.
 nav:
   - {label: Products, href: /products}

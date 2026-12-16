@@ -11,6 +11,11 @@ properties:
     options:
       full: bg-primary text-on-primary hover:opacity-90
       outline: border border-current hover:bg-current/10
+  - name: size
+    type: select
+    description: Small stands among others, as the tags of a post
+    default: normal
+    options: {normal: px-6 py-3, small: px-3 py-1 text-sm}
   - name: align
     type: select
     default: left

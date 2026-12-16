@@ -1,6 +1,11 @@
 # The second blog: another container, another page, and the look it likes. Here one
 # post under the other, wide.
 title: From the workshop
+description: Sam and the others, on what crosses their table.
+# workshop/feed.xml, for who follows it with a reader of feeds
+feed:
+  from: {endpoint: blog_posts, params: {blog: workshop}}
+  item: {title: "{title}", href: "/{blog}/{slug}", text: "{summary}", date: "{published}"}
 
 content:
   - type: section
@@ -9,6 +14,13 @@ content:
         text: |
           # From the workshop
           Sam and the others, on what crosses their table.
+          [Follow it](/workshop/feed.xml) with a reader of feeds.
+      - type: list
+        endpoint: blog_tags
+        params: {blog: workshop}
+        item: {type: button, label: "{label} ({posts})", href: "/workshop/tag/{slug}", style: outline, size: small}
+        flow: inline
+        empty: ""
       - type: list
         endpoint: blog_posts
         params: {blog: workshop, variants: {cover: medium}}

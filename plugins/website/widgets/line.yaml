@@ -1,0 +1,10 @@
+name: Line
+category: content
+description: >-
+  A title that is a link, with a short note before it: the row of a list that
+  takes little room, the last posts with their days, the files with their sizes.
+properties:
+  - {name: title, type: text, required: true}
+  - {name: href, type: text, description: Where the title leads}
+  - {name: note, type: text, description: "A few words before the title: a date, a place"}
+example: {type: line, note: 16 December 2026, title: How to read the weight of a paper, href: "#"}

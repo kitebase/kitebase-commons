@@ -79,12 +79,13 @@ The number on the wrapper...
 
 ## On the site
 
-Two endpoints, which give what is out and nothing else:
+Three endpoints, which give what is out and nothing else:
 
 | endpoint | params | |
 |---|---|---|
-| `blog_posts` | `blog`, `tag`, `last`, `posts`, `variants` | the posts, the last first |
+| `blog_posts` | `blog`, `tag`, `related`, `posts`, `last`, `variants` | the posts, the last first |
 | `blog_post` | `blog`, `slug`, `variants` | one, with its text in `body` |
+| `blog_tags` | `blog`, `post`, `slug` | the tags of what is out, or those of one post |
 
 `blog` is the code of the container. Without it `blog_posts` gives the posts of all the
 blogs, and `blog_post` wants it as soon as there are two.
@@ -113,6 +114,7 @@ title: "{record.title}"
 record:
   endpoint: blog_post
   params: {blog: blog, slug: "{path.slug}"}
+image: "{record.cover}"          # beside a link to it, on a social network
 content:
   - type: section
     content:
@@ -120,6 +122,68 @@ content:
       - {type: image, src: "{record.cover}", ratio: wide}
       - {type: richtext, text: "{record.body}"}
 ```
+
+### Categories
+
+They are the tags, the ones of the posts that are out. `blog_tags` says of each its `slug`,
+`topics-paper` for Topics/Paper, the `tag`, its last piece as `label`, and how many
+`posts` it has. A row of small buttons leads to their pages:
+
+```yaml
+- type: list
+  endpoint: blog_tags
+  params: {blog: blog}
+  item: {type: button, label: "{label} ({posts})", href: "/blog/tag/{slug}", style: outline, size: small}
+  flow: inline
+  empty: ""
+```
+
+```yaml
+# site/pages/blog/tag/[tag].yaml
+title: "{record.label}"
+record:
+  endpoint: blog_tags
+  params: {blog: blog, slug: "{path.tag}"}
+content:
+  - type: section
+    content:
+      - {type: richtext, text: "# {record.label}"}
+      - type: list
+        endpoint: blog_posts
+        params: {blog: blog, tag: "{record.tag}"}
+        item: {type: line, note: "{published|date}", title: "{title}", href: "/blog/{slug}"}
+        page_size: 30
+```
+
+A category no post has is a page that does not exist. One that gathers others, Topics, has
+a page when a post has that tag itself.
+
+### See also
+
+`related` gives the posts that share a tag with one, the closest first. At the end of the
+page of a post:
+
+```yaml
+- type: list
+  title: See also
+  endpoint: blog_posts
+  params: {blog: blog, related: "{record.slug}", last: 4}
+  item: {type: line, note: "{published|date}", title: "{title}", href: "/blog/{slug}"}
+  empty: ""                        # with none, the title is not there either
+```
+
+### The feed
+
+On the page of the list, for who follows the blog with a reader of feeds: it is
+`/blog/feed.xml`, and it wants `website: url:`.
+
+```yaml
+feed:
+  from: {endpoint: blog_posts, params: {blog: blog}}
+  item: {title: "{title}", href: "/blog/{slug}", text: "{summary}", date: "{published}"}
+```
+
+### Other lists
 
 Other lists are the same with other parameters: the last five of a tag,
 `{tag: Topics/Paper, last: 5}`; a few chosen by hand, in the order they are written,

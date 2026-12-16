@@ -68,6 +68,11 @@ A widget that fills the width of the page says `band:` in its schema, `solid`
 when one colour fills it and `filled` otherwise, and puts `w.rhythm` among the
 classes of its root: the rhythm of the theme ties it to its neighbours.
 
+Where the site is published (`website: url:`) is what makes an address whole, for
+whoever reads it outside a browser: the `feed:` of a page (feed.py), served beside it
+as `feed.xml`, and the picture a social network shows with a link, the `image:` of
+the page or of the site.
+
 A widget whose output depends on who is looking says `viewer: true` in its
 schema: an export leaves it out.
 
@@ -92,6 +97,7 @@ from markupsafe import Markup
 
 from kitebase.utils import deep_merge
 
+from website import feed
 from website.dates import readable
 from website.icons import Icons
 
@@ -108,7 +114,7 @@ Fetch = Callable[[Dict[str, Any], int, Optional[int]], Optional[Tuple[List[Dict[
 # What any widget may carry besides its schema: the engine reads them.
 ENGINE_KEYS = {'type', 'id', 'access'}
 PAGE_KEYS = {'title', 'description', 'theme', 'lang', 'frame', 'access', 'record', 'content',
-             'aside'}
+             'aside', 'image', 'feed'}
 NAME = re.compile(r'^[a-z0-9][a-z0-9_-]*$')
 # A page that answers every name of its folder: pages/books/[id].yaml.
 PARAMETER = re.compile(r'^\[([a-z_][a-z0-9_]*)\]$')
@@ -409,6 +415,15 @@ class Validator:
         if data.get('frame') is not None and not (
                 isinstance(data['frame'], str) and NAME.match(data['frame'])):
             self.errors.append("frame: a name like 'landing', drawn by _page_landing.html")
+        if data.get('image') is not None and not isinstance(data['image'], str):
+            self.errors.append("image: the address of a picture")
+        if 'feed' in data:
+            said = data['feed']
+            if not isinstance(said, dict) or not isinstance(said.get('item'), dict) or 'from' not in said:
+                self.errors.append("feed: {from: <source>, item: {title, href, text, date}}")
+            elif unknown := set(said['item']) - set(feed.KEYS):
+                self.warnings.append(f"feed.item: {', '.join(sorted(unknown))}: "
+                                     f"an item has {', '.join(feed.KEYS)}")
         return out
 
     def children(self, value: Any, path: str) -> List[Dict[str, Any]]:
@@ -663,6 +678,9 @@ class Site:
     `base` is where the site is mounted ('/site', '' at the root): the links of
     the pages are written relative to the site and joined to it here. `api` is
     where the API is mounted ('/kitebase'), which the media files hang from.
+
+    `address` is where the public reads it, whole ('https://example.com/site');
+    without it nothing that wants a whole address is drawn.
     """
 
     def __init__(self, root: Path, widgets: Dict[str, Widget], templates: List[Path],
@@ -674,10 +692,12 @@ class Site:
                  login: bool = False,
                  ask: Optional[Callable[[str, Dict[str, Any]], Any]] = None,
                  themes: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None,
-                 static: bool = False, forms_at: Optional[str] = None) -> None:
+                 static: bool = False, forms_at: Optional[str] = None,
+                 address: str = '') -> None:
         self.root = root
         self.themes = themes        # by name, what each chooses: defaults, frame, rhythm
         self.static = static
+        self.address = address.rstrip('/')
         self.forms_at = base if forms_at is None else forms_at
         self._theme = ''
         self.widgets = widgets
@@ -748,6 +768,18 @@ class Site:
         if re.match(r'^[a-z][a-z0-9+.-]*:|^#|^//', href):
             return href
         return f"{self.base}/{href.lstrip('/')}"
+
+    def absolute(self, href: Optional[str]) -> str:
+        """A link of the site as it is written outside of it, with its host."""
+        return self.whole(self.url(href))
+
+    def whole(self, url: str) -> str:
+        """An address of this host with the host in it; one that has its own stays."""
+        if url.startswith(f'{self.base}/') and not url.startswith('//'):
+            return self.address + url[len(self.base):]
+        if url.startswith('/') and not url.startswith('//'):      # the files of the application
+            return '/'.join(self.address.split('/')[:3]) + url
+        return url
 
     def image(self, href: str) -> str:
         """The URL of an image, as any other link."""
@@ -884,6 +916,9 @@ class Site:
                                       f"(known: {', '.join(sorted(self.themes))})")
             self._theme = 'default'
         page = validator.page(raw)
+        if 'feed' in page and not self.address:
+            validator.warnings.append("feed: needs the address the site is published at: "
+                                      "website: url: in config.yaml")
         if validator.errors:
             raise SiteError(f"page '{name or 'index'}':\n  " + '\n  '.join(validator.errors))
         rhythm(raw.get('content'), page['content'], self.chosen('rhythm'), self.widgets, self.allows)
@@ -949,6 +984,21 @@ class Site:
         spec = self.widgets.get(kind)
         return spec.script if spec else None
 
+    def feed(self, name: str) -> str:
+        """The feed of the page `name`, which is not there when the page has none."""
+        self._name, self._params = name, {}
+        page, _ = self.page(name)
+        if 'feed' not in page:
+            raise PageNotFound(f"No feed of '{name or 'index'}'")
+        if not self.address:
+            raise SiteError(f"page '{name or 'index'}': feed: needs the address the site is "
+                            f"published at: website: url: in config.yaml")
+        site = self.config()
+        items = self.rows({'limit': feed.LIMIT, **page['feed']}, 'feed')
+        titles = [page.get('title'), site.get('title')]
+        return feed.write(' - '.join(dict.fromkeys(str(t) for t in titles if t)),
+                          str(page.get('description') or ''), self._lang, f'/{name}', items, self.absolute)
+
     def render(self, name: str, params: Optional[Dict[str, str]] = None) -> str:
         """The page `name`; `params` are the parameters of the request (the page of a list)."""
         self._uid = itertools.count(1)
@@ -974,8 +1024,18 @@ class Site:
         return loaded.render(
             site=site, page=page, theme=self._theme, frame=choices,
             look={n: FRAME[n].options[c] for n, c in choices.items()},
-            lang=self._lang, body=body, aside=aside,
-            scripts=scripts)
+            lang=self._lang, body=body, aside=aside, scripts=scripts, social=self.social(page, site),
+            feed=self.url(f'/{name}/{feed.FILE}' if name else feed.FILE)
+            if 'feed' in page and self.address else None)
+
+    def social(self, page: Dict[str, Any], site: Dict[str, Any]) -> Dict[str, str]:
+        """What a page says of itself to who shows a link to it, in the words of Open Graph."""
+        image = page.get('image') or site.get('image')
+        found = {'type': 'website', 'title': page.get('title') or site.get('title'),
+                 'description': page.get('description'), 'site_name': site.get('title')}
+        if self.address:
+            found.update(url=self.absolute(f'/{self._name}'), image=self.absolute(image) if image else None)
+        return {key: str(value) for key, value in found.items() if value}
 
     def site_config(self) -> Dict[str, Any]:
         """site.yaml with what the frame draws validated: its `aside` and `frame`."""

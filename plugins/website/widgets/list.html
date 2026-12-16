@@ -1,8 +1,10 @@
 {% set got = listing(w) %}
+{% if got['items'] or w.empty %}
 <div{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
+  {% if w.title %}<h2 class="mt-6 mb-4 role-heading text-2xl">{{ w.title }}</h2>{% endif %}
   {% if got['items'] %}
-  <ul class="site-list grid {{ v.gap }}" style="--cols: {{ w.columns | int }};">
-    {% for item in got['items'] %}<li class="@container">{{ item }}</li>{% endfor %}
+  <ul class="{{ v.flow }} {{ v.gap }}" style="--cols: {{ w.columns | int }};">
+    {% for item in got['items'] %}<li{% if w.flow == 'columns' %} class="@container"{% endif %}>{{ item }}</li>{% endfor %}
   </ul>
   {% else %}
   <p class="text-muted">{{ w.empty }}</p>
@@ -15,3 +17,4 @@
   </nav>
   {% endif %}
 </div>
+{% endif %}

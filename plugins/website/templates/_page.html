@@ -6,6 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ page.get('title') or site.get('title', '') }}</title>
   {% if page.get('description') %}<meta name="description" content="{{ page.description }}">{% endif %}
+  {% for name, value in social.items() %}<meta property="og:{{ name }}" content="{{ value }}">
+  {% endfor %}
+  <meta name="twitter:card" content="{{ 'summary_large_image' if 'image' in social else 'summary' }}">
+  {% if feed %}<link rel="alternate" type="application/rss+xml" title="{{ page.get('title') or site.get('title', '') }}" href="{{ feed }}">{% endif %}
   <link rel="stylesheet" href="{{ url('_assets/site.css') }}">
   {% for src in scripts %}<script type="module" src="{{ src }}"></script>
   {% endfor %}

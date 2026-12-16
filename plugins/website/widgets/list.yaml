@@ -5,6 +5,7 @@ description: >-
   The source is a query or an endpoint, read as the visitor may: a table the
   visitor may not read shows the empty text.
 properties:
+  - {name: title, type: text, description: Above the rows; with no row and no empty text it is not there either}
   - name: query
     type: object
     description: "The query, in the syntax of the querybuilder: {table: Book, select: [id, title], filters: {...}, order_by: [title]}"
@@ -16,6 +17,11 @@ properties:
     required: true
     description: "The widget of each row; {field} in its texts takes the value of the row, as in {type: card, title: \"{title}\"}"
   - {name: page_size, type: number, default: 0, description: Rows per page; 0 shows them all}
+  - name: flow
+    type: select
+    description: In columns, or one beside the other as wide as each is, for tags and small buttons
+    default: columns
+    options: {columns: site-list grid, inline: my-4 flex flex-wrap items-center}
   - {name: columns, type: number, default: 1, description: Columns where there is room; one where it is narrow}
   - {use: gap}
-  - {name: empty, type: text, default: Nothing to show yet., description: What shows when there is no row}
+  - {name: empty, type: text, default: Nothing to show yet., description: "What shows when there is no row; \"\" for nothing at all"}

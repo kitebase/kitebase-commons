@@ -71,6 +71,7 @@ server starts; a new class or a changed theme also wants the CSS compiled.
 | `frame` | `landing` is drawn by `_page_landing.html` |
 | `access` | who may see it |
 | `record` | the record the page shows |
+| `image`, `feed` | what is shown beside a link to it, what is new in it ([Read from outside](#read-from-outside)) |
 
 `include: cta` puts a particle where it stands, `with:` merges over it;
 `disabled: true` leaves a widget out. `id:` on a widget is the target of
@@ -87,7 +88,7 @@ that does not exist is a warning in the log, and the page goes on without it.
 `type: catalog` on a page draws them all, with their properties and an example,
 from their schemas. Layout: `section`, `bento`, `panel`, `backdrop`, `tabs`.
 Content: `hero`, `richtext`, `button`, `card`, `cite`, `image`, `gallery`, `video`,
-`carousel`, `accordion`, `list`. And `form` and `login`.
+`carousel`, `accordion`, `list`, `line`. And `form` and `login`.
 
 A `panel` with an `image` or an `icon` puts it beside any content: a form next to a
 picture is a `form` inside a `panel`.
@@ -162,7 +163,19 @@ images), or `endpoint:` with `params:`. It goes through the dispatcher as whoeve
 is looking: the roles and the record rules are those of the application.
 
 `list` draws a widget for each row. `{published|date}` writes a date as it is read in the
-`lang` of the page. Any property may come from a source:
+`lang` of the page. A list that takes little room has a `line` for each row, and one that
+may hold nothing has a `title` and `empty: ""`, so that with no row nothing is there:
+
+```yaml
+- type: list
+  title: Lately
+  query: {table: Event, select: [id, title, day], order_by: [[day, desc]], limit: 5}
+  item: {type: line, note: "{day|date}", title: "{title}", href: "/events/{id}"}
+  empty: ""
+```
+
+`flow: inline` puts the items one beside the other, each as wide as it is: small buttons
+(`{type: button, size: small}`), the tags of a record. Any property may come from a source:
 
 ```yaml
 - type: gallery
@@ -184,6 +197,35 @@ roles:
     client: false
     grants: [Book.read]
 ```
+
+## Read from outside
+
+Who shows a link to the site, or follows it without opening it, wants whole addresses. The
+application says where the public reads it:
+
+```yaml
+website:
+  url: https://example.com
+```
+
+**The picture beside a link.** Every page says its title and its description to the social
+networks (Open Graph). With `image:` on the page it says a picture too, `image:
+"{record.cover}"` on the page of a record; the `image:` of `site.yaml` stands for the pages
+without one.
+
+**A feed**, for the readers of feeds, is on the page whose news it holds, and is served
+beside it, `news/feed.xml`:
+
+```yaml
+# site/pages/news.yaml
+feed:
+  from: {query: {table: News, select: [id, title, summary, day], order_by: [[day, desc]]}}
+  item: {title: "{title}", href: "/news/{id}", text: "{summary}", date: "{day}"}
+  limit: 20
+```
+
+The page names it in its head, where the readers look for it; browsers show nothing, so a
+link in the text helps. Without `url:` there is no feed, and the log says so.
 
 ## Logging in
 
@@ -313,11 +355,12 @@ extend `website/_page.html` and rewrite the blocks `head`, `header`, `main` and
 The site as a folder of files, for any static host:
 
 ```bash
-uv run kitebase run website-export public                  # at the root of a domain
+uv run kitebase run website-export public                  # served where `website: url:` says, or at a root
 uv run kitebase run website-export public --base /library  # under a path
 ```
 
-`--base` takes the whole address too, `https://example.com/library`: the path is what counts.
+`--base` takes the whole address too, `https://example.com/library`: the one to give when the
+export is not served where `website: url:` says, for the feeds and the pictures beside a link.
 
 From Python it is `website.export.export_site(app, 'public', base='/library')`.
 

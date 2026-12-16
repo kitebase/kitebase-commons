@@ -2,6 +2,11 @@
 # archive, each from the day written when it was published. The workshop has its own,
 # in pages/workshop.
 title: Blog
+description: What we learn from paper, and from who buys it.
+# blog/feed.xml, for who follows it with a reader of feeds
+feed:
+  from: {endpoint: blog_posts, params: {blog: blog}}
+  item: {title: "{title}", href: "/{blog}/{slug}", text: "{summary}", date: "{published}"}
 
 content:
   - type: section
@@ -11,6 +16,13 @@ content:
         text: |
           # Blog
           What we learn from paper, and from who buys it.
+          [Follow it](/blog/feed.xml) with a reader of feeds.
+      - type: list
+        endpoint: blog_tags
+        params: {blog: blog}
+        item: {type: button, label: "{label} ({posts})", href: "/blog/tag/{slug}", style: outline, size: small}
+        flow: inline
+        empty: ""
       - type: list
         endpoint: blog_posts
         params: {blog: blog, variants: {cover: medium}}

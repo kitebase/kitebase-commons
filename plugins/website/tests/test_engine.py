@@ -705,3 +705,62 @@ def test_a_date_reads_in_the_language_of_the_page(lang, text):
     row = {'day': '2026-12-16', 'none': None}
     assert _fill({'a': 'On {day|date}.', 'b': '{day|date}', 'c': '{none|date}', 'd': '{day}'},
                  row, 'x', lang=lang) == {'a': f'On {text}.', 'b': text, 'c': '', 'd': '2026-12-16'}
+
+
+# ── Read from outside: the feed, the link shown by a social network ───────────
+
+def a_feed(**item):
+    return {'title': 'News', 'content': [], 'feed': {
+        'from': {'query': {'table': 'Book'}}, 'limit': 2,
+        'item': {'title': '{title} & more', 'href': '/books/{id}', 'date': '2026-12-16', **item}}}
+
+
+def test_a_feed_holds_whole_addresses_and_the_dates_of_rss(site):
+    from xml.etree import ElementTree as ET
+    s = site({'site.yaml': {'title': 'Library'}, 'pages/news.yaml': a_feed()}, fetch=books,
+             address='https://example.com/library/')
+    assert 'type="application/rss+xml" title="News" href="/site/news/feed.xml"' in s.render('news')
+    channel = ET.fromstring(s.feed('news').encode('utf-8')).find('channel')
+    assert (channel.findtext('title'), channel.findtext('link')) == \
+        ('News - Library', 'https://example.com/library/news')
+    first, _ = channel.findall('item')
+    assert [first.findtext(k) for k in ('title', 'link', 'guid', 'pubDate')] == \
+        ['Book 1 & more', *['https://example.com/library/books/1'] * 2, 'Wed, 16 Dec 2026 00:00:00 +0000']
+
+
+def test_a_feed_needs_an_address_and_a_page_that_has_one(site):
+    s = site({'pages/news.yaml': a_feed(), 'pages/about.yaml': {'content': [TEXT]}}, fetch=books)
+    assert 'rss+xml' not in s.render('news') and 'website: url:' in s.page('news')[1][0]
+    with pytest.raises(SiteError, match='website: url:'):
+        s.feed('news')
+    with pytest.raises(PageNotFound):
+        s.feed('about')
+
+
+def test_a_feed_written_wrong_is_named(site):
+    s = site({'pages/a.yaml': {'content': [], 'feed': {'endpoint': 'x'}},
+              'pages/b.yaml': a_feed(summary='x')}, fetch=books, address='https://example.com')
+    with pytest.raises(SiteError, match='feed: {from'):
+        s.render('a')
+    assert any('summary' in w for w in s.page('b')[1])
+
+
+def test_a_page_says_its_title_and_its_picture_to_who_shows_a_link(site):
+    s = site({'site.yaml': {'title': 'Library', 'image': '/_assets/front.jpg'},
+              'pages/index.yaml': {'title': 'Home', 'description': 'Books', 'content': []},
+              'pages/event.yaml': {'image': 'media/dms/a.jpg?e=1&s=2', 'content': []}})
+    assert 'og:title" content="Home"' in s.render('') and 'og:image' not in s.render('')
+    s.address = 'https://example.com/library'
+    home, event = s.render(''), s.render('event')
+    assert 'og:image" content="https://example.com/library/_assets/front.jpg"' in home
+    assert 'og:url" content="https://example.com/library/"' in home
+    assert 'og:image" content="https://example.com/kitebase/media/dms/a.jpg?e=1&amp;s=2"' in event
+    assert 'og:title" content="Library"' in event
+
+
+def test_a_list_with_no_row_and_no_empty_text_is_not_there(site):
+    nothing = a_list(title='See also', empty='')
+    s = site({'pages/index.yaml': {'content': [nothing]}}, fetch=lambda q, o, n: ([], 0))
+    assert 'See also' not in s.render('')
+    s = site({'pages/index.yaml': {'content': [{**nothing, 'flow': 'inline'}]}}, fetch=books)
+    assert 'See also' in s.render('') and 'flex-wrap' in s.render('')

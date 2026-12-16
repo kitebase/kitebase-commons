@@ -1,0 +1,4 @@
+<p class="flex flex-wrap items-baseline gap-x-4 border-b border-border py-2"{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
+  {% if w.note %}<span class="shrink-0 role-ui text-sm text-muted">{{ w.note }}</span>{% endif %}
+  {% if w.href %}<a href="{{ url(w.href) }}" class="underline-offset-4 hover:underline">{{ w.title }}</a>{% else %}<span>{{ w.title }}</span>{% endif %}
+</p>

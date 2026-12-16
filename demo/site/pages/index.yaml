@@ -41,13 +41,11 @@ content:
   - type: section
     width: wide
     content:
-      - type: richtext
-        text: "## Lately"
       - type: list
+        title: Lately
         endpoint: blog_posts
-        params: {last: 3}
-        item: {type: card, title: "{title}", text: "{published|date}, {blog_label}", href: "/{blog}/{slug}", link: Read}
-        columns: 3
+        params: {last: 5}
+        item: {type: line, note: "{published|date}", title: "{title}", href: "/{blog}/{slug}"}
 
   - type: section
     content:

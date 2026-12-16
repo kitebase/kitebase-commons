@@ -6,7 +6,8 @@ of a record and the further ones of a list, and no address is left that only the
 server answers; what depends on who is looking stays out; a page the visitor may
 not see is said, and a link to what is not there too; a second export writes
 nothing, and one after a change writes that page and removes what is gone; a
-folder of someone else's is not touched, and a site with a mistake writes nothing.
+folder of someone else's is not touched, and a site with a mistake writes nothing;
+what is read from outside, a feed and the picture of a page, holds whole addresses.
 
     (cd commons/demo && uv run pytest -q ../plugins/website/tests)
 """
@@ -63,11 +64,13 @@ def site(tmp_path, monkeypatch):
         found = [{**r, 'cover': media.url('pictures:My cover.png')} for r in found]
         return found[offset:offset + limit if limit else None], len(found)
 
-    def build(app, base, api, static):
+    def build(app, base, api, static, address):
         return Site(root, WIDGETS, [PLUGIN / 'templates'], base, [PLUGIN / 'icons'], fetch, api=api,
-                    allowed=lambda access: False, static=static)
+                    allowed=lambda access: False, static=static, address=address)
 
+    said = {'url': ''}
     monkeypatch.setattr(export, 'build_site', build)
+    monkeypatch.setattr(export, 'options', lambda app: said)
 
     def make(pages, **config):
         for name, data in pages.items():
@@ -78,8 +81,8 @@ def site(tmp_path, monkeypatch):
         (root / 'assets/site.css').write_text('body {}', encoding='utf-8')
         (root / 'site.yaml').write_text(yaml.safe_dump(config), encoding='utf-8')
 
-    return SimpleNamespace(root=root, out=out, rows=rows, make=make,
-                           run=lambda base='': export.export_site(SimpleNamespace(media=media), out, base))
+    return SimpleNamespace(root=root, out=out, rows=rows, make=make, said=said,
+                           run=lambda base=None: export.export_site(SimpleNamespace(media=media), out, base))
 
 
 def files(out):
@@ -169,3 +172,41 @@ def test_a_site_with_a_mistake_writes_nothing(site):
     ('/a/shop', '/a/shop')])
 def test_the_base_is_a_path_or_a_whole_address(where, path):
     assert export.base_path(where) == path
+
+
+@pytest.mark.parametrize('url, base, found', [
+    ('', None, ('', '')), ('', '/shop', ('/shop', '')),
+    ('https://example.com/shop', None, ('/shop', 'https://example.com/shop')),
+    ('https://example.com/shop', '', ('', 'https://example.com')),
+    ('https://example.com', '/new', ('/new', 'https://example.com/new')),
+    ('https://example.com', 'http://localhost:8000/', ('', 'http://localhost:8000'))])
+def test_where_it_is_published_is_what_the_config_says_unless_told(url, base, found):
+    assert export.published(url, base) == found
+
+
+NEWS = {'title': 'News', 'content': [shelf()], 'feed': {
+    'from': {'endpoint': 'books'}, 'item': {'title': '{title}', 'href': '/books/{id}'}}}
+
+
+def test_the_feed_is_a_file_beside_its_page_with_whole_addresses(site):
+    site.make({**PAGES, 'news': NEWS})
+    site.said['url'] = 'https://example.com/library'
+    site.run()
+    assert 'href="/library/news/feed.xml"' in (site.out / 'news/index.html').read_text(encoding='utf-8')
+    text = (site.out / 'news/feed.xml').read_text(encoding='utf-8')
+    assert '<link>https://example.com/library/books/1</link>' in text
+    assert site.run().written == []
+
+
+def test_with_no_address_there_is_no_feed(site):
+    site.make({**PAGES, 'news': NEWS})
+    site.run()
+    assert 'news/feed.xml' not in files(site.out)
+
+
+def test_the_picture_of_a_page_is_a_file_with_a_whole_address(site):
+    site.make({**PAGES, 'books/[id]': {**PAGES['books/[id]'], 'image': '{record.cover}'}})
+    site.run('https://example.com/library')
+    html = (site.out / 'books/1/index.html').read_text(encoding='utf-8')
+    found = re.search(r'property="og:image" content="https://example.com/library/([^"]+)"', html)
+    assert (site.out / found.group(1)).read_bytes() == b'a picture'

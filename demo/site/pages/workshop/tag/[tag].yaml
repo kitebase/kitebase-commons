@@ -1,0 +1,5 @@
+# A category: workshop/tag/topics-paper is the tag Topics/Paper. One that no post has is no page.
+extends: _tag
+record:
+  endpoint: blog_tags
+  params: {blog: workshop, slug: "{path.tag}"}

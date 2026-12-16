@@ -32,14 +32,15 @@ import kitebase.context
 from kitebase.commands import command
 from kitebase.media import sanitize_name, serve
 
+from website import feed
 from website.engine import PageNotFound, Site, SiteError
-from website.routes import ASSETS, LOGIN_PAGE, SCRIPTS, build_site, visitor
+from website.routes import ASSETS, LOGIN_PAGE, SCRIPTS, build_site, options, visitor
 
 MANIFEST = '.website-export.json'
 # In place of where the API is mounted: an address no page could have written.
 MEDIA = 'media:'
 # The attributes that hold an address, and the images of the CSS variables.
-ADDRESS = re.compile(r'''(?P<before>\s(?P<name>href|src|poster|action|data-[\w-]+)=")(?P<value>[^"]*)(?=")'''
+ADDRESS = re.compile(r'''(?P<before>\s(?P<name>href|src|poster|action|content|data-[\w-]+)=")(?P<value>[^"]*)(?=")'''
                      r'''|(?P<css>url\(')(?P<image>[^']*)(?=')''')
 
 # A page to draw: its name, and which page of which list ((), or ('page', 2)).
@@ -134,6 +135,10 @@ class Export:
         def one(m: 're.Match[str]') -> str:
             css = m.group('css')
             before, value = (css, m.group('image')) if css else (m.group('before'), m.group('value'))
+            if m.group('name') == 'content':
+                # The picture of the page, for who reads its head from outside
+                copied = self.copied(unescape(value), page) if value.startswith(MEDIA) else None
+                return before + (escape(self.site.whole(copied)) if copied else value)
             shown = bool(css) or m.group('name') in ('src', 'poster')
             return before + escape(self.address(unescape(value), page, shown))
         return ADDRESS.sub(one, html)
@@ -160,6 +165,15 @@ class Export:
                 self.add(path, script)
             return url
         name = '/'.join(p for p in path.split('/') if p)
+        if name.split('/')[-1] == feed.FILE:
+            if name not in self.files:
+                try:
+                    found = self.site.feed(name.removesuffix(feed.FILE).strip('/'))
+                except PageNotFound:
+                    self.warn(f"{page}: links to /{name}, which is not in the export")
+                    return url
+                self.add(name, found.encode('utf-8'))
+            return url
         turn = next(((k, int(v)) for k, v in parse_qsl(parts.query) if v.isdigit() and int(v) > 1), ())
         key: Key = ('' if name == 'index' else name.removesuffix('/index'), turn)
         self.links.setdefault(key, [])
@@ -238,12 +252,25 @@ def base_path(where: str) -> str:
     return f'/{path}' if path else ''
 
 
-def export_site(app: Any, out: Any, base: str = '') -> Report:
-    """Write the site in the folder `out`, to be served at `base` ('' is the root of
-    a domain). The application is open, with its database; a page that cannot be
-    built stops the export before anything is written."""
+def published(url: str, base: Optional[str]) -> Tuple[str, str]:
+    """Where the export is served, (path, whole address): `base`, a whole address or a
+    path on the host of `url`, the address config.yaml says; `url` itself without one."""
+    if base is None:
+        return base_path(url), url
+    if '://' in base:
+        return base_path(base), base.rstrip('/')
+    host = '/'.join(url.split('/')[:3])
+    return base_path(base), host and host + base_path(base)
+
+
+def export_site(app: Any, out: Any, base: Optional[str] = None) -> Report:
+    """Write the site in the folder `out`, to be served at `base`: a path, '' the root of
+    a domain, or a whole address; where `website: url:` says, unless it is given. The
+    application is open, with its database; a page that cannot be built stops the
+    export before anything is written."""
     out = Path(out)
-    site = build_site(app, base_path(base), MEDIA, static=True)
+    path, address = published(options(app)['url'], base)
+    site = build_site(app, path, MEDIA, static=True, address=address)
     if out.resolve().is_relative_to(site.root.resolve()):
         raise SiteError(f"{out} is inside the folder of the site itself")
     written_before(out)
@@ -259,7 +286,7 @@ def export_site(app: Any, out: Any, base: str = '') -> Report:
 
 def _arguments(parser: Any) -> None:
     parser.add_argument('folder', help='a new folder, or one an export wrote')
-    parser.add_argument('--base', default='', help='where it will be served, when it is not the root of a domain: '
+    parser.add_argument('--base', help='where it will be served, when it is not where `website: url:` says: '
                              '/shop, or the whole address, https://example.com/shop')
 
 

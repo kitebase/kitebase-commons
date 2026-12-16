@@ -2,6 +2,7 @@
 # which container it is read from.
 title: "{record.title}"
 description: "{record.summary}"
+image: "{record.cover}"
 
 content:
   - type: section
@@ -11,8 +12,21 @@ content:
           # {record.title}
           {record.published|date}  
           {record.author}
+      - type: list
+        endpoint: blog_tags
+        params: {blog: "{record.blog}", post: "{record.slug}"}
+        item: {type: button, label: "{label}", href: "/{record.blog}/tag/{slug}", style: outline, size: small}
+        flow: inline
+        empty: ""
       - {type: image, src: "{record.cover}", ratio: wide}
       - {type: richtext, text: "{record.body}"}
+      # What shares a tag with it; with nothing to show the title is not there either
+      - type: list
+        title: See also
+        endpoint: blog_posts
+        params: {blog: "{record.blog}", related: "{record.slug}", last: 4}
+        item: {type: line, note: "{published|date}", title: "{title}", href: "/{blog}/{slug}"}
+        empty: ""
       - {type: button, label: "{record.blog_label}", href: "/{record.blog}", style: outline}
 
   - include: ask

@@ -62,6 +62,9 @@ client:
 # plugins/demo_site/acl.yaml.
 website:
   base: ''
+  # Where the public reads it, whole: a feed and the picture beside a link want it.
+  # An export served elsewhere says so: `--base http://localhost:8000`.
+  url: http://localhost:8301
   # Where the form of the exported site is sent (`uv run kitebase run
   # website-export _site`), and from where: `python3 -m http.server` is on 8000.
   forms:

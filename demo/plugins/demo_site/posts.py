@@ -52,6 +52,17 @@ the book off the shelf, and the sewing underneath had never moved.
 
 Two days, most of them waiting for the glue.
 """},
+    {'title': 'Which paper for a fountain pen', 'days': -9, 'author': 'Alex Carter',
+     'tags': ['Topics/Paper', 'Topics/Pens'],
+     'summary': 'The ink spreads, or it does not dry. The sheet decides which.',
+     'body': """A fountain pen lays down more ink than a ballpoint, and the paper has to hold it.
+
+- On a **rough** sheet the line spreads into the fibres.
+- On a **glossy** one it stays on top, and the hand drags it away.
+- A smooth paper of 90 grams or more is the place in between.
+
+Bring your pen: we keep a sheet of each on the counter.
+"""},
     {'title': 'The shop is closed on the last day of the year', 'days': -2,
      'tags': ['Topics/The shop'],
      'body': """We count every sheet once a year, and we do it with the door closed. What is ordered by

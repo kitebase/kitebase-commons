@@ -1,0 +1,16 @@
+# The posts of a category, the same page for the two blogs: the record is the tag.
+title: "{record.label}"
+
+content:
+  - type: section
+    content:
+      - type: richtext
+        text: "# {record.label}"
+      - type: list
+        endpoint: blog_posts
+        params: {blog: "{record.blog}", tag: "{record.tag}"}
+        item: {type: line, note: "{published|date}", title: "{title}", href: "/{blog}/{slug}"}
+        page_size: 30
+      - {type: button, label: All the posts, href: "/{record.blog}", style: outline}
+
+  - include: ask

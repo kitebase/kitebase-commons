@@ -18,7 +18,7 @@ import re
 import unicodedata
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import or_
+from sqlalchemy.orm import selectinload
 
 import kitebase.context
 import kitebase.utils
@@ -52,27 +52,45 @@ def _blogs(session: Any) -> Dict[str, str]:
             .filter(Container.blog.is_(True)).order_by(Container.label)}
 
 
-def _out(session: Any, blog: Any = None, tag: Optional[str] = None) -> List[Dict[str, Any]]:
+def _out(session: Any, blog: Any = None) -> List[Dict[str, Any]]:
     """The posts that are out, of a blog or of all, the last first: their rows, as the
-    system sees them."""
+    system sees them, with the names of their tags."""
     blogs = _blogs(session)
     if blog is not None:
         if blog not in blogs:
             raise Invalid(_f('No blog {blog} (there are: {blogs})', blog=blog, blogs=', '.join(blogs) or '-'))
         blogs = {blog: blogs[blog]}
-    models = kitebase.utils.get_app().models
-    Document, Tag = models['Document'], models['DocumentTag']
+    Document = kitebase.utils.get_app().models['Document']
     query = session.query(Document).filter(
         Document.container_id.in_(list(blogs)), Document.kind == 'note',
-        Document.published <= apptime.today())
-    if tag:                         # a tag takes the ones under it
-        key = name_key(tag)
-        query = query.filter(Document.tags.any(
-            or_(Tag.name_key == key, Tag.name_key.startswith(key + '/', autoescape=True))))
-    return [{'blog': d.container_id, 'blog_label': blogs[d.container_id], 'title': d.title, 'path': d.path, 'published': d.published,
+        Document.published <= apptime.today()).options(selectinload(Document.tags))
+    return [{'blog': d.container_id, 'blog_label': blogs[d.container_id], 'title': d.title,
+             'path': d.path, 'published': d.published, 'tags': sorted(t.name for t in d.tags),
              # One written on disk by hand may say the day alone
              'slug': d.slug or slug_from(d.title)}
             for d in query.order_by(Document.published.desc(), Document.id.desc())]
+
+
+def _under(row: Dict[str, Any], tag: str) -> bool:
+    """Whether a post has a tag, said by its name or by its address, or one under it."""
+    key = name_key(tag)
+    return any(name_key(name) == key or name_key(name).startswith(key + '/')
+               or slug_from(name) == tag for name in row['tags'])
+
+
+def _named(rows: List[Dict[str, Any]], address: Any) -> List[Dict[str, Any]]:
+    """The posts of an address, `slug` or `blog/slug`: one, or none."""
+    return [r for r in rows if str(address) in (r['slug'], f"{r['blog']}/{r['slug']}")][:1]
+
+
+def _related(rows: List[Dict[str, Any]], address: Any) -> List[Dict[str, Any]]:
+    """The posts that share a tag with one, those that share more of them first."""
+    found = _named(rows, address)
+    if not found:
+        return []
+    tags = set(found[0]['tags'])
+    others = [(len(tags & set(r['tags'])), r) for r in rows if r is not found[0]]
+    return [r for shared, r in sorted(others, key=lambda o: -o[0]) if shared]
 
 
 def _picture(session: Any, container: str, uuid: Any, variants: Dict[str, str]) -> Dict[str, Optional[str]]:
@@ -100,9 +118,11 @@ def _post(session: Any, row: Dict[str, Any], variants: Dict[str, str],
         log.warning('blog: %s is not on disk (%s): run the reindex', row['path'], e)
         envelope, text = {}, ''
     fields = envelope.get('fields') or {}
-    post = {'blog': row['blog'], 'blog_label': row['blog_label'], 'slug': row['slug'], 'title': row['title'], 'published': row['published'],
+    post = {'blog': row['blog'], 'blog_label': row['blog_label'], 'slug': row['slug'],
+            'title': row['title'], 'published': row['published'],
             'author': fields.get('author'), 'summary': fields.get('summary'),
-            'tags': envelope.get('tags') or [], **_picture(session, row['blog'], fields.get('cover'), variants)}
+            'tags': row['tags'],
+            **_picture(session, row['blog'], fields.get('cover'), variants)}
     if body:
         post['body'] = text or ''
     return post
@@ -120,10 +140,13 @@ def blog_posts(data):
     """The posts that are out, the last first, as {records, total}.
 
     `blog` is the code of a container that is one; without it, the posts of all. `tag`
-    takes those under a tag, `last` the first so many, `posts` the ones of a list of
-    addresses, in its order, `slug` or `blog/slug`; one that is not out is left out. `variants` gives the
-    cover the size of a media variant: {cover: medium}. `offset` and `limit` turn the
-    pages. A post says its blog, blog_label, slug, title, published, author, summary, tags and cover."""
+    takes those under a tag, said by its name or by its address (`blog_tags`); `related`
+    those that share a tag with the post of an address, the closest first; `posts` the
+    ones of a list of addresses, in its order, and one that is not out is left out; `last`
+    the first so many of what is found. An address is `slug` or `blog/slug`. `variants`
+    gives the cover the size of a media variant: {cover: medium}. `offset` and `limit`
+    turn the pages. A post says its blog, blog_label, slug, title, published, author,
+    summary, tags and cover."""
     wanted, last = data.get('posts'), data.get('last')
     if wanted is not None and not isinstance(wanted, list):
         raise Invalid("'posts' is a list of addresses")
@@ -131,11 +154,13 @@ def blog_posts(data):
         raise Invalid("'last' is a number of posts")
     variants = _variants(data)
     with access.system(), kitebase.utils.get_app().get_session() as session:
-        rows = _out(session, data.get('blog'), data.get('tag'))
+        rows = _out(session, data.get('blog'))
+        if data.get('related'):
+            rows = _related(rows, data['related'])
+        if data.get('tag'):
+            rows = [row for row in rows if _under(row, str(data['tag']))]
         if wanted is not None:
-            by_slug = {key: row for row in reversed(rows)
-                       for key in (row['slug'], f"{row['blog']}/{row['slug']}")}
-            rows = [by_slug[str(slug)] for slug in wanted if str(slug) in by_slug]
+            rows = [row for address in wanted for row in _named(rows, address)]
         rows = rows[:last] if last else rows
         offset, limit = int(data.get('offset') or 0), data.get('limit')
         page = rows[offset:offset + int(limit)] if limit else rows[offset:]
@@ -143,12 +168,29 @@ def blog_posts(data):
             'records': [_post(session, row, variants) for row in page], 'total': len(rows)}}
 
 
+@endpoint('blog_tags', access='blog.read')
+def blog_tags(data):
+    """The tags of the posts that are out, by label: what a blog has to say its categories.
+
+    `blog` as in `blog_posts`; `post` takes those of one post, by its address; `slug` the
+    one of that address, which is what its page asks for. Each says the `blog` asked, its `slug`, the `tag`
+    as it is written, a `label`, the last piece of it, and how many `posts` it has."""
+    with access.system(), kitebase.utils.get_app().get_session() as session:
+        rows = _out(session, data.get('blog'))
+    names = {name for row in (_named(rows, data['post']) if data.get('post') else rows)
+             for name in row['tags']}
+    tags = [{'blog': data.get('blog'), 'slug': slug_from(name), 'tag': name, 'label': name.split('/')[-1],
+             'posts': sum(_under(row, name) for row in rows)} for name in names]
+    if data.get('slug') is not None:
+        tags = [t for t in tags if t['slug'] == str(data['slug'])]
+    return {'status': 'success', 'data': sorted(tags, key=lambda t: (t['label'].lower(), t['tag']))}
+
+
 @endpoint('blog_post', access='blog.read')
 def blog_post(data):
     """One post by its address, `slug`, in its `blog`, which may be left unsaid when there
-    is one only; with its text in `body`, in markdown: a list of
-    one, or of none when there is no such post or it is not out. `variants` as in
-    `blog_posts`."""
+    is one only; with its text in `body`, in markdown: a list of one, or of none when
+    there is no such post or it is not out. `variants` as in `blog_posts`."""
     variants = _variants(data)
     with access.system(), kitebase.utils.get_app().get_session() as session:
         if data.get('blog') is None and len(_blogs(session)) > 1:
