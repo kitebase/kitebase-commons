@@ -37,7 +37,7 @@ website:
 
 ```
 site/
-  site.yaml          title, theme, lang, nav, footer, footer_links, aside
+  site.yaml          title, icon, theme, lang, nav, footer, footer_links, aside
   pages/             one file per page
   particles/         pieces shared by the pages
   assets/            files served as they are, under /_assets/
@@ -47,6 +47,9 @@ site/
 
 The menu, in `site.yaml`: an item is `{label, href}` or `{label, children}`;
 `footer_links` is written the same way.
+
+`icon: /_assets/favicon.svg` is the picture in the tab of the browser, an SVG or a PNG of
+yours; without it there is the one of kitebase.
 
 **The CSS** holds the classes of every widget of the application. It is compiled
 into `<folder>/assets/site.css` with the `tailwindcss` program: the one

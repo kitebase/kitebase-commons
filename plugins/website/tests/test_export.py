@@ -109,6 +109,8 @@ def test_every_address_is_a_file_of_the_folder(site, base):
         for address in re.findall(r'(?:href|src)="([^"#]+)', path.read_text(encoding='utf-8')):
             if address.startswith('https://example.org'):
                 continue
+            if address.startswith('data:'):
+                continue
             assert address.startswith(f'{base}/') and '?' not in address
             target = site.out / address[len(base) + 1:]
             assert (target / 'index.html' if address.endswith('/') else target).is_file(), address

@@ -10,6 +10,7 @@
   {% endfor %}
   <meta name="twitter:card" content="{{ 'summary_large_image' if 'image' in social else 'summary' }}">
   {% if feed %}<link rel="alternate" type="application/rss+xml" title="{{ page.get('title') or site.get('title', '') }}" href="{{ feed }}">{% endif %}
+  <link rel="icon" href="{{ icon_url }}">
   <link rel="stylesheet" href="{{ url('_assets/site.css') }}">
   {% for src in scripts %}<script type="module" src="{{ src }}"></script>
   {% endfor %}

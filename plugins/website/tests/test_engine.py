@@ -774,3 +774,10 @@ def test_an_image_alone_in_its_paragraph_is_a_figure(site):
             '<figcaption>Ours, &lt;old&gt;</figcaption></figure>') in html
     assert '<figure><img src="/site/_assets/b.jpg" alt="B" loading="lazy" /></figure>' in html
     assert '<p>Beside <img src="https://example.org/c.jpg" alt="C" title="t" loading="lazy" /> words</p>' in html
+
+
+def test_the_icon_of_the_tab_is_the_one_of_the_site_or_of_kitebase(site):
+    page = {'pages/index.yaml': {'content': []}}
+    assert '<link rel="icon" href="data:image/svg+xml;base64,' in site(page).render('')
+    s = site({**page, 'site.yaml': {'icon': '/_assets/mine.png'}})
+    assert '<link rel="icon" href="/site/_assets/mine.png">' in s.render('')

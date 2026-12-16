@@ -79,6 +79,7 @@ schema: an export leaves it out.
 This module knows no application: `Site` gets the folders it reads and the
 function that reads data, which is what lets it be tested on its own.
 """
+import base64
 import copy
 import itertools
 import logging
@@ -260,6 +261,9 @@ def _read(path: Path, what: str) -> Any:
 
 
 FRAME = load_frame(Path(__file__).parent)
+# In the tab of a site that names no `icon:`; in the page itself, so it is there in an export too.
+ICON = 'data:image/svg+xml;base64,' + base64.b64encode(
+    (Path(__file__).parent / 'favicon.svg').read_bytes()).decode('ascii')
 
 
 def _prune(node: Any) -> Any:
@@ -1048,6 +1052,7 @@ class Site:
             site=site, page=page, theme=self._theme, frame=choices,
             look={n: FRAME[n].options[c] for n, c in choices.items()},
             lang=self._lang, body=body, aside=aside, scripts=scripts, social=self.social(page, site),
+            icon_url=self.url(site['icon']) if site.get('icon') else ICON,
             feed=self.url(f'/{name}/{feed.FILE}' if name else feed.FILE)
             if 'feed' in page and self.address else None)
 
