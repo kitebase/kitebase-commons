@@ -1,0 +1,28 @@
+# The posts that are out, the last first: the notes of the container `blog` of the
+# archive, each from the day written when it was published. The workshop has its own,
+# in pages/workshop.
+title: Blog
+
+content:
+  - type: section
+    width: wide
+    content:
+      - type: richtext
+        text: |
+          # Blog
+          What we learn from paper, and from who buys it.
+      - type: list
+        endpoint: blog_posts
+        params: {blog: blog, variants: {cover: medium}}
+        item:
+          type: card
+          image: "{cover}"
+          title: "{title}"
+          text: "{published|date}\n\n{summary}"
+          href: "/blog/{slug}"
+          link: Read
+        columns: 3
+        page_size: 9
+        empty: Nothing written yet, come back soon.
+
+  - include: ask

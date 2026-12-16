@@ -1,0 +1,115 @@
+# The posts, for whoever writes them. Menu-silent like the rest of the commons:
+#
+#   blog: { label: Blog, icon: newspaper, action: stack_push, panel: blog_list }
+
+pages:
+  blog_list:
+    title: Blog
+    help: The notes of the containers that are a blog. Write one, then Publish it, choosing the day. Without a day it is a draft, which nobody sees on the site.
+    content:
+      type: table
+      source:
+        model: Document
+        order_by: [-updated_at]
+        domain: [{ container.blog: [eq, true] }, { kind: [eq, note] }]
+      navigator:
+        mode: readonly
+        commands:
+          - id: new
+            label: New post
+            help: Asks for the title, then opens the text to be written.
+            icon: notebook-pen
+            toolbar: true
+            scope: global
+            endpoint: blog_new
+            params: { kind: note }
+          - id: pictures
+            label: Add pictures
+            help: Pictures for the covers of the posts.
+            icon: image-plus
+            toolbar: true
+            scope: global
+            endpoint: blog_new
+            params: { kind: file }
+          - id: publish
+            label: Publish
+            help: The day the post comes out, its address, its cover and its summary. Without a day it goes back to being a draft.
+            icon: send
+            toolbar: true
+            scope: row
+            endpoint: blog_publish
+      columns:
+        - { field: title, title: Title }
+        - { field: container_id, title: Blog, width: 110 }
+        - { field: published, title: Published, width: 110 }
+        - { field: slug, title: Address, width: 220 }
+        - { field: updated_at, title: Changed, width: 140 }
+    panels:
+      - id: card
+        pos: right
+        width: 380
+        trigger: { event: row_click, pass: [id] }
+        $ref: views.dms_card
+
+  # Which container is a blog, said where it is said who sees it
+  dms_containers:
+    content:
+      navigator:
+        commands:
+          - id: blog_on
+            label: Make it a blog
+            help: Its notes become the posts of a blog, and the site shows the published ones.
+            icon: newspaper
+            scope: row
+            when: { field: blog, op: ne, value: true }
+            endpoint: blog_container
+            params: { blog: true }
+          - id: blog_off
+            label: No longer a blog
+            help: The site does not show its posts any more. They stay as they are.
+            icon: newspaper
+            scope: row
+            when: blog
+            endpoint: blog_container
+            params: { blog: false }
+      columns:
+        - { field: blog, title: Blog, width: 80 }
+
+views:
+  blog_new_form:
+    type: form
+    presentation: dialog
+    source: {}
+    layout:
+      - type: section
+        id: post
+        fields:
+          # Asked only when there is more than one (endpoints.blog_new)
+          - { name: container, label: Blog, type: String, required: true }
+          - { name: title, label: Title, type: String, required: true }
+
+  blog_publish_form:
+    type: form
+    presentation: dialog
+    source: {}
+    layout:
+      - type: section
+        id: post
+        fields:
+          - name: published
+            label: Published
+            type: Date
+            help: Empty, the post is a draft. A day to come is waited for.
+          - name: slug
+            label: Address
+            type: String
+            help: The last part of its address on the site. Once the post has been read by others, leave it as it is.
+          - { name: author, label: Author, type: String }
+          - name: cover
+            label: Cover
+            type: String
+            help: One of the pictures of the same container. It stands in the lists and at the top of the post.
+          - name: summary
+            label: Summary
+            type: Text
+            help: A line or two, for the lists.

@@ -17,6 +17,7 @@ envelope at the row's path must carry the row's uuid, inside the row's
 container. A row that says otherwise, gone stale or written by hand, opens
 nothing until the reindex has aligned it.
 """
+import datetime
 import logging
 import threading
 from collections import defaultdict
@@ -110,7 +111,33 @@ def row_values(store: fmt.Disk, found: fmt.Found) -> Dict[str, Any]:
         'mime': _mime(found), 'format': format_of(env, found.path),
         'size': size, 'sha256': env.get('sha256'),
         'search_text': search_text(env),
+        **field_columns('Document', env.get('fields')),
     }
+
+
+def field_columns(table: str, fields: Any) -> Dict[str, Any]:
+    """The columns of `table` that hold a key of the disk: a plugin adds one with
+    `dms.field: <key>`, to sort and filter by it. On Document it is a field of the
+    envelope, on Container a mark of the manifest. Like the rest of the row it is only
+    an index, and a value that does not fit its column is left out."""
+    fields = fields if isinstance(fields, dict) else {}
+    out: Dict[str, Any] = {}
+    for column in kitebase.utils.get_app().tables[table].effective_columns:
+        key, kind = column.attributes.get('dms.field'), column.attributes.get('type')
+        if not key:
+            continue
+        value = fields.get(key)
+        if kind == 'Date':
+            try:
+                value = datetime.date.fromisoformat(str(value)[:10])
+            except ValueError:
+                value = None
+        elif kind == 'Boolean':
+            value = value is True
+        elif value is not None:
+            value = str(value)[:column.attributes.get('length')]
+        out[column.name] = value
+    return out
 
 
 def format_of(envelope: Dict[str, Any], path: str) -> Optional[str]:
@@ -266,7 +293,8 @@ def _sync_readers(session: Any, row: Any, manifest: Dict[str, Any], ids: List[An
         if user_id not in current:
             session.add(Reader(container_id=row.id, user_id=user_id))
     _apply(row, {'label': manifest['label'][:120],
-                 'restricted': manifest['restricted'] or bool(manifest.get('readers'))})
+                 'restricted': manifest['restricted'] or bool(manifest.get('readers')),
+                 **field_columns('Container', manifest.get('marks'))})
 
 
 def users() -> List[Dict[str, Any]]:
@@ -318,6 +346,27 @@ def set_readers(code: str, names: Any) -> Dict[str, Any]:
         _sync_readers(session, row, dict(manifest, readers=names), ids)
         session.commit()
         return {'id': code, 'label': row.label, 'readers': names, 'restricted': row.restricted}
+
+
+def mark_container(code: str, key: str, value: Any) -> Dict[str, Any]:
+    """Write a key of another plugin in the manifest of a container the caller sees, or
+    take it away with None; then the columns that hold it."""
+    app = kitebase.utils.get_app()
+    Container, _ = _models(app)
+    store = disk_of(app)
+    with app.get_session() as session:
+        row = session.get(Container, code)
+        if row is None or not access.row_visible(session, Container, code):
+            raise NotFound(f'No container {code!r}')
+        manifest = store.read_manifest(code)
+        if not manifest['valid']:
+            raise Invalid(_f('The manifest of {code} is not valid: the sysadmin repairs it',
+                             code=code))
+        marks = {k: v for k, v in {**manifest['marks'], key: value}.items() if v is not None}
+        store.write_manifest(code, manifest['label'], manifest['restricted'], manifest['readers'], marks)
+        _apply(row, field_columns('Container', marks))
+        session.commit()
+        return {'id': code, 'label': row.label}
 
 
 def create_container(code: str, label: str) -> Dict[str, Any]:

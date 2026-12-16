@@ -180,7 +180,7 @@ def load_form(root: Path, name: str) -> Form:
         if mail.get('reply_to') and mail['reply_to'] not in \
                 [i.name for row in rows for i in row if i.type == 'email']:
             raise SiteError(f"{where}: mail.reply_to: the name of an email field of the form")
-        lost = [f for f in FIELD.findall(str(mail['subject'])) if f not in names]
+        lost = [m.group(1) for m in FIELD.finditer(str(mail['subject'])) if m.group(1) not in names]
         if lost:
             raise SiteError(f"{where}: mail.subject: {{{lost[0]}}} is not a field of the form")
     params = data.get('params') or {}

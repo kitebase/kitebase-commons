@@ -261,6 +261,21 @@ Who sees what:
   command that calls `dms_record_open` (scope `row`): `dms_partners` declares it
   on the lists of the partners.
 
+## A field as a column
+
+The fields of a type live in the envelopes, which no list sorts by. A plugin that needs
+one adds a column to `Document` that names it, and it is kept like the rest of the row,
+from the envelope, and by the rebuild:
+
+```yaml
+tables:
+  Document:
+    columns:
+      - { name: published, type: Date, dms.field: published, editable: false }
+```
+
+On `Container` the same names a key of its manifest, which `store.mark_container` writes.
+
 ## Endpoints
 
 | Endpoint | What it does |

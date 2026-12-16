@@ -171,7 +171,8 @@ def test_scan_reads_back_what_was_written(store):
     assert scan.problems == []
     assert {d.path: d.envelope for d in scan.documents} == {
         f.path: store.read(f.path), n.path: store.read(n.path), link.path: store.read(link.path)}
-    assert scan.containers['board'] == {'label': 'Board', 'restricted': True, 'readers': [], 'valid': True}
+    assert scan.containers['board'] == {'label': 'Board', 'restricted': True, 'readers': [],
+                                        'valid': True, 'marks': {}}
     assert scan.containers['accounts']['restricted'] is False
 
 
@@ -210,6 +211,14 @@ def test_container_without_manifest_is_restricted(store):
         assert scan.containers[code]['restricted'] is True
     assert {(p.path, p.code) for p in scan.problems} == {('archivio', 'no_manifest'), ('rotto', 'no_manifest')}
     assert '.trash' not in store.containers()
+
+
+def test_the_marks_of_others_stay_in_the_manifest(store):
+    store.write_manifest('accounts', 'Accounts', False, marks={'blog': True})
+    store.write_manifest('accounts', 'Accounts', False, ['anna'])
+    assert store.read_manifest('accounts')['marks'] == {'blog': True}
+    store.write_manifest('accounts', 'Accounts', False, marks={})
+    assert store.read_manifest('accounts')['marks'] == {}
 
 
 def test_the_manifest_names_the_readers(store):

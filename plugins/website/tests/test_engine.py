@@ -695,3 +695,13 @@ def test_a_link_may_be_a_file_of_the_application(site):
     s = site({'pages/index.yaml': {'content': [{'type': 'card', 'title': 'a', 'href': 'media/dms/a.pdf?e=1&s=2'}]}})
     s.api = '/kitebase'
     assert 'href="/kitebase/media/dms/a.pdf?e=1&amp;s=2"' in s.render('')
+
+
+@pytest.mark.parametrize('lang, text', [
+    ('en', '16 December 2026'), ('it-IT', '16 dicembre 2026'), ('es', '16 de diciembre de 2026'),
+    ('pl', '2026-12-16')])
+def test_a_date_reads_in_the_language_of_the_page(lang, text):
+    from website.engine import _fill
+    row = {'day': '2026-12-16', 'none': None}
+    assert _fill({'a': 'On {day|date}.', 'b': '{day|date}', 'c': '{none|date}', 'd': '{day}'},
+                 row, 'x', lang=lang) == {'a': f'On {text}.', 'b': text, 'c': '', 'd': '2026-12-16'}

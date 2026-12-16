@@ -1,0 +1,5 @@
+# A post of the workshop: the same page, from another container.
+extends: _post
+record:
+  endpoint: blog_post
+  params: {blog: workshop, slug: "{path.slug}", variants: {cover: large}}

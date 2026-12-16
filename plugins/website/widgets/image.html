@@ -1,4 +1,6 @@
+{% if w.src %}
 <figure{% if w.get('id') %} id="{{ w.id }}"{% endif %}>
   <img src="{{ w.src }}" alt="{{ w.alt or '' }}" loading="lazy" decoding="async" class="w-full {{ v.ratio }} {{ v.radius }}">
   {% if w.caption %}<figcaption class="mt-2 role-ui text-sm text-muted">{{ w.caption }}</figcaption>{% endif %}
 </figure>
+{% endif %}

@@ -283,6 +283,7 @@ def _records(session, model):
 def seed_documents(app, model):
     seed_archive(app, model)
     seed_downloads(app, model)
+    seed_blog(app, model)
 
 
 def seed_downloads(app, model):
@@ -302,6 +303,40 @@ def seed_downloads(app, model):
             name = title.lower().replace(" ", "-") + ".pdf"
             store.add_file("site", UploadedFile(name, iter([pdf(title, lines)])),
                            {"title": title, "tags": ["Downloads"]})
+
+
+def seed_blog(app, model):
+    """The posts of the two blogs, while the archive has no container for them."""
+    from datetime import timedelta
+
+    from kitebase import apptime
+    from kitebase.media import UploadedFile
+    from blog.endpoints import slug_from  # type: ignore
+    from demo_site.pictures import photo  # type: ignore
+    from demo_site.posts import BLOGS, POSTS  # type: ignore
+    from dms import store  # type: ignore
+
+    if set(BLOGS) & set(store.disk_of(app).containers()):
+        return
+    with app.get_session() as session:
+        admin_id = session.query(model.User).filter_by(username="admin").one().id
+        names = {p.code: p.name for p in session.query(model.Product)}
+    with kitebase.context.use({"id": admin_id, "username": "admin", "is_admin": True}):
+        for code, label in BLOGS.items():
+            store.create_container(code, label)
+            store.mark_container(code, "blog", True)
+        for post in POSTS:
+            blog = post.get("blog", "blog")
+            fields = {k: post[k] for k in ("author", "summary") if post.get(k)}
+            if post["days"] is not None:
+                fields.update(published=apptime.today() + timedelta(days=post["days"]),
+                              slug=slug_from(post["title"]))
+            if post.get("cover"):
+                code = post["cover"]
+                picture = store.add_file(blog, UploadedFile(f"{code.lower()}.jpg", iter([photo(code)])),
+                                         {"title": names.get(code, code)})
+                fields["cover"] = picture["uuid"]
+            store.add_note(blog, post["title"], post["body"], {"tags": post["tags"], "fields": fields})
 
 
 def seed_archive(app, model):

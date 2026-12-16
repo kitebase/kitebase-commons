@@ -15,6 +15,8 @@
 .site-accordion > summary::-webkit-details-marker { display: none; }
 .site-richtext blockquote { @apply role-display; font-style: italic; font-weight: inherit; line-height: 1.4; border-left: 3px solid currentColor; padding-left: 1em; margin: 0.5em 0; }
 .site-richtext blockquote p { margin: 0.4em 0; }
+.site-richtext table { border-collapse: collapse; margin: 1em 0; display: block; overflow-x: auto; }
+.site-richtext :is(th, td) { text-align: left; vertical-align: top; padding: 0.4em 1.5em 0.4em 0; border-bottom: 1px solid var(--color-border); }
 
 /* What only the script makes work stays out of sight until it runs: the tab
    labels and the carousel arrows. Without it the panels show with a heading. */

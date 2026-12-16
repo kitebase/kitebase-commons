@@ -47,6 +47,7 @@ SYSTEM_KEYS = frozenset({'uuid', 'kind', 'original_name', 'inbound', 'sha256', '
 KEY_ORDER = ('uuid', 'kind', 'title', 'url', 'original_name', 'inbound', 'sha256', 'version',
              'type', 'tags', 'fields', 'versions')
 
+_MANIFEST_KEYS = ('label', 'restricted', 'readers')
 _CONTAINER_CODE = re.compile(r'^[a-z0-9][a-z0-9_-]{0,31}$')
 _CHUNK = 1 << 16
 
@@ -256,7 +257,8 @@ class Disk:
 
         `readers` names the users who see the container: a container with
         readers is theirs. `restricted: true` reserves it with no readers, to
-        the roles the installation names for it.
+        the roles the installation names for it. `marks` are the keys that are
+        not of this plugin, as another wrote them.
         """
         path = self.container_dir(code) / MANIFEST
         try:
@@ -268,9 +270,11 @@ class Disk:
             if not isinstance(readers, list) or not all(isinstance(r, str) and r for r in readers):
                 raise ValueError('readers is not a list of user names')
             return {'label': str(data.get('label') or code), 'restricted': restricted,
-                    'readers': list(dict.fromkeys(readers)), 'valid': True}
+                    'readers': list(dict.fromkeys(readers)), 'valid': True,
+                    'marks': {k: v for k, v in data.items() if k not in _MANIFEST_KEYS}}
         except (OSError, ValueError, yaml.YAMLError):
-            return {'label': code, 'restricted': True, 'readers': [], 'valid': False}
+            return {'label': code, 'restricted': True, 'readers': [], 'valid': False,
+                    'marks': {}}
 
     def create_container(self, code: str, label: str, restricted: bool = False) -> None:
         folder = self.container_dir(code)
@@ -281,10 +285,13 @@ class Disk:
         self.write_manifest(code, label, restricted)
 
     def write_manifest(self, code: str, label: str, restricted: bool,
-                       readers: Optional[List[str]] = None) -> None:
+                       readers: Optional[List[str]] = None,
+                       marks: Optional[Dict[str, Any]] = None) -> None:
+        """Write the manifest of a container; its marks stay, unless they are given."""
         data: Dict[str, Any] = {'label': label, 'restricted': bool(restricted)}
         if readers:
             data['readers'] = list(dict.fromkeys(readers))
+        data.update(self.read_manifest(code)['marks'] if marks is None else marks)
         text = yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
         _atomic_write(self.container_dir(code) / MANIFEST, text.encode('utf-8'))
 

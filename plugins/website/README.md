@@ -161,7 +161,8 @@ A source is `query:`, in the syntax of the querybuilder (with `variants:` for it
 images), or `endpoint:` with `params:`. It goes through the dispatcher as whoever
 is looking: the roles and the record rules are those of the application.
 
-`list` draws a widget for each row. Any property may come from a source:
+`list` draws a widget for each row. `{published|date}` writes a date as it is read in the
+`lang` of the page. Any property may come from a source:
 
 ```yaml
 - type: gallery

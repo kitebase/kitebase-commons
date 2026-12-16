@@ -1,3 +1,5 @@
 # Before the opportunities, because that is the order they are worked in.
 menu_items:
   requests: { label: Requests, icon: inbox, parent: sales, order: 1, action: stack_push, panel: crmrequest_list }
+  # What the site says, written as notes of the archive
+  blog: { label: Blog, icon: newspaper, parent: archive, order: 25, action: stack_push, panel: blog_list }

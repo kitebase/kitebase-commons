@@ -6,6 +6,10 @@ lang: en
 footer: Example Trading Ltd, 1 Market Street, Springfield. A kitebase demo.
 nav:
   - {label: Products, href: /products}
+  - label: Read
+    children:
+      - {label: Blog, href: /blog}
+      - {label: From the workshop, href: /workshop}
   - {label: Downloads, href: /downloads}
   - {label: About us, href: /about}
   - {label: Contact, href: /contact}
@@ -13,6 +17,8 @@ footer_links:
   - label: The shop
     children:
       - {label: Products, href: /products}
+      - {label: Blog, href: /blog}
+      - {label: From the workshop, href: /workshop}
       - {label: Downloads, href: /downloads}
       - {label: About us, href: /about}
       - {label: Contact, href: /contact}

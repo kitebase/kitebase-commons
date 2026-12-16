@@ -2,7 +2,7 @@ name: Image
 category: content
 description: An image with its caption, at the proportion the layout wants.
 properties:
-  - {name: src, type: image, required: true}
+  - {name: src, type: image, description: "The image; with none nothing is drawn, as for a record without a picture"}
   - {name: alt, type: text, description: What the image shows, for those who do not see it}
   - {name: caption, type: text}
   - name: ratio

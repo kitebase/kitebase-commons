@@ -37,6 +37,18 @@ content:
         columns: 3
       - {type: button, label: All the products, href: /products, style: outline, align: center}
 
+  # The last of both blogs, each leading to its own.
+  - type: section
+    width: wide
+    content:
+      - type: richtext
+        text: "## Lately"
+      - type: list
+        endpoint: blog_posts
+        params: {last: 3}
+        item: {type: card, title: "{title}", text: "{published|date}, {blog_label}", href: "/{blog}/{slug}", link: Read}
+        columns: 3
+
   - type: section
     content:
       - type: cite

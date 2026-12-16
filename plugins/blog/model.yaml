@@ -1,0 +1,32 @@
+# What the disk says of the blogs, brought into the index of the documents: which
+# container is one, what is out, and the address of a post. All of it is read again
+# from the disk by dms_reindex.
+
+tables:
+  Container:
+    columns:
+      - name: blog
+        type: Boolean
+        dms.field: blog
+        label: "Blog"
+        editable: false
+        help: "Its notes are the posts of a blog, which the site shows once published."
+
+  Document:
+    columns:
+      - name: published
+        type: Date
+        dms.field: published
+        index: true
+        label: "Published"
+        editable: false
+        help: "The day the post comes out. Empty, it is a draft; a day to come is waited for."
+
+      - name: slug
+        type: String
+        length: 120
+        dms.field: slug
+        index: true
+        label: "Address"
+        editable: false
+        help: "The last part of the address of the post on the site."

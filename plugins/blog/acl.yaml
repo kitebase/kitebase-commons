@@ -1,0 +1,6 @@
+# Who reads the posts that are out, and nothing else of the documents: an
+# application gives it to the visitor of its site. It
+# is one for all the blogs. Who writes the posts is whoever writes the documents of
+# the container (dms.user), and who says which container is a blog holds dms.share.
+permissions:
+  blog.read: { label: Read the published posts }

@@ -1,0 +1,24 @@
+# The second blog: another container, another page, and the look it likes. Here one
+# post under the other, wide.
+title: From the workshop
+
+content:
+  - type: section
+    content:
+      - type: richtext
+        text: |
+          # From the workshop
+          Sam and the others, on what crosses their table.
+      - type: list
+        endpoint: blog_posts
+        params: {blog: workshop, variants: {cover: medium}}
+        item:
+          type: card
+          image: "{cover}"
+          title: "{title}"
+          text: "{published|date}, {author}\n\n{summary}"
+          href: "/workshop/{slug}"
+          link: Read
+        page_size: 5
+
+  - include: ask

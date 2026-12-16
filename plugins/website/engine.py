@@ -92,6 +92,7 @@ from markupsafe import Markup
 
 from kitebase.utils import deep_merge
 
+from website.dates import readable
 from website.icons import Icons
 
 log = logging.getLogger('kitebase')
@@ -99,7 +100,7 @@ log = logging.getLogger('kitebase')
 PROPERTY_TYPES = {'text', 'markdown', 'image', 'icon', 'color', 'number', 'boolean',
                   'select', 'list', 'group', 'widgets', 'object'}
 # A field of a row in the text of a list's item: {title}, {publisher.name}.
-FIELD = re.compile(r'\{([a-z_][a-z0-9_.]*)\}')
+FIELD = re.compile(r'\{([a-z_][a-z0-9_.]*)(\|date)?\}')
 
 # The rows of a source and their total, or None when the viewer may not read them:
 # fetch(source, offset, limit).
@@ -603,29 +604,32 @@ def _field(row: Dict[str, Any], name: str, where: str) -> Any:
     return value
 
 
-def _fill(node: Any, row: Dict[str, Any], where: str, only: bool = False) -> Any:
+def _fill(node: Any, row: Dict[str, Any], where: str, only: bool = False, lang: str = 'en') -> Any:
     """The item of a list with the fields of a row in place of its `{field}`s.
 
     A text that is a field alone takes the value as it is, a number stays a
     number; inside a longer text the value is written out, None as nothing.
+    `{field|date}` is a date as it is read in `lang`.
     With `only`, a field whose first name the row does not hold stays as it is:
     a page fills `{path.id}` and `{record.title}` and leaves its lists' `{title}`.
     """
     if isinstance(node, dict):
-        return {k: _fill(v, row, where, only) for k, v in node.items()}
+        return {k: _fill(v, row, where, only, lang) for k, v in node.items()}
     if isinstance(node, list):
-        return [_fill(v, row, where, only) for v in node]
+        return [_fill(v, row, where, only, lang) for v in node]
     if not isinstance(node, str):
         return node
 
-    def ours(name: str) -> bool:
-        return not only or name.split('.')[0] in row
+    def value(found: 're.Match[str]') -> Any:
+        if only and found.group(1).split('.')[0] not in row:
+            return found.group(0)
+        got = _field(row, found.group(1), where)
+        return readable(got, lang) if found.group(2) else got
 
     alone = FIELD.fullmatch(node)
     if alone:
-        return _field(row, alone.group(1), where) if ours(alone.group(1)) else node
-    return FIELD.sub(lambda m: m.group(0) if not ours(m.group(1)) else
-                     '' if (v := _field(row, m.group(1), where)) is None else str(v), node)
+        return value(alone)
+    return FIELD.sub(lambda m: '' if (v := value(m)) is None else str(v), node)
 
 
 def _source(spec: Any, where: str) -> Dict[str, Any]:
@@ -685,6 +689,7 @@ class Site:
         self.fetch = fetch
         self.ask = ask              # ask(endpoint, params): its data, None if refused
         self._name = ''
+        self._lang = 'en'
         self._params: Dict[str, str] = {}
         self.icons = Icons(icons or [])
         self._uid = itertools.count(1)
@@ -801,7 +806,7 @@ class Site:
         if limit is not None and (isinstance(limit, bool) or not isinstance(limit, int) or limit < 1):
             raise SiteError(f"{where}.limit: a number of rows, not {limit!r}")
         got = self.fetch(_source(spec['from'], f'{where}.from'), 0, limit)
-        return [_fill(spec['item'], row, f'{where}.item (row {i + 1})')
+        return [_fill(spec['item'], row, f'{where}.item (row {i + 1})', lang=self._lang)
                 for i, row in enumerate(got[0] if got else [])]
 
     def compose(self, kind: str, **values: Any) -> Markup:
@@ -840,7 +845,7 @@ class Site:
         items = []
         for i, row in enumerate(rows):
             where = f"list.item (row {i + 1})"
-            items.append(self.render_widgets([self.validated(_fill(w['item'], row, where), where)]))
+            items.append(self.render_widgets([self.validated(_fill(w['item'], row, where, lang=self._lang), where)]))
         return {'items': items, 'total': total, 'page': page, 'pages': last,
                 'previous': self.here(key, page - 1, w.get('id')) if page > 1 else None,
                 'next': self.here(key, page + 1, w.get('id')) if page < last else None}
@@ -862,6 +867,7 @@ class Site:
     def page(self, name: str) -> Tuple[Dict[str, Any], List[str]]:
         """Phases 1 and 2: the validated page, and the warnings it left."""
         raw, params = self.loader.load(name)
+        self._lang = str(raw.get('lang') or self.config().get('lang') or 'en')
         self._theme = str(raw.get('theme') or self.config().get('theme') or 'default')
         if not self.allows(raw.get('access')):
             if self.login and self.viewer() is None:
@@ -870,7 +876,8 @@ class Site:
         if params:
             raw = _fill(raw, {'path': params}, f"page '{name}'", only=True)
         if 'record' in raw:
-            raw = _fill(raw, {'record': self.record(name, raw['record'])}, f"page '{name}'", only=True)
+            raw = _fill(raw, {'record': self.record(name, raw['record'])}, f"page '{name}'",
+                        only=True, lang=self._lang)
         validator = self.validator()
         if self.themes is not None and self._theme not in self.themes:
             validator.warnings.append(f"theme: no theme '{self._theme}' "
@@ -967,7 +974,7 @@ class Site:
         return loaded.render(
             site=site, page=page, theme=self._theme, frame=choices,
             look={n: FRAME[n].options[c] for n, c in choices.items()},
-            lang=page.get('lang') or site.get('lang', 'en'), body=body, aside=aside,
+            lang=self._lang, body=body, aside=aside,
             scripts=scripts)
 
     def site_config(self) -> Dict[str, Any]:

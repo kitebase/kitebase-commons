@@ -24,7 +24,7 @@ author: "Claudio Driussi"
 plugins:
   - path: ../plugins
     include: [office, persons, partners, activities, crm, crm_requests, projects, dms_partners,
-              products, taxes_products, taxes_it, acl, website]
+              products, taxes_products, taxes_it, acl, website, blog]
   - plugins
 
 # db engine for sqlalchemy
@@ -44,6 +44,7 @@ media:
   variants:
     thumb: { fit: 96x96 }
     medium: { fit: 640x640 }
+    large: { fit: 1280x1280 }
   list_variant: thumb
 
 # API configuration

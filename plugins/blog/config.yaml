@@ -1,0 +1,14 @@
+# Blogs over the documents: a container is a blog when its manifest says so, and a
+# post is a note of it, with the day it comes out written in its envelope. No table of its own: the text and all
+# that is known of a post stay in the file on disk.
+#
+# Comments, related posts and the like are for other plugins.
+#
+# See README.md.
+name: blog
+version: 0.0.1
+description: Posts written as notes of the DMS, read by whoever the site is for
+license: MIT
+author: "Claudio Driussi"
+url: https://claudiodriussi.it
+depends_on: [dms]

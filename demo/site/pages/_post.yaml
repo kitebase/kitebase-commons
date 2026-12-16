@@ -1,0 +1,18 @@
+# The page of a post, the same for the two blogs: blog/[slug] and workshop/[slug] say
+# which container it is read from.
+title: "{record.title}"
+description: "{record.summary}"
+
+content:
+  - type: section
+    content:
+      - type: richtext
+        text: |
+          # {record.title}
+          {record.published|date}  
+          {record.author}
+      - {type: image, src: "{record.cover}", ratio: wide}
+      - {type: richtext, text: "{record.body}"}
+      - {type: button, label: "{record.blog_label}", href: "/{record.blog}", style: outline}
+
+  - include: ask

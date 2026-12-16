@@ -1,5 +1,6 @@
 # What a stranger may do through the pages of the site: read the products that
-# are published and the documents of the container `site`, and write to us.
+# are published, the documents of the container `site` and the posts that are out, and
+# write to us.
 roles:
   website.visitor:
     grants:
@@ -8,4 +9,5 @@ roles:
       - UoM.read
       - Document.read: { where: { container_id: site } }
       - DocumentTag.read: { where: { documents.container_id: site } }
+      - blog.read
       - crm_requests.send
