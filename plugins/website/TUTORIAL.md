@@ -23,11 +23,12 @@ chapter 1: the three repositories side by side, as `server`, `client` and `commo
 and the environment that has the `kitebase` command. In `client`, `pnpm install` once:
 the styles of the site are compiled with the Tailwind that is in there.
 
-From the folder that holds the three:
+From the folder that holds the three, with that environment active:
 
 ```bash
 kitebase new papershop --commons commons --server fastapi
 cd papershop
+deactivate        # the application has an environment of its own
 uv sync
 ```
 
@@ -101,8 +102,9 @@ uv run server_fastapi.py
 ```
 
 Open <http://localhost:8300/>. Change a word in the page and reload: a page is read
-every time it is asked for. Only three things ask for more: a new theme, a new widget
-of yours and a new table or column, which are read when the server starts.
+every time it is asked for, and so is `site.yaml`. The theme, a widget of yours, the files
+of the plugin and `config.yaml` are read when the server starts: after a change there, stop
+it with Ctrl+C and start it again.
 
 ## 2. A look
 
@@ -320,8 +322,8 @@ uv run server_fastapi.py
 ```
 
 At <http://localhost:8300/admin/> log in as `admin`, `admin`. Under Masters, Items, open
-the notebook, write a story (it is Markdown: `**bold**` works) and save. Reload its page
-on the site. Then switch "On the site" off for the stapler, and look for it.
+the notebook with a double click, write a story (it is Markdown: `**bold**` works) and
+save. Reload its page on the site. Then switch "On the site" off for the stapler, and look for it.
 
 Nobody wrote that form either: it comes from the table.
 
@@ -542,7 +544,8 @@ uv run kitebase build-client
 uv run server_fastapi.py
 ```
 
-Write the first post. In the admin, under Masters, Blog:
+Write the first post, in the admin, under Masters, Blog. The commands are the buttons above
+the list, and each says its name when you stop on it.
 
 1. **New post** asks for a title, *How to sharpen a pencil*, and opens the text. Write a
    few lines and save.
@@ -645,7 +648,8 @@ website:
     origins: [http://localhost:8000, http://127.0.0.1:8000]
 ```
 
-Then:
+Start the server again, or it will refuse what comes from the new address. Then, in another
+terminal:
 
 ```bash
 uv run kitebase run website-export public
