@@ -3,7 +3,7 @@
 
   registerTranslations('it', {
     'No preview for this kind of file': 'Nessuna anteprima per questo tipo di file',
-    'A note is read in its own page': 'Una nota si legge nella sua pagina',
+    'The note is empty': 'La nota è vuota',
     'Loading...': 'Caricamento...',
     'The file could not be read': 'Il file non si è potuto leggere',
     'Only the beginning is shown': 'Si vede solo l\'inizio',
@@ -15,12 +15,14 @@
    * A look at the document beside its card. Registry ID: dms.preview, the
    * widget of the field that carries `{url, how}` (dms_card), as dms.open.
    * Only what the browser shows without running anything: a PDF in its
-   * viewer, an image, a text file as plain text (its beginning, when long);
-   * for anything else, a word. The file comes from its signed URL, as when
-   * it is opened.
+   * viewer, an image, a text file as plain text (its beginning, when long), a
+   * note as it is read in its page; for anything else, a word. The file comes
+   * from its signed URL, as when it is opened.
    */
   import { _ } from '$kitebase/i18n';
+  import { api } from '$kitebase/api/client';
   import { mediaUrl } from '$kitebase/api/media';
+  import Rendered from './Rendered.svelte';
 
   // Read as text: what a person writes or a program exports
   const TEXT = new Set(['txt', 'csv', 'md', 'json', 'xml', 'log', 'yaml', 'yml']);
@@ -48,6 +50,10 @@
   let cut = $state(false);
   let failed = $state(false);
 
+  // The page of a note is opened by its uuid, which is its `url`
+  const uuid = $derived(how === 'note' ? (value as { url?: string }).url : null);
+  let html = $state<string | null>(null);
+
   /** UTF-8 when it is, the Windows encoding otherwise, as the server reads it. */
   function decode(bytes: Uint8Array): string {
     try {
@@ -72,6 +78,18 @@
       .catch(() => { if (!gone) failed = true; });
     return () => { gone = true; };
   });
+
+  $effect(() => {
+    if (!uuid) return;
+    html = null; failed = false;
+    let gone = false;
+    api.endpoint('dms_note', { uuid }).then((res) => {
+      if (gone) return;
+      if (res.status === 'success') html = (res.data as { html: string }).html;
+      else failed = true;
+    });
+    return () => { gone = true; };
+  });
 </script>
 
 <div class="preview">
@@ -91,7 +109,15 @@
       </div>
     {/if}
   {:else if how === 'note'}
-    <p class="note">{_('A note is read in its own page')}</p>
+    {#if failed}
+      <p class="note">{_('The file could not be read')}</p>
+    {:else if html === null}
+      <p class="note">{_('Loading...')}</p>
+    {:else if !html.trim()}
+      <p class="note">{_('The note is empty')}</p>
+    {:else}
+      <div class="text page"><Rendered {html} /></div>
+    {/if}
   {:else}
     <p class="note">{_('No preview for this kind of file')}</p>
   {/if}
@@ -112,6 +138,7 @@
   img { max-width: 100%; max-height: 100%; object-fit: contain; }
   .note { margin: 1rem; color: var(--kb-text-subtle); font-size: 0.875rem; }
   .text { width: 100%; height: 100%; overflow: auto; }
+  .page { padding: 0.75rem 1rem; background: var(--kb-bg); color: var(--kb-text); }
   pre {
     margin: 0;
     padding: 0.75rem 1rem;

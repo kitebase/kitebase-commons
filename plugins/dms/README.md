@@ -135,9 +135,11 @@ is http, https or mailto.
 
 A note opens in its own page (`dms_note`, component `dms.note`). Read shows the
 text rendered by the server, with no raw HTML; Write edits the body only, with
-the editor of the Markdown fields, while the frontmatter stays the card's. The
-editor normalizes markdown as it writes it back, so a note is saved only when
-its text was changed, and a note changed since it was read is refused, not
+the editor of the Markdown fields, while the frontmatter stays the card's. Its
+button Markdown shows the text as it is on disk, to be written as plain text; a
+note with a table, an image, a checklist or HTML is written that way only, since
+the formatted editor would lose them. That editor normalizes markdown as it
+writes it back, so a note is saved only when its text was changed, and a note changed since it was read is refused, not
 overwritten. New note asks for the container and the title, then opens the
 page.
 
@@ -174,7 +176,8 @@ Windows one) and with the same line endings, since the program that reads it
 again expects them; a character the encoding cannot hold is refused. The save
 sends the digest read, as a note's does, so a file changed meanwhile is
 refused. The card and the fascicolo offer both ways, the page and the
-download; the preview shows the beginning of the file. A file over 2 MB is
+download. The preview in the card shows the beginning of a text file, and the
+text of a note as it is read. A file over 2 MB is
 downloaded rather than edited.
 
 ## The documents of a record

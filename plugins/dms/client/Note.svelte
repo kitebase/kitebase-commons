@@ -26,9 +26,9 @@
    * Read shows the text as the server renders it (dms_note: no raw HTML); an
    * empty note opens in Write.
    * Write edits the body only, the frontmatter staying the card's, with the
-   * editor of the Markdown fields and its source button. The editor
-   * normalizes markdown as it writes it back, so nothing is saved unless the
-   * text was changed: a note only opened stays as it is on disk.
+   * editor of the Markdown fields: formatted, or as the markdown it is. The
+   * formatted one normalizes markdown as it writes it back, so nothing is saved
+   * unless the text was changed: a note only opened stays as it is on disk.
    *
    * The save sends the digest read (dms_note_write): a note changed meanwhile
    * is refused, not overwritten. Leaving with changes saves them; refused,
@@ -39,6 +39,7 @@
   import { api } from '$kitebase/api/client';
   import { errorText } from '$kitebase/api/envelope';
   import { msgbox } from '$kitebase/components/msgbox.svelte';
+  import Rendered from './Rendered.svelte';
   import { BookOpen, PenLine, Save } from '@lucide/svelte';
 
   interface Props {
@@ -167,8 +168,7 @@
   {:else if mode === 'read'}
     <article class="text">
       {#if html.trim()}
-        <!-- Rendered by the server with raw HTML off: the markup is markdown-it's own -->
-        {@html html}
+        <Rendered {html} />
       {:else}
         <p class="empty">{_('The note is empty')}</p>
       {/if}
@@ -237,20 +237,7 @@
     overflow-y: auto;
     padding: 1rem 1.5rem 2rem;
     max-width: 52rem;
-    line-height: 1.55;
   }
-  .text :global(h1), .text :global(h2), .text :global(h3) { margin: 1.1em 0 0.4em; font-weight: 600; }
-  .text :global(h1) { font-size: 1.4rem; }
-  .text :global(h2) { font-size: 1.2rem; }
-  .text :global(h3) { font-size: 1.05rem; }
-  .text :global(p), .text :global(ul), .text :global(ol), .text :global(table) { margin: 0 0 0.8em; }
-  .text :global(ul) { list-style: disc; padding-left: 1.4rem; }
-  .text :global(ol) { list-style: decimal; padding-left: 1.4rem; }
-  .text :global(a) { color: var(--kb-accent); text-decoration: underline; }
-  .text :global(code) { font-family: ui-monospace, monospace; font-size: 0.9em; background: var(--kb-surface); padding: 0 0.2em; border-radius: 3px; }
-  .text :global(pre) { background: var(--kb-surface); padding: 0.6rem 0.8rem; border-radius: 4px; overflow-x: auto; }
-  .text :global(blockquote) { border-left: 3px solid var(--kb-border); padding-left: 0.8rem; color: var(--kb-text-muted); }
-  .text :global(th), .text :global(td) { border: 1px solid var(--kb-border); padding: 0.25rem 0.5rem; }
   .empty { color: var(--kb-text-subtle); font-style: italic; }
   .editor {
     flex: 1;
