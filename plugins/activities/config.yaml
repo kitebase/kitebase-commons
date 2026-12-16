@@ -8,7 +8,7 @@
 #
 # See README.md.
 name: activities
-version: 0.0.1
+version: 0.1.0
 description: Activities on any record, with the history they make
 license: MIT
 author: "Claudio Driussi"

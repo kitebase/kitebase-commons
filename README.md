@@ -72,6 +72,18 @@ they are two plugins. When two of them meet, the link lives in neither:
 A table that waits in a plugin for a use nobody has yet is the thing to avoid:
 it stays, unread, and blurs the edge of the plugin that carries it.
 
+## What a version says
+
+The `version:` of a plugin says how far along it is:
+
+- **`0.0.x`, provisional**: its tables and its YAML may still change shape;
+- **`0.1.0` and up, usable**: it does what it promises, and what is missing can be
+  added without breaking the data of who uses it. From there a patch asks nothing
+  of who updates, a minor may.
+
+The repository has a number of its own, its tag, which says what it runs with:
+commons 0.7.x goes with kitebase 0.7.x. The plugins do not follow it.
+
 ## Two readers, one text
 
 Who installs a plugin reads its README; who works with it never will. What both want to know,

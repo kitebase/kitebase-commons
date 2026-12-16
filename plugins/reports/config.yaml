@@ -15,7 +15,7 @@
 # with `@report('domain.name')` from reports.registry, and keeps its templates
 # in its `andrep/` folder. See README.md.
 name: reports
-version: 0.0.1
+version: 0.1.0
 description: Printing through AndRep
 license: MIT
 author: "Claudio Driussi"

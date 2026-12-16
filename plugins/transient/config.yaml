@@ -2,7 +2,7 @@
 # since when and alive until when. Nothing durable is kept here, ever: that is
 # what keeps the table cheap. jobs and concurrency build on it. See README.md.
 name: transient
-version: 0.0.1
+version: 0.1.0
 description: Leases, rows that expire by themselves
 license: MIT
 author: "Claudio Driussi"

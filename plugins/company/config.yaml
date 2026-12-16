@@ -9,7 +9,7 @@
 #
 # See README.md.
 name: company
-version: 0.0.1
+version: 0.1.0
 description: Who runs the system, kept as settings
 license: MIT
 author: "Claudio Driussi"

@@ -4,7 +4,7 @@
 # units. Which code a line ends up with is decided when a document computes
 # it, from these defaults and the regime of the partner.
 name: taxes_products
-version: 0.0.1
+version: 0.1.0
 description: Default tax codes on products and their categories
 license: MIT
 author: "Claudio Driussi"

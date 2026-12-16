@@ -8,7 +8,7 @@
 #
 # See README.md.
 name: projects
-version: 0.0.1
+version: 0.1.0
 description: Projects and their tasks, on a board of the project's own stages
 license: MIT
 author: "Claudio Driussi"

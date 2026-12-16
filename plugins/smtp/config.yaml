@@ -5,7 +5,7 @@
 # accounts a user may send from is the application administrator's, in the
 # `mail_accounts` column this plugin adds to `User`. See README.md.
 name: smtp
-version: 0.0.1
+version: 0.1.0
 description: Outgoing mail through SMTP accounts, with the log of what was sent
 license: MIT
 author: "Claudio Driussi"

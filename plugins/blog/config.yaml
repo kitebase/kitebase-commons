@@ -6,7 +6,7 @@
 #
 # See README.md.
 name: blog
-version: 0.0.1
+version: 0.1.0
 description: Posts written as notes of the DMS, read by whoever the site is for
 license: MIT
 author: "Claudio Driussi"

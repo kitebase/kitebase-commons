@@ -3,7 +3,7 @@
 # stored one is refused with the document as it is now. Optimistic: nobody
 # is ever locked out of a record. See README.md.
 name: concurrency
-version: 0.0.1
+version: 0.1.0
 description: Saves that never overwrite each other in silence
 license: MIT
 author: "Claudio Driussi"

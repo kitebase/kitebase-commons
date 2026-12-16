@@ -5,7 +5,7 @@
 #
 # See README.md.
 name: products
-version: 0.0.1
+version: 0.1.0
 description: Products, their units of measure and a tree of categories
 license: MIT
 author: "Claudio Driussi"

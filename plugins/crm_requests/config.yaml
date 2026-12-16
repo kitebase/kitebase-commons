@@ -5,7 +5,7 @@
 #
 # See README.md.
 name: crm_requests
-version: 0.0.1
+version: 0.1.0
 description: Requests from outside, read by a person before they reach the CRM
 license: MIT
 author: "Claudio Driussi"

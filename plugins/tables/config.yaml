@@ -5,7 +5,7 @@
 # compares with a seed set or a file uploaded (kitebase.seed), and the new
 # rows ticked are added.
 name: tables
-version: 0.0.1
+version: 0.1.0
 description: Every table of the application, through its generated list and form, and its comparison with a seed
 license: MIT
 author: "Claudio Driussi"

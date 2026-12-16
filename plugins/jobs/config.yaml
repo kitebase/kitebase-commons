@@ -2,7 +2,7 @@
 # the client reads them with a poll and shows them beside the status line,
 # with a cancel where the work allows it. See README.md.
 name: jobs
-version: 0.0.1
+version: 0.1.0
 description: Long work that says where it is, and can be stopped where it allows
 license: MIT
 author: "Claudio Driussi"

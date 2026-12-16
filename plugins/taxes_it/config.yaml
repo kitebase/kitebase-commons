@@ -2,7 +2,7 @@
 # invoice asks for (N1-N7), and a starting set of codes. The codes are a
 # configuration of the company, to check with whoever keeps its books.
 name: taxes_it
-version: 0.0.1
+version: 0.1.0
 description: Italian VAT, the nature of a zero-rated line and a starting set of codes
 license: MIT
 author: "Claudio Driussi"

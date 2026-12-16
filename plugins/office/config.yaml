@@ -14,7 +14,7 @@
 # media root `mail` (smtp/README.md). Loaded together, they meet: the print
 # dialog offers "Email" (smtp's optional module), which neither needs alone.
 name: office
-version: 0.0.1
+version: 0.1.0
 description: Users, printing, mail and the tables browser, loaded together
 license: MIT
 author: "Claudio Driussi"

@@ -9,7 +9,7 @@
 # nothing and `check` says so. A plugin that declares a setting does not depend
 # on this one.
 name: settings
-version: 0.0.1
+version: 0.1.0
 description: Settings declared by the plugins, changed by the installation
 license: MIT
 author: "Claudio Driussi"

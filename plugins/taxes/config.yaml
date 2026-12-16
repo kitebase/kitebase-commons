@@ -5,7 +5,7 @@
 #
 # See README.md.
 name: taxes
-version: 0.0.1
+version: 0.1.0
 description: Tax codes, with a rate, a category and the legal reference of an exemption
 license: MIT
 author: "Claudio Driussi"

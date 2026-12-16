@@ -16,7 +16,7 @@
 #
 # See README.md.
 name: dms
-version: 0.0.1
+version: 0.1.0
 description: Documents across the filesystem, with an index in the database
 license: MIT
 author: "Claudio Driussi"

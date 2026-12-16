@@ -5,7 +5,7 @@
 #
 # See README.md.
 name: crm
-version: 0.0.1
+version: 0.1.0
 description: Opportunities through the stages of a pipeline, won or lost
 license: MIT
 author: "Claudio Driussi"
