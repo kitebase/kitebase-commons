@@ -100,8 +100,9 @@ def smtpd():
                             authenticator=Login(), auth_require_tls=False)
     # Server and client both ask the machine for its full name, which a macOS
     # runner takes seconds to answer: longer than the server waits to be ready.
+    # With a dot: without one smtplib looks up the address of the machine too.
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr('socket.getfqdn', lambda name='': 'localhost')
+        patch.setattr('socket.getfqdn', lambda name='': 'mail.example.com')
         controller.start()
         yield inbox, controller.port
         controller.stop()
