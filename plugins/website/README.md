@@ -21,6 +21,9 @@ coherent as it grows, and changes its look in one place.
 **New to it?** The [tutorial](TUTORIAL.md) builds a site from an empty folder, a step at a
 time. This page is for looking things up.
 
+Who works in the admin finds in its guide [what a site beside it means](help/en/about.md) for
+them: that what they write can be read outside.
+
 ## What you get
 
 - **One system.** There is nothing to synchronise: a product, an event, a post is written
