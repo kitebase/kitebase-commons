@@ -295,14 +295,19 @@ types:
     columns:
       - name: address
         type: String
+        label: "Address"
       - name: city
         type: String
+        label: "City"
       - name: state
         type: ShortStr
+        label: "Province or state"
       - name: zip
         type: ShortStr
+        label: "Postal code"
       - name: country
         type: String
+        label: "Country"
 
   Archivable:
     label: "Archivable"
