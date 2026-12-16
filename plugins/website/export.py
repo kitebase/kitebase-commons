@@ -29,6 +29,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qsl, quote, unquote, urlsplit
 
 import kitebase.context
+from kitebase.commands import command
 from kitebase.media import sanitize_name, serve
 
 from website.engine import PageNotFound, Site, SiteError
@@ -247,3 +248,17 @@ def export_site(app: Any, out: Any, base: str = '') -> Report:
         export.run()
     export.write(out)
     return export.report
+
+
+def _arguments(parser: Any) -> None:
+    parser.add_argument('folder', help='a new folder, or one an export wrote')
+    parser.add_argument('--base', default='', help="where it will be served: '' is the root of a domain")
+
+
+@command('website-export', arguments=_arguments, database=True)
+def website_export(app: Any, args: Any) -> Report:
+    """Write the site as a folder of files, for a static host."""
+    try:
+        return export_site(app, args.folder, args.base)
+    except SiteError as e:
+        raise SystemExit(f'Nothing exported: {e}') from e

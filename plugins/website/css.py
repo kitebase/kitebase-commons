@@ -9,8 +9,8 @@ plugins and the site's `theme.css`. `build_css(app)` writes
 `<folder>/assets/site.css`.
 
 Tailwind is the `tailwindcss` program: KITEBASE_TAILWIND names it, else the one
-on the PATH (the standalone binary, no Node needed), else the client's in the
-workspace beside the application.
+on the PATH (the standalone binary, no Node needed), else the kitebase client's,
+beside the application or beside the kitebase it runs on.
 """
 import logging
 import os
@@ -19,6 +19,8 @@ import subprocess
 from pathlib import Path
 from typing import Any, List, Optional
 
+import kitebase
+from kitebase.commands import command
 from website import themes
 from website.routes import options, plugin_folders, themes_of, widget_folders
 
@@ -29,7 +31,10 @@ def find_tailwind(app: Any) -> Path:
     named = os.environ.get('KITEBASE_TAILWIND') or shutil.which('tailwindcss')
     if named:
         return Path(named)
-    for parent in [app.plugins.app_root, *app.plugins.app_root.parents]:
+    # Beside the application, or beside the kitebase it runs on: a workstation has
+    # the client next to both, or to the second only.
+    library = Path(kitebase.__file__).resolve().parent
+    for parent in [app.plugins.app_root, *app.plugins.app_root.parents, *library.parents]:
         candidate = parent / 'client' / 'node_modules' / '.bin' / 'tailwindcss'
         if candidate.exists():
             return candidate
@@ -68,3 +73,9 @@ def build_css(app: Any, tailwind: Optional[Path] = None) -> Path:
     subprocess.run([str(tailwind), '-i', '-', '-o', str(out), '--minify'],
                    input=css_input(app), text=True, cwd=cwd, check=True)
     return out
+
+
+@command('website-css')
+def website_css(app: Any, args: Any) -> Path:
+    """Compile the CSS of the site, after a new class or a changed theme."""
+    return build_css(app)

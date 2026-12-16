@@ -57,12 +57,12 @@ client:
   role: admin
 
 # The site (website): its pages in `site/`, the CSS compiled with
-# `uv run kite.py website-css`. What it shows of the data is in
+# `uv run kitebase run website-css`. What it shows of the data is in
 # plugins/demo_site/acl.yaml.
 website:
   base: ''
-  # Where the form of the exported site is sent (`uv run kite.py website-export
-  # _site`), and from where: `python3 -m http.server` is on 8000.
+  # Where the form of the exported site is sent (`uv run kitebase run
+  # website-export _site`), and from where: `python3 -m http.server` is on 8000.
   forms:
     url: http://localhost:8301
     origins: [http://localhost:8000, http://127.0.0.1:8000]

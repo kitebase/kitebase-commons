@@ -4,6 +4,9 @@ Pages for the people a service is for, public or after a login, with the data
 of the application in them, read under its own permissions. A page is a tree of
 widgets in YAML, rendered by the server.
 
+New to it? The [tutorial](TUTORIAL.md) builds a site from an empty folder, a step at a
+time. This page is for looking things up.
+
 ```yaml
 # site/pages/index.yaml
 title: Town library
@@ -45,14 +48,13 @@ site/
 The menu, in `site.yaml`: an item is `{label, href}` or `{label, children}`;
 `footer_links` is written the same way.
 
-**The CSS** holds the classes of every widget of the application, so it is the
-application that compiles it, with the `tailwindcss` program (the standalone
-binary is enough; `KITEBASE_TAILWIND` names one that is not on the PATH):
+**The CSS** holds the classes of every widget of the application. It is compiled
+into `<folder>/assets/site.css` with the `tailwindcss` program: the one
+`KITEBASE_TAILWIND` names, the one on the PATH (the standalone binary is enough), or
+that of the kitebase client beside the application or beside kitebase.
 
-```python
-from website.css import build_css
-
-build_css(app)        # writes <folder>/assets/site.css
+```bash
+uv run kitebase run website-css
 ```
 
 A page is read at every request. Widget schemas and themes are read when the
@@ -309,12 +311,12 @@ extend `website/_page.html` and rewrite the blocks `head`, `header`, `main` and
 
 The site as a folder of files, for any static host:
 
-```python
-from website.export import export_site
-
-print(export_site(app, 'public'))                  # at the root of a domain
-print(export_site(app, 'public', base='/library'))  # under a path
+```bash
+uv run kitebase run website-export public                  # at the root of a domain
+uv run kitebase run website-export public --base /library  # under a path
 ```
+
+From Python it is `website.export.export_site(app, 'public', base='/library')`.
 
 It draws every page of `pages/` as the visitor sees it and follows their links, so
 the page of each record and the further pages of a list come by themselves. `about`

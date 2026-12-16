@@ -116,7 +116,7 @@ point the source in `pyproject.toml` at a tag of the kitebase repository.
 cd demo
 uv sync                          # .venv, and kitebase in it
 uv run kite.py                   # generates model.py, creates the DB, smoke test
-uv run kite.py website-css       # the CSS of the site, with the tailwindcss program
+uv run kitebase run website-css  # the CSS of the site, with the tailwindcss program
 uv run server_flask.py           # or server_fastapi.py — http://localhost:8301
 ```
 

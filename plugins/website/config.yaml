@@ -7,7 +7,7 @@
 #     folder: site       # relative to config.yaml; `site` by default
 #
 # The folder holds site.yaml (title, theme, lang, nav), pages/, particles/ and
-# assets/ (site.css, compiled with `website-css`), and if the application wants
+# assets/ (site.css, compiled with `kitebase run website-css`), and if the application wants
 # templates/ to replace the frame, themes/ with its own (themes.py), widgets/ and
 # theme.css, plain CSS after the tokens (an @font-face).
 name: website
