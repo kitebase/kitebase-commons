@@ -1,5 +1,6 @@
 # The posts of a category, the same page for the two blogs: the record is the tag.
 title: "{record.label}"
+description: "What we wrote about {record.label}."
 
 content:
   - type: section

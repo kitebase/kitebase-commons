@@ -1,6 +1,7 @@
 # The products published in the admin, and no other: the rule is in the grant
 # of the visitor (plugins/demo_site/acl.yaml), not here.
 title: Products
+description: Paper, pens and binding, the things we keep on the shelf.
 
 content:
   - type: section

@@ -1,5 +1,6 @@
 # The page a site gets when it has a login and no pages/login.yaml of its own.
 title: Log in
+search: false
 content:
   - type: section
     space: airy

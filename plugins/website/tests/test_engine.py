@@ -806,3 +806,51 @@ def test_every_word_the_templates_say_is_in_the_languages_we_have():
     for path in [*(PLUGIN / 'widgets').glob('*.html'), *(PLUGIN / 'templates').glob('*.html')]:
         said.update(re.findall(r"""_\('([^']+)'\)""", path.read_text(encoding='utf-8')))
     assert said <= set(_WORDS) and all(len(v) == len(LANGS) for v in _WORDS.values())
+
+
+# ── The search engines ────────────────────────────────────────────────────────
+
+def test_the_title_holds_the_site_once_and_not_at_home(site):
+    s = site({'site.yaml': {'title': 'Library'}, 'pages/index.yaml': {'title': 'Books for all', 'content': []},
+              'pages/news.yaml': {'title': 'News', 'content': []},
+              'pages/about.yaml': {'title': 'About the Library', 'content': []}})
+    titles = [s.render(name).split('<title>')[1].split('</title>')[0] for name in ('', 'news', 'about')]
+    assert titles == ['Books for all', 'News - Library', 'About the Library']
+
+
+def test_a_page_has_one_address_whatever_the_request_says(site):
+    s = site({'pages/index.yaml': {'content': [a_list(page_size=3)]},
+              'pages/mine.yaml': {'access': 'Loan.read', 'content': []}},
+             fetch=books, address='https://example.com/site', allowed=lambda access: True)
+    for params, at in (({}, ''), ({'utm_source': 'x', 'page': '1'}, ''), ({'page': '2', 'x': '1'}, '?page=2')):
+        assert f'rel="canonical" href="https://example.com/site/{at}"' in s.render('', params)
+        assert f'rel="canonical" href="https://example.com/site/{at}"' in s.render('index', params)
+    mine = s.render('mine')
+    assert 'content="noindex"' in mine and 'canonical' not in mine
+
+
+def test_the_visit_finds_the_records_and_leaves_out_what_is_not_to_find(site):
+    from website.search import visit
+    s = site({'pages/index.yaml': {'content': [a_list(page_size=3), {
+                  'type': 'richtext', 'text': '[file](/_assets/a.pdf) [out](https://example.org/x) [gone](/gone)'}]},
+              'pages/books/[id].yaml': {'content': []}, 'pages/broken.yaml': {'content': [{'type': 'marquee'}]},
+              'pages/quiet.yaml': {'search': False, 'content': []},
+              'pages/mine.yaml': {'access': 'Loan.read', 'content': []}}, fetch=books, allowed=lambda access: False)
+    assert sorted(visit(s)) == ['', *(f'books/{n}' for n in range(1, 8))]
+
+
+def test_the_facts_of_a_page_are_what_it_declares(site):
+    import json
+    page = {'schema_org': {'type': 'Article', 'headline': 'A </script> in it', 'image': '/_assets/a.jpg', 'about': None,
+                           'author': {'type': 'Person', 'name': None}, 'keywords': ['ink', '']}, 'content': []}
+    s = site({'site.yaml': {'schema_org': {'type': 'Store', 'name': 'Shop'}}, 'pages/index.yaml': {'content': []},
+              'pages/post.yaml': page, 'pages/bad.yaml': {'schema_org': {'name': 'x'}, 'content': []}},
+             address='https://example.com')
+
+    def facts(name):
+        return json.loads(s.render(name).split('ld+json">')[1].split('</script>')[0])
+    assert facts('') == {'@context': 'https://schema.org', '@type': 'Store', 'name': 'Shop'}
+    assert facts('post') == {'@context': 'https://schema.org', '@type': 'Article', 'headline': 'A </script> in it',
+                             'image': 'https://example.com/_assets/a.jpg', 'keywords': ['ink']}
+    with pytest.raises(SiteError, match='schema_org'):
+        s.render('bad')

@@ -6,6 +6,7 @@ content:
     width: wide
     space: airy
     content:
+      - {type: richtext, text: "# Ask us"}
       - type: panel
         icon: mail
         padding: airy

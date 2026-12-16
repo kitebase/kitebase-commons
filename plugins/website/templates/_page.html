@@ -4,8 +4,13 @@
   {% block head %}
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ page.get('title') or site.get('title', '') }}</title>
+  <title>{{ title }}</title>
   {% if page.get('description') %}<meta name="description" content="{{ page.description }}">{% endif %}
+  {% if not indexed %}<meta name="robots" content="noindex">
+  {% elif canonical %}<link rel="canonical" href="{{ canonical }}">
+  {% endif %}
+  {% if facts %}<script type="application/ld+json">{{ facts | safe }}</script>
+  {% endif %}
   {% for name, value in social.items() %}<meta property="og:{{ name }}" content="{{ value }}">
   {% endfor %}
   <meta name="twitter:card" content="{{ 'summary_large_image' if 'image' in social else 'summary' }}">

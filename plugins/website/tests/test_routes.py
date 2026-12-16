@@ -301,3 +301,20 @@ def test_check_warns_of_a_site_with_no_access_control_and_of_a_hidden_client(app
     assert [i['code'] for i in routes.check(app)] == ['website-open']
     monkeypatch.setitem(app.plugins.config['website'], 'base', None)
     assert routes.check(app) == []
+
+
+def test_a_site_under_a_path_has_no_robots_and_a_sitemap_only_with_an_address(app):
+    from kitebase.errors import NotFound
+    for name in ('robots.txt', 'sitemap.xml'):
+        with pytest.raises(NotFound):
+            get(app, name)
+
+
+def test_the_sitemap_of_a_live_site_is_what_a_stranger_may_see(app, monkeypatch):
+    from website import routes, search
+    monkeypatch.setitem(app.plugins.config['website'], 'url', 'https://example.org/site')
+    monkeypatch.setattr(routes, '_SITES', {})
+    monkeypatch.setattr(search, '_visits', {})
+    text = get(app, 'sitemap.xml', cookies=logged(app, 'anna')).body
+    assert '<loc>https://example.org/site/paged</loc>' in text
+    assert '/mine' not in text and '/login' not in text

@@ -59,7 +59,8 @@ them: that what they write can be read outside.
 - **Look**: themes computed from a brand colour, readable whatever it is, light or dark, for
   a phone and for a wide screen; icons included.
 - **Out in the world**: the export as static files, with its forms; feeds; the picture and
-  the text a social network shows beside a link.
+  the text a social network shows beside a link; sitemap and structured data for the search
+  engines.
 - **Extending it**: widgets, themes and templates of your own, beside the pages or in a
   plugin.
 
@@ -104,7 +105,7 @@ website:
 
 ```
 site/
-  site.yaml          title, icon, theme, lang, nav, footer, footer_links, aside
+  site.yaml          title, icon, theme, lang, words, schema_org, nav, footer, footer_links, aside
   pages/             one file per page
   particles/         pieces shared by the pages
   assets/            files served as they are, under /_assets/
@@ -146,6 +147,7 @@ server starts; a new class or a changed theme also wants the CSS compiled.
 | `access` | who may see it |
 | `record` | the record the page shows |
 | `image`, `feed` | what is shown beside a link to it, what is new in it ([Read from outside](#read-from-outside)) |
+| `search`, `schema_org` | `false` keeps it out of the searches; what it is about, for the engines ([Being found](#being-found)) |
 
 `include: cta` puts a particle where it stands, `with:` merges over it;
 `disabled: true` leaves a widget out. `id:` on a widget is the target of
@@ -301,6 +303,45 @@ feed:
 
 The page names it in its head, where the readers look for it; browsers show nothing, so a
 link in the text helps. Without `url:` there is no feed, and the log says so.
+
+## Being found
+
+The pages leave the server complete, light and with one address each, which is most of what
+a search engine asks. With `website: url:` the rest comes by itself:
+
+- **`sitemap.xml`** lists the pages a visitor may see, the one of every record included: the
+  site follows its own links, as the export does. A live site does it once a day.
+- **`robots.txt`** opens every page and says where the list is, when the site is at the root
+  of its domain. A `robots.txt` in the folder of the site takes its place.
+- **The canonical address** is in the head of every page, whatever the link that led there.
+- **The title** is followed by the one of the site: `News - Town library`.
+
+The pages with `access:`, and the login, ask not to be found; so does any page that says
+`search: false`.
+
+What a page is about can be said in the words of [schema.org](https://schema.org), which the
+engines use to show an article with its day or a shop with its hours:
+
+```yaml
+# site/pages/news/[id].yaml
+description: "{record.summary}"
+schema_org:
+  type: Article
+  headline: "{record.title}"
+  image: "{record.photo}"
+  datePublished: "{record.day}"
+  author: {type: Person, name: "{record.author}"}
+```
+
+What is empty is left out, and the addresses are made whole. The `schema_org:` of `site.yaml`
+is about who the site belongs to, and stands on the home page. Say only what the page shows:
+the rest is taken for a trick, and the site pays for it.
+
+The export says what it would be good to write: the pages without a `description:` or without
+a main heading (`# ...` in a text, or a `hero`), and those with the same title.
+
+There is no score to reach. A page that answers a question somebody has, with a title that
+says which, does more than any of this.
 
 ## Logging in
 

@@ -1,6 +1,14 @@
 # The page of a product: products/3 is this file with {path.id} = 3. One that is
 # not published answers as one that does not exist.
 title: "{record.name}"
+description: "{record.name}, {record.category}, sold by: {record.unit}."
+image: "{record.photo}"
+schema_org:
+  type: Product
+  name: "{record.name}"
+  sku: "{record.code}"
+  category: "{record.category}"
+  image: "{record.photo}"
 record:
   query:
     table: Product

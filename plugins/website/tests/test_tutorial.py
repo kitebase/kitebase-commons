@@ -177,7 +177,7 @@ def test_the_tutorial_works_chapter_by_chapter(reader):
         target = reader.root / 'public' / address.lstrip('/')
         assert target.is_file() or (target / 'index.html').is_file(), address
     feed = (reader.root / folder / 'blog/feed.xml').read_text(encoding='utf-8')
-    assert f'<link>{base}/blog/how-to-sharpen-a-pencil</link>' in feed
+    assert f'<link>{base}/blog/how-to-sharpen-a-pencil/</link>' in feed
 
 
 def test_the_question_of_chapter_six_becomes_a_row(reader):

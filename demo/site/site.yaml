@@ -3,6 +3,13 @@
 title: Example Trading
 theme: trading
 lang: en
+# What the home page tells the search engines of the company
+schema_org:
+  type: Store
+  name: Example Trading
+  url: /
+  logo: /_assets/front.jpg
+  address: {type: PostalAddress, streetAddress: 1 Market Street, addressLocality: Springfield}
 image: /_assets/front.jpg      # beside a link to the site, where the page has none of its own
 footer: Example Trading Ltd, 1 Market Street, Springfield. A kitebase demo.
 nav:

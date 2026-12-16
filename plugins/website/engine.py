@@ -71,7 +71,7 @@ classes of its root: the rhythm of the theme ties it to its neighbours.
 Where the site is published (`website: url:`) is what makes an address whole, for
 whoever reads it outside a browser: the `feed:` of a page (feed.py), served beside it
 as `feed.xml`, and the picture a social network shows with a link, the `image:` of
-the page or of the site.
+the page or of the site. What the search engines ask is in search.py.
 
 A widget whose output depends on who is looking says `viewer: true` in its
 schema: an export leaves it out.
@@ -117,7 +117,7 @@ Fetch = Callable[[Dict[str, Any], int, Optional[int]], Optional[Tuple[List[Dict[
 # What any widget may carry besides its schema: the engine reads them.
 ENGINE_KEYS = {'type', 'id', 'access'}
 PAGE_KEYS = {'title', 'description', 'theme', 'lang', 'frame', 'access', 'record', 'content',
-             'aside', 'image', 'feed'}
+             'aside', 'image', 'feed', 'search', 'schema_org'}
 NAME = re.compile(r'^[a-z0-9][a-z0-9_-]*$')
 # A page that answers every name of its folder: pages/books/[id].yaml.
 PARAMETER = re.compile(r'^\[([a-z_][a-z0-9_]*)\]$')
@@ -734,6 +734,8 @@ class Site:
         self.fetch = fetch
         self.ask = ask              # ask(endpoint, params): its data, None if refused
         self._name = ''
+        self.indexed = True         # whether the page drawn last is for the search engines
+        self._turns: Dict[str, int] = {}
         self._lang = 'en'
         self._words: Dict[str, Any] = {}
         self._params: Dict[str, str] = {}
@@ -807,8 +809,24 @@ class Site:
         return f"{self.base}/{href.lstrip('/')}"
 
     def absolute(self, href: Optional[str]) -> str:
-        """A link of the site as it is written outside of it, with its host."""
-        return self.whole(self.url(href))
+        """A link of the site as it is written outside of it, with its host. In a static
+        site a page is a folder, and its address ends as the host writes it."""
+        url = self.url(href)
+        path, mark, rest = url.partition('#')
+        if self.static and path.startswith(f'{self.base}/') and not path.endswith('/') \
+                and not re.search(r'[.?]', path.rsplit('/', 1)[1]):
+            url = f'{path}/{mark}{rest}'
+        return self.whole(url)
+
+    def address_here(self) -> str:
+        """The one address of the page being drawn: with the page of its lists, and
+        without what else came in the request."""
+        at = self.absolute('/' + re.sub(r'(^|/)index$', '', self._name))
+        if not self._turns:
+            return at
+        if self.static:
+            return at + ''.join(f'{key}/{n}/' for key, n in sorted(self._turns.items()))
+        return f'{at}?{urlencode(sorted(self._turns.items()))}'
 
     def whole(self, url: str) -> str:
         """An address of this host with the host in it; one that has its own stays."""
@@ -911,6 +929,8 @@ class Site:
             page = last
             got = self.fetch(copy.deepcopy(source), (page - 1) * size, size)
             rows, total = got if got is not None else ([], 0)
+        if page > 1:
+            self._turns[key] = page
         items = []
         for i, row in enumerate(rows):
             where = f"list.item (row {i + 1})"
@@ -1033,8 +1053,7 @@ class Site:
                             f"published at: website: url: in config.yaml")
         site = self.config()
         items = self.rows({'limit': feed.LIMIT, **page['feed']}, 'feed')
-        titles = [page.get('title'), site.get('title')]
-        return feed.write(' - '.join(dict.fromkeys(str(t) for t in titles if t)),
+        return feed.write(self.title(page, site),
                           str(page.get('description') or ''), self._lang, f'/{name}', items, self.absolute)
 
     def render(self, name: str, params: Optional[Dict[str, str]] = None) -> str:
@@ -1043,6 +1062,7 @@ class Site:
         self._used = set()
         self._name = name
         self._params = dict(params or {})
+        self._turns = {}
         page, warnings = self.page(name)
         for warning in warnings:
             log.warning("website: page '%s': %s", name or 'index', warning)
@@ -1059,7 +1079,15 @@ class Site:
             raise SiteError(f"page '{name or 'index'}': frame '{frame}' has no template {template}")
         chosen = self.chosen('frame')
         choices = {n: chosen.get(n, prop.default) for n, prop in FRAME.items()}
+        # What depends on who is looking is not for who looks for everybody
+        self.indexed = page.get('search') is not False and page.get('access') in (None, '$anonymous')
+        from website.search import facts
+        about = [page['schema_org']] if page.get('schema_org') else []
+        if not name and site.get('schema_org'):         # the site speaks of itself at home
+            about.append(site['schema_org'])
         return loaded.render(
+            indexed=self.indexed, canonical=self.address_here() if self.address else None,
+            facts=facts(self, about), title=self.title(page, site),
             site=site, page=page, theme=self._theme, frame=choices,
             look={n: FRAME[n].options[c] for n, c in choices.items()},
             lang=self._lang, body=body, aside=aside, scripts=scripts, social=self.social(page, site),
@@ -1067,13 +1095,20 @@ class Site:
             feed=self.url(f'/{name}/{feed.FILE}' if name else feed.FILE)
             if 'feed' in page and self.address else None)
 
+    def title(self, page: Dict[str, Any], site: Dict[str, Any]) -> str:
+        """The title of the tab and of a result of a search: the page, then the site."""
+        own, whole = str(page.get('title') or ''), str(site.get('title') or '')
+        if not own or not whole or not self._name or whole.lower() in own.lower():
+            return own or whole
+        return f'{own} - {whole}'
+
     def social(self, page: Dict[str, Any], site: Dict[str, Any]) -> Dict[str, str]:
         """What a page says of itself to who shows a link to it, in the words of Open Graph."""
         image = page.get('image') or site.get('image')
         found = {'type': 'website', 'title': page.get('title') or site.get('title'),
                  'description': page.get('description'), 'site_name': site.get('title')}
         if self.address:
-            found.update(url=self.absolute(f'/{self._name}'), image=self.absolute(image) if image else None)
+            found.update(url=self.address_here(), image=self.absolute(image) if image else None)
         return {key: str(value) for key, value in found.items() if value}
 
     def site_config(self) -> Dict[str, Any]:

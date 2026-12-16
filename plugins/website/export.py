@@ -32,7 +32,7 @@ import kitebase.context
 from kitebase.commands import command
 from kitebase.media import sanitize_name, serve
 
-from website import feed
+from website import feed, search
 from website.engine import PageNotFound, Site, SiteError
 from website.routes import ASSETS, LOGIN_PAGE, SCRIPTS, build_site, options, visitor
 
@@ -42,6 +42,9 @@ MEDIA = 'media:'
 # The attributes that hold an address, and the images of the CSS variables.
 ADDRESS = re.compile(r'''(?P<before>\s(?P<name>href|src|poster|action|content|data-[\w-]+)=")(?P<value>[^"]*)(?=")'''
                      r'''|(?P<css>url\(')(?P<image>[^']*)(?=')''')
+
+FACTS = re.compile(r'<script type="application/ld\+json">.*?</script>', re.S)
+FACTS_MEDIA = re.compile(r'"' + MEDIA + r'[^"]*"')
 
 # A page to draw: its name, and which page of which list ((), or ('page', 2)).
 Key = Tuple[str, Tuple[Any, ...]]
@@ -75,6 +78,7 @@ class Export:
         self.files: Dict[str, Any] = {}                 # path -> bytes, or the Path to copy
         self.media: Dict[str, Optional[str]] = {}
         self.links: Dict[Key, List[str]] = {}           # the pages that lead to a key
+        self.indexed: Dict[str, str] = {}               # the pages to find, and their HTML
         self.report = Report()
 
     def run(self) -> None:
@@ -90,6 +94,11 @@ class Export:
             if self.seen[key] is None:
                 more = f' and {len(pages) - 1} more' if len(pages) > 1 else ''
                 self.warn(f"{pages[0]}{more}: links to /{key[0]}, which is not in the export")
+        if self.site.address:
+            self.add(search.SITEMAP, search.sitemap(self.site, list(self.indexed)).encode('utf-8'))
+        if not self.site.base:          # a robots.txt is read at the root of a domain only
+            self.add(search.ROBOTS, search.robots(self.site).encode('utf-8'))
+        self.look_over()
         assets = self.site.root / 'assets'
         for path in sorted(assets.rglob('*')) if assets.is_dir() else []:
             if path.is_file() and not any(p.startswith('.') for p in path.relative_to(assets).parts):
@@ -124,10 +133,31 @@ class Export:
             html = self.site.render(name, {turn[0]: str(turn[1])} if turn else {})
         except PageNotFound:
             return None
+        if self.site.indexed and not turn and name != '404':
+            self.indexed[name] = html
         self.seen[key] = path = self.path_of(key)
         self.report.pages += 1
         self.add(path, self.relinked(html, name or 'index').encode('utf-8'))
         return path
+
+    def look_over(self) -> None:
+        """Say what makes a page hard to find, or hard to choose among the results."""
+        def pages(names: List[str]) -> str:
+            shown = ', '.join(f'/{n}' for n in sorted(names)[:5])
+            return shown + (f' and {len(names) - 5} more' if len(names) > 5 else '')
+
+        titles: Dict[str, List[str]] = {}
+        for name, html in self.indexed.items():
+            found = re.search(r'<title>(.*?)</title>', html, re.S)
+            titles.setdefault(unescape(found.group(1)) if found else '', []).append(name)
+        for text, mark in (('description, which a search shows under the title', '<meta name="description"'),
+                           ('main heading', '<h1')):
+            without = [name for name, html in self.indexed.items() if mark not in html]
+            if without:
+                self.warn(f'no {text}: {pages(without)}')
+        for title, names in titles.items():
+            if len(names) > 1:
+                self.warn(f"the same title, '{title}': {pages(names)}")
 
     # ── Addresses ────────────────────────────────────────────────────────────
 
@@ -141,7 +171,10 @@ class Export:
                 return before + (escape(self.site.whole(copied)) if copied else value)
             shown = bool(css) or m.group('name') in ('src', 'poster')
             return before + escape(self.address(unescape(value), page, shown))
-        return ADDRESS.sub(one, html)
+        def told(m: 're.Match[str]') -> str:        # the pictures of schema_org
+            return FACTS_MEDIA.sub(lambda p: f'"{self.site.whole(self.copied(json.loads(p.group(0)), page) or "")}"',
+                                   m.group(0))
+        return FACTS.sub(told, ADDRESS.sub(one, html))
 
     def address(self, url: str, page: str, shown: bool) -> str:
         """An address of the site as it is in the folder; any other as it was."""

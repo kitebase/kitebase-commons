@@ -94,9 +94,9 @@ def test_the_pages_and_what_their_links_lead_to(site):
     report = site.run()
     found = files(site.out)
     assert {'index.html', 'page/2/index.html', 'page/3/index.html', 'news/2/index.html', 'news/3/index.html',
-            'about/index.html', '_assets/site.css'} | {f'books/{i}/index.html' for i in range(1, 6)} \
+            'about/index.html', '_assets/site.css', 'robots.txt'} | {f'books/{i}/index.html' for i in range(1, 6)} \
         == {f for f in found if not f.startswith('_media/')}
-    assert report.left_out == ['mine'] and report.warnings == []
+    assert report.left_out == ['mine'] and not [w for w in report.warnings if 'links to' in w]
     # One picture, whatever the books that show it.
     assert len([f for f in found if f.startswith('_media/My-cover-')]) == 1
 
@@ -196,7 +196,7 @@ def test_the_feed_is_a_file_beside_its_page_with_whole_addresses(site):
     site.run()
     assert 'href="/library/news/feed.xml"' in (site.out / 'news/index.html').read_text(encoding='utf-8')
     text = (site.out / 'news/feed.xml').read_text(encoding='utf-8')
-    assert '<link>https://example.com/library/books/1</link>' in text
+    assert '<link>https://example.com/library/books/1/</link>' in text
     assert site.run().written == []
 
 
@@ -211,4 +211,45 @@ def test_the_picture_of_a_page_is_a_file_with_a_whole_address(site):
     site.run('https://example.com/library')
     html = (site.out / 'books/1/index.html').read_text(encoding='utf-8')
     found = re.search(r'property="og:image" content="https://example.com/library/([^"]+)"', html)
+    assert (site.out / found.group(1)).read_bytes() == b'a picture'
+
+
+def test_the_sitemap_lists_the_pages_to_find_and_their_one_address(site):
+    site.make({**PAGES, 'quiet': {'search': False, 'content': []}, 'about': {**PAGES['about'], 'title': 'About'}})
+    site.run('https://example.com')
+    found = re.findall('<loc>(.*?)</loc>', (site.out / 'sitemap.xml').read_text(encoding='utf-8'))
+    assert found == ['https://example.com/', 'https://example.com/about/',
+                     *(f'https://example.com/books/{n}/' for n in range(1, 6))]
+    for address in found:
+        path = address.removeprefix('https://example.com/')
+        html = (site.out / path / 'index.html').read_text(encoding='utf-8')
+        assert f'<link rel="canonical" href="{address}">' in html
+    assert 'noindex' in (site.out / 'quiet/index.html').read_text(encoding='utf-8')
+    second = (site.out / 'page/2/index.html').read_text(encoding='utf-8')
+    assert 'canonical" href="https://example.com/page/2/"' in second
+    assert 'Sitemap: https://example.com/sitemap.xml' in (site.out / 'robots.txt').read_text(encoding='utf-8')
+
+
+def test_under_a_path_there_is_a_sitemap_and_no_robots(site):
+    site.make(PAGES)
+    site.run('https://example.com/library')
+    assert 'sitemap.xml' in files(site.out) and 'robots.txt' not in files(site.out)
+
+
+def test_the_export_says_what_makes_a_page_hard_to_find(site):
+    site.make({'index': {'title': 'Home', 'description': 'All', 'content': [{'type': 'richtext', 'text': '# Home'}]},
+               'a': {'title': 'Same', 'description': 'x', 'content': [{'type': 'richtext', 'text': '# A'}]},
+               'b': {'title': 'Same', 'content': []}, 'c': {'search': False, 'content': []}}, title='Shop')
+    said = [str(w) for w in site.run().warnings]
+    assert any(w.startswith('no description') and w.endswith(': /b') for w in said)
+    assert 'no main heading: /b' in said
+    assert "the same title, 'Same - Shop': /a, /b" in said
+
+
+def test_the_picture_of_the_facts_is_a_file_too(site):
+    site.make({**PAGES, 'books/[id]': {**PAGES['books/[id]'], 'schema_org': {
+        'type': 'Book', 'name': '{record.title}', 'image': '{record.cover}'}}})
+    site.run('https://example.com/library')
+    html = (site.out / 'books/1/index.html').read_text(encoding='utf-8')
+    found = re.search(r'"image": "https://example.com/library/(_media/[^"]+)"', html)
     assert (site.out / found.group(1)).read_bytes() == b'a picture'

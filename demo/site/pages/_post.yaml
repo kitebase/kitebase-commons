@@ -3,6 +3,13 @@
 title: "{record.title}"
 description: "{record.summary}"
 image: "{record.cover}"
+schema_org:
+  type: BlogPosting
+  headline: "{record.title}"
+  description: "{record.summary}"
+  image: "{record.cover}"
+  datePublished: "{record.published}"
+  author: {type: Person, name: "{record.author}"}
 
 content:
   - type: section

@@ -8,7 +8,8 @@ data a page shows comes through the dispatcher (app.call), under that context.
 A page is `<base>/<name>`, built by engine.Site from the site folder; the files
 under `<base>/_assets/` come from `<folder>/assets/`, the compiled CSS among them;
 `<base>/_widgets/<type>.js` is the script of a widget, `<base>/_form/<name>` what
-answers a form (forms.py), `<base>/<name>/feed.xml` the feed of a page (feed.py).
+answers a form (forms.py), `<base>/<name>/feed.xml` the feed of a page (feed.py), and `robots.txt` and
+`sitemap.xml` what a search engine asks first (search.py).
 
 Whoever logs in (`website: login:`) is a row of the application's frontend
 table, never a user of the staff: the browser keeps a signed cookie, not a
@@ -35,7 +36,7 @@ from kitebase.web import WebReply, WebRequest, register_web, set_cookie, sign, u
 
 from website.engine import (LoginRequired, PageNotFound, Site, SiteError, SourceRefused,
                             load_widgets)
-from website import feed, forms
+from website import feed, forms, search
 from website.themes import Theme, load_themes
 from website.words import say
 
@@ -289,6 +290,12 @@ def handle(app: Any, request: WebRequest) -> WebReply:
             raise NotFound(f'No script {request.path}')
         return WebReply(script.read_bytes(), content_type='text/javascript; charset=utf-8',
                         headers={'Cache-Control': 'no-cache'})
+    if request.path == search.ROBOTS and not site.base:
+        return WebReply(search.robots(site), content_type='text/plain; charset=utf-8')
+    if request.path == search.SITEMAP and site.address:
+        with kitebase.context.use(visitor()):
+            found = search.live_sitemap(app, lambda: build_site(app, site.base, site.api))
+        return WebReply(found, content_type='application/xml; charset=utf-8')
     headers = {'Cache-Control': 'private, no-store'} if login else {}
     page, _, last = request.path.rpartition('/')
     try:

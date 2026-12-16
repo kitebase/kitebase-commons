@@ -67,6 +67,7 @@ Two days, most of them waiting for the glue.
 Bring your pen: we keep a sheet of each on the counter.
 """},
     {'title': 'The shop is closed on the last day of the year', 'days': -2,
+     'summary': 'We count every sheet once a year, with the door closed.',
      'tags': ['Topics/The shop'],
      'body': """We count every sheet once a year, and we do it with the door closed. What is ordered by
 noon of the day before leaves as always.
