@@ -1,8 +1,8 @@
 # A site, from nothing
 
 In this tutorial you build the site of a small paper shop: its pages, what it sells,
-read from the same data the shop manages in the admin, a form that writes to it, and
-at the end a folder you can put on any web host.
+read from the same data the shop manages in the admin, a form that writes to it, a
+blog, and at the end a folder you can put on any web host.
 
 Each chapter adds one thing and leaves you with a site that works. You write YAML, and
 twelve lines of Python for the form. What every key does is in the
@@ -481,7 +481,142 @@ nav:
   - {label: Ask, href: /ask}
 ```
 
-## 8. Out of here
+## 8. A blog
+
+Ada has things to say, and not all of them are about what is on the shelf. The plugin
+`blog` keeps the posts as documents: each is a markdown file on disk, written in the
+admin. Add it, and say where the documents are and where the site is read:
+
+```yaml
+# config.yaml (change)
+plugins:
+  - path: ../commons/plugins
+    include: [users, acl, website, blog]
+  - plugins
+
+media:
+  roots:
+    dms: { type: fs, path: data/documents }
+
+website:
+  base: ''
+  url: http://localhost:8300
+```
+
+It wants a place in the menu of the admin:
+
+```yaml
+# plugins/papershop/blog.yaml
+menu_items:
+  blog: { label: Blog, icon: newspaper, parent: masters, order: 40, action: stack_push, panel: blog_list }
+```
+
+and the visitor one permission more. It opens the posts that are out, and none of the
+documents:
+
+```yaml
+# plugins/papershop/acl.yaml
+permissions:
+  papershop.ask: { label: Ask a question from the site }
+
+roles:
+  website.visitor:
+    grants:
+      - Item.read: { where: { published: true } }
+      - papershop.ask
+      - blog.read
+```
+
+There are new tables, and the admin has new screens, so it is compiled again:
+
+```bash
+uv run kitebase db-sync
+uv run kitebase build-client
+uv run server_fastapi.py
+```
+
+Write the first post. In the admin, under Masters, Blog:
+
+1. **New post** asks for a title, *How to sharpen a pencil*, and opens the text. Write a
+   few lines and save.
+2. Back in the list, **Add pictures** brings in a photograph, if you have one at hand.
+3. With the post selected, **Publish** asks for the day, which is today, a summary and the
+   cover, one of the pictures you added.
+
+The day is all there is to it. A post without one is a draft, and one with a day to come
+waits for it. The pictures you added can go in the text too, from a button of the editor.
+
+Two pages show what is out, the list and the post, as you did with the
+items:
+
+```yaml
+# site/pages/blog/index.yaml
+title: Blog
+description: What Ada knows about paper.
+feed:
+  from: {endpoint: blog_posts, params: {blog: blog}}
+  item: {title: "{title}", href: "/blog/{slug}", text: "{summary}", date: "{published}"}
+content:
+  - type: section
+    content:
+      - type: richtext
+        text: |
+          # Blog
+          What Ada knows about paper. [Follow it](/blog/feed.xml) with a reader of feeds.
+      - type: list
+        endpoint: blog_posts
+        params: {blog: blog}
+        item: {type: card, image: "{cover}", title: "{title}", text: "{published|date}\n\n{summary}", href: "/blog/{slug}", link: Read}
+        page_size: 10
+        empty: Nothing yet.
+```
+
+```yaml
+# site/pages/blog/[slug].yaml
+title: "{record.title}"
+description: "{record.summary}"
+image: "{record.cover}"
+record:
+  endpoint: blog_post
+  params: {blog: blog, slug: "{path.slug}"}
+
+content:
+  - type: section
+    content:
+      - {type: richtext, text: "# {record.title}\n{record.published|date}"}
+      - {type: image, src: "{record.cover}", ratio: wide}
+      - {type: richtext, text: "{record.body}"}
+      - {type: button, label: All the posts, href: /blog, style: outline}
+
+  - include: ask
+```
+
+This time the rows do not come from a `query:` on a table but from an `endpoint:`, which
+knows what is out. `{published|date}` writes the day as it is read in the language of the
+site.
+
+```yaml
+# site/site.yaml
+title: Paper Shop
+theme: shop
+footer: Paper Shop, 12 Example Street, Springfield
+nav:
+  - {label: Home, href: /}
+  - {label: What we sell, href: /items}
+  - {label: Blog, href: /blog}
+  - {label: The shop, href: /about}
+  - {label: Ask, href: /ask}
+```
+
+Open <http://localhost:8300/blog>. The address of the post came from its title, and it
+stays the same if you change the title: someone may have kept it.
+
+The feed and the picture that a social network shows beside a link are read from outside,
+where `/blog` means nothing: that is what `url:` is for. Categories, posts on the same
+subject and a second blog are in the README of the
+[blog](../blog/README.md).
+
+## 9. Out of here
 
 You have two ways to publish it.
 
@@ -497,6 +632,7 @@ nobody, and from which addresses:
 # config.yaml (change)
 website:
   base: ''
+  url: http://localhost:8300
   forms:
     url: http://localhost:8300
     origins: [http://localhost:8000, http://127.0.0.1:8000]
@@ -516,10 +652,11 @@ python3 -m http.server --directory public
 ```
 
 and open <http://localhost:8000/>. The form still works, as long as the application is
-running. Export again after a change: only the files that differ are written.
+running. A post with a day to come is not there: it appears with the first export after it. Export again after a change: only the files that differ are written.
 
 Not every site has a domain to itself: a project on GitHub Pages, for one, is at
-`https://ada.github.io/papershop/`. Say the address when you export, and the links follow:
+`https://ada.github.io/papershop/`. Say the address when you export, and the links follow,
+those of the feed too:
 
 ```bash
 uv run kitebase run website-export public/papershop --base https://ada.github.io/papershop
@@ -534,7 +671,8 @@ same `http.server` shows it, at <http://localhost:8000/papershop/>.
 - **Pictures.** A column of type `Image` in the table, `image: "{photo}"` in the card.
   A site made of photographs wants its media declared: see the README of the data.
 - **People who log in**, customers or members, each with their own pages: "Logging in".
-- **Documents** from the archive, as downloads or as a gallery: the plugin `dms`.
+- **Documents** from the archive, as downloads or as a gallery: the plugin `dms`, which
+  the blog brought with it.
 - **A widget of your own**, two files in `site/widgets/`: "Writing one".
 
 All of them are in the [README](README.md). And there is a finished site to read, the

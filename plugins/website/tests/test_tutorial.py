@@ -37,6 +37,35 @@ print('LOOKED' + json.dumps(out))
 '''
 
 
+# What the reader does in the admin at chapter 8, through the endpoints it calls.
+POST = '''
+import sys
+sys.path.insert(0, '.')
+import kite
+app, plugins, model = kite.setup_db(create_all=False)
+kite.seed(app, model)
+import server_flask      # it signs the addresses of the files
+import kitebase.context
+from kitebase.media import UploadedFile
+
+def ask(op, **data):
+    answer = app.call(op, data)
+    assert answer['status'] == 'success', answer
+    return answer['data']
+
+with app.get_session() as session:
+    admin = session.query(model.User).filter_by(username='admin').one().id
+with kitebase.context.use({'id': admin, 'username': 'admin', 'is_admin': True}):
+    for title, body in (('How to sharpen a pencil', 'Turn the **pencil**, not the knife.'), ('A draft', 'Not yet.')):
+        step = ask('blog_new', kind='note')
+        ask(step['then']['op'], **step['then']['params'], title=title, body=body)
+    with app.get_session() as session:
+        row = session.query(model.Document).filter_by(title='How to sharpen a pencil').one().id
+    step = ask('blog_publish', id=row)
+    ask(step['then']['op'], **step['then']['params'], **step['values'])
+'''
+
+
 def chapters():
     """The text of each numbered chapter, by its number."""
     parts = re.split(r'^## (\d+)\. .*$', TUTORIAL.read_text(encoding='utf-8'), flags=re.M)
@@ -118,6 +147,16 @@ def test_the_tutorial_works_chapter_by_chapter(reader):
     assert status == 200 and 'Just arrived' in home and 'Looking for something else?' in home
 
     reader.write(text[8])
+    reader.sync()
+    reader.run('-c', POST)
+    pages = reader.look('/blog', '/blog/how-to-sharpen-a-pencil', '/blog/feed.xml', '/blog/a-draft')
+    assert [p[0] for p in pages.values()] == [200, 200, 200, 404]
+    assert 'How to sharpen a pencil' in pages['/blog'][1] and 'A draft' not in pages['/blog'][1]
+    post = pages['/blog/how-to-sharpen-a-pencil'][1]
+    assert 'Turn the <strong>pencil</strong>' in post and 'Looking for something else?' in post
+    assert '<link>http://localhost:8300/blog/how-to-sharpen-a-pencil</link>' in pages['/blog/feed.xml'][1]
+
+    reader.write(text[9])
     # In place of `website-css`, which wants Tailwind on the machine.
     styles = reader.root / 'site/assets/site.css'
     styles.parent.mkdir(parents=True, exist_ok=True)
@@ -125,10 +164,11 @@ def test_the_tutorial_works_chapter_by_chapter(reader):
     reader.run('kite.py', 'run', 'website-export', 'public')
     public = reader.root / 'public'
     written = {p.relative_to(public).as_posix() for p in public.rglob('*.html')}
-    assert {'index.html', 'about/index.html', 'ask/index.html', 'items/1/index.html'} <= written
+    assert {'index.html', 'about/index.html', 'ask/index.html', 'items/1/index.html',
+            'blog/how-to-sharpen-a-pencil/index.html'} <= written
     assert 'http://localhost:8300' in (public / 'ask/index.html').read_text(encoding='utf-8')
 
-    folder, base = re.search(r'website-export (\S+) --base (\S+)', text[8]).groups()
+    folder, base = re.search(r'website-export (\S+) --base (\S+)', text[9]).groups()
     reader.run('kite.py', 'run', 'website-export', folder, '--base', base)
     home = (reader.root / folder / 'index.html').read_text(encoding='utf-8')
     inside = re.findall(r'(?:href|src)="(/[^"#]*)', home)
@@ -136,6 +176,8 @@ def test_the_tutorial_works_chapter_by_chapter(reader):
     for address in inside:
         target = reader.root / 'public' / address.lstrip('/')
         assert target.is_file() or (target / 'index.html').is_file(), address
+    feed = (reader.root / folder / 'blog/feed.xml').read_text(encoding='utf-8')
+    assert f'<link>{base}/blog/how-to-sharpen-a-pencil</link>' in feed
 
 
 def test_the_question_of_chapter_six_becomes_a_row(reader):
