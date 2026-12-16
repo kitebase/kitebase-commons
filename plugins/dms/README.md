@@ -7,6 +7,10 @@ an index of it, rebuilt by `dms_reindex`.
 So far: containers, documents, the writes and the rebuild, tags and views,
 and the explorer to work with them.
 
+What is kept here can also be read from outside: the plugin [website](../website/README.md)
+shows documents and pictures on its pages, and [blog](../blog/README.md) publishes notes as
+posts.
+
 ## Installing it
 
 Include the plugin and give it a media root named `dms`:

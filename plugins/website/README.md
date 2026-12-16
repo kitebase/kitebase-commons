@@ -1,11 +1,75 @@
 # website
 
-Pages for the people a service is for, public or after a login, with the data
-of the application in them, read under its own permissions. A page is a tree of
-widgets in YAML, rendered by the server.
+Most businesses keep their data in one place and their website in another, and someone
+copies from the first to the second. The price changes, the site does not.
 
-New to it? The [tutorial](TUTORIAL.md) builds a site from an empty folder, a step at a
+Here the site is a window on the data the application already has. What you change in the
+admin is on the page at the next reload, and a visitor sees only what you decided a
+visitor may see.
+
+The same site can leave as a folder of files, for any host that serves one. Then kitebase
+is where you write, on your own computer if you like: an admin for the data, an archive
+for the texts and the pictures, and a command that turns them into a static site. **Its
+forms go on working**: the page is a file, and what a visitor sends still reaches your
+table, your mailbox or your CRM, through a kitebase that answers for it.
+
+It is simple, and simplicity has a price, which is choice. A page is made of the widgets
+there are, and a theme decides how they look in a few lines; nobody moves a margin or picks
+a colour for one title. What you get for it is a site that is quick to write, stays
+coherent as it grows, and changes its look in one place.
+
+**New to it?** The [tutorial](TUTORIAL.md) builds a site from an empty folder, a step at a
 time. This page is for looking things up.
+
+## What you get
+
+- **One system.** There is nothing to synchronise: a product, an event, a post is written
+  once, in the admin, and the pages read it.
+- **The permissions are the same ones.** With the plugin `acl`, a visitor is a role like
+  any other, and it may read nothing until you say what. A page cannot show by mistake what
+  was never granted.
+- **Pages are text files.** They go in git, they are reviewed, they are carried from one
+  customer to the next. A page is a list of widgets in YAML and holds no style.
+- **An archive behind it.** With the plugin [dms](../dms/README.md) the documents and the
+  photographs of the application become downloads and galleries, and with
+  [blog](../blog/README.md) its notes become posts.
+- **It grows without changing tool.** It can start as three pages and become a catalogue,
+  a form that writes into the [CRM](../crm_requests/README.md), an area where customers
+  find what is theirs. Or the other way round: an application that has run inside an office
+  for years gets a public face.
+- **It talks to the data, not only about it.** A widget can ask an endpoint for its
+  figures, so a page after a login may be a small dashboard. There are no ready-made charts
+  yet: the widget is yours to write, [two files](#writing-one).
+- **It keeps to itself.** A visitor who does not log in gets no cookie, and the fonts, the
+  icons and the check on the forms come from no third party.
+
+## What is in it
+
+- **Pages**: some twenty widgets, pages that extend others, pieces shared between pages, one
+  file for the page of every record, menus, text in markdown.
+- **Data**: queries and endpoints, lists that turn their pages, images in the size they are
+  shown.
+- **Forms**: fields checked by the server, delivery to an endpoint or by mail, and no puzzle
+  for the visitor, whose browser does a small computation instead.
+- **People**: a login for customers or members, kept apart from the staff, and pages that
+  only some may see.
+- **Look**: themes computed from a brand colour, readable whatever it is, light or dark, for
+  a phone and for a wide screen; icons included.
+- **Out in the world**: the export as static files, with its forms; feeds; the picture and
+  the text a social network shows beside a link.
+- **Extending it**: widgets, themes and templates of your own, beside the pages or in a
+  plugin.
+
+## When it is not for you
+
+There is no visual editor: whoever edits the data uses the admin, whoever builds the pages
+writes YAML. There is no cart and no payment, and the themes are few, with no market of them
+to choose from. If a site has to look like nothing else, its templates are there to be
+rewritten, but that is work.
+
+## A first look
+
+A page is a tree of widgets, rendered by the server:
 
 ```yaml
 # site/pages/index.yaml

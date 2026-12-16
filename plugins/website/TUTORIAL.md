@@ -1,12 +1,19 @@
 # A site, from nothing
 
-In this tutorial you build the site of a small paper shop: its pages, what it sells,
-read from the same data the shop manages in the admin, a form that writes to it, a
-blog, and at the end a folder you can put on any web host.
+Ada has a small paper shop, and a list of what is on its shelves. She wants a site, and she
+does not want a second list to keep up to date. This is the whole reason for a site over
+the data: what Ada changes in the admin is what her customers read, and what she does not
+mean to show stays where it is.
+
+You will build that site: its pages, what the shop sells, a form to write to Ada, a blog,
+and at the end a folder of files you can put on any web host. By then you will also know
+how to give a visitor the right to read something, which is the one idea that everything
+else here rests on.
 
 Each chapter adds one thing and leaves you with a site that works. You write YAML, and
-twelve lines of Python for the form. What every key does is in the
-[README](README.md): here you meet them one at a time.
+twelve lines of Python for the form. Here you meet the pieces one at a time: what each is
+for, all that it can do, and when this is not the right tool, is in the
+[README](README.md).
 
 ## Before you start
 
@@ -671,8 +678,8 @@ same `http.server` shows it, at <http://localhost:8000/papershop/>.
 - **Pictures.** A column of type `Image` in the table, `image: "{photo}"` in the card.
   A site made of photographs wants its media declared: see the README of the data.
 - **People who log in**, customers or members, each with their own pages: "Logging in".
-- **Documents** from the archive, as downloads or as a gallery: the plugin `dms`, which
-  the blog brought with it.
+- **Documents** from the archive, as downloads or as a gallery: the plugin
+  [dms](../dms/README.md), which the blog brought with it.
 - **A widget of your own**, two files in `site/widgets/`: "Writing one".
 
 All of them are in the [README](README.md). And there is a finished site to read, the
