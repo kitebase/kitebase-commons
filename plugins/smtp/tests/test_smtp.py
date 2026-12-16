@@ -98,9 +98,13 @@ def smtpd():
     inbox = Inbox()
     controller = Controller(inbox, hostname='127.0.0.1', port=free_port(),
                             authenticator=Login(), auth_require_tls=False)
-    controller.start()
-    yield inbox, controller.port
-    controller.stop()
+    # Server and client both ask the machine for its full name, which a macOS
+    # runner takes seconds to answer: longer than the server waits to be ready.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr('socket.getfqdn', lambda name='': 'localhost')
+        controller.start()
+        yield inbox, controller.port
+        controller.stop()
 
 
 @pytest.fixture(scope='module')
