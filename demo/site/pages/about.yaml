@@ -1,0 +1,27 @@
+title: About Example Trading
+
+content:
+  - type: section
+    space: airy
+    content:
+      - type: richtext
+        text: |
+          # Thirty years of paper
+          Example Trading began in 1996 with a van and two kinds of copy paper. Today
+          we keep what an office, a school or a studio needs every day, and a workshop
+          where books are still bound by hand.
+
+          We are eleven people. Whoever answers the phone has packed boxes too.
+
+  - type: section
+    content:
+      - type: richtext
+        text: "## Questions we hear often"
+      - type: accordion
+        exclusive: true
+        items:
+          - {title: "Do you sell to private customers?", text: "Yes. The only difference is that you pay when you order.", open: true}
+          - {title: "Is there a smallest order?", text: "No. Under one box we charge the delivery."}
+          - {title: "Can I return what I have not used?", text: "Within thirty days, in unopened packs."}
+
+  - include: ask

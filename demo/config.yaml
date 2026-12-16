@@ -23,8 +23,8 @@ author: "Claudio Driussi"
 # domain names a role code.
 plugins:
   - path: ../plugins
-    include: [office, persons, partners, activities, crm, projects, dms_partners,
-              products, taxes_products, taxes_it]
+    include: [office, persons, partners, activities, crm, crm_requests, projects, dms_partners,
+              products, taxes_products, taxes_it, acl, website]
   - plugins
 
 # db engine for sqlalchemy
@@ -37,16 +37,35 @@ media:
     mail: { type: fs, path: media/mail }
     # The archive of the documents (dms): one folder per container
     dms: { type: fs, path: media/dms }
+    # The photos of the products, and the sizes the site shows them in
+    products: { type: fs, path: media/products }
+    cache: { type: fs, path: media/cache }
+  cache: cache
+  variants:
+    thumb: { fit: 96x96 }
+    medium: { fit: 640x640 }
+  list_variant: thumb
 
 # API configuration
 api:
   prefix: "kitebase"
   port: 8301           # devtest 8300; the demos of the commons from 8301, apps from 8401
 
-# What kitebase is here: the application itself, so its client owns "/" and logs
-# people in (kitebase.clientui). An admin of a host would say `role: admin`.
+# What kitebase is here: the site of the company owns "/", and the client is its
+# admin, under /admin/, where it logs people in itself (kitebase.clientui).
 client:
-  role: app
+  role: admin
+
+# The site (website): its pages in `site/`, the CSS compiled with
+# `uv run kite.py website-css`. What it shows of the data is in
+# plugins/demo_site/acl.yaml.
+website:
+  base: ''
+  # Where the form of the exported site is sent (`uv run kite.py website-export
+  # _site`), and from where: `python3 -m http.server` is on 8000.
+  forms:
+    url: http://localhost:8301
+    origins: [http://localhost:8000, http://127.0.0.1:8000]
 
 schema:
   display_field_names: [name, title, description]

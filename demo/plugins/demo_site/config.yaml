@@ -1,0 +1,11 @@
+# The public site of the demo (the plugin website, the pages in demo/site):
+# what the company shows to strangers, and what the demo adds for it to the
+# tables it shows. A product is on the site when someone says so, a document
+# when it is in the container `site` of the archive with the tag Downloads, and
+# what a stranger writes waits among the requests of the CRM (crm_requests).
+name: demo_site
+version: 0.0.1
+description: The site of the demo company, over its products and documents, and the requests it brings
+license: MIT
+author: "Claudio Driussi"
+depends_on: [demo_products, demo_crm, demo_documents, crm_requests, website, acl]

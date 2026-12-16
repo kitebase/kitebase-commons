@@ -1,0 +1,23 @@
+# The site of the demo's company: an invented one that sells paper, pens and
+# the binding of what is written with them.
+title: Example Trading
+theme: trading
+lang: en
+footer: Example Trading Ltd, 1 Market Street, Springfield. A kitebase demo.
+nav:
+  - {label: Products, href: /products}
+  - {label: Downloads, href: /downloads}
+  - {label: About us, href: /about}
+  - {label: Contact, href: /contact}
+footer_links:
+  - label: The shop
+    children:
+      - {label: Products, href: /products}
+      - {label: Downloads, href: /downloads}
+      - {label: About us, href: /about}
+      - {label: Contact, href: /contact}
+  # Only because this is a demo: a public site says nothing of where its staff
+  # logs in.
+  - label: This demo
+    children:
+      - {label: Try the admin, href: /admin/}

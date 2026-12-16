@@ -32,6 +32,7 @@ plugins/            the shared root: one directory per subject, each a plugin
   taxes_products/     default tax codes on products and their categories
   activities/         activities on any record, and the history they make
   crm/                opportunities through the stages of a pipeline
+  crm_requests/       what is asked from outside, read before it reaches the CRM
   projects/           projects and their tasks on the project's own stages
   dms/                documents across the filesystem, indexed in the database
   dms_partners/       the documents of a partner
@@ -61,6 +62,7 @@ not a goal: it follows from how closely the parts belong together.
 The test for a cut: would an application want one part without the other? Then
 they are two plugins. When two of them meet, the link lives in neither:
 
+- **a part only some want** sits beside: `crm_requests` beside `crm`;
 - **a bridge** holds only the link: `dms_partners`, `taxes_products`;
 - **a facet** adds to a table for whoever chooses it: `persons` on `Partner`;
 - **a national variant** sits beside the general plugin: `taxes_it` beside `taxes`;
@@ -114,8 +116,16 @@ point the source in `pyproject.toml` at a tag of the kitebase repository.
 cd demo
 uv sync                          # .venv, and kitebase in it
 uv run kite.py                   # generates model.py, creates the DB, smoke test
+uv run kite.py website-css       # the CSS of the site, with the tailwindcss program
 uv run server_flask.py           # or server_fastapi.py — http://localhost:8301
 ```
+
+At the root is the public site of an invented company, and the admin under
+`/admin/`, as an installation would have them. The site is made of the data of the
+admin: the products marked "On the site", the documents of the container `site`
+tagged Downloads, and a contact form whose requests wait in the CRM to be read.
+What the demo adds for it is in `demo/plugins/demo_site`, its pages in `demo/site`.
+The link from the site to the admin is there only because it is a demo.
 
 Dev credentials: `admin` / `admin`.
 
@@ -123,6 +133,7 @@ Its admin client is the generic shell, built from a `kitebase-ui` checkout,
 which is told where this app is and needs to know nothing else:
 
 ```bash
+pnpm build:app /path/to/commons/demo                              # localhost:8301/admin/
 KITEBASE_APP_ROOT=/path/to/commons/demo pnpm --filter shell dev   # localhost:5301
 ```
 

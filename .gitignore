@@ -29,3 +29,5 @@ documents/dms-index/
 .venv
 .vscode
 demo/dms-index/
+# The CSS of the site: compiled, rebuilt with `uv run kite.py website-css`
+demo/site/assets/site.css

@@ -1,0 +1,20 @@
+# The documents of the container `site` with the tag Downloads: one added in the
+# archive is here at the next visit.
+title: Downloads
+
+content:
+  - type: section
+    width: wide
+    content:
+      - type: richtext
+        text: |
+          # Downloads
+          The price list, the data sheets and the form to order by post.
+      - type: list
+        endpoint: dms_documents
+        params: {container: site, tag: Downloads, kind: file}
+        item: {type: card, icon: file-text, title: "{title}", href: "{url}", link: Open}
+        columns: 3
+        empty: Nothing to download yet.
+
+  - include: ask

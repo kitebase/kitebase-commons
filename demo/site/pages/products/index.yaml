@@ -1,0 +1,25 @@
+# The products published in the admin, and no other: the rule is in the grant
+# of the visitor (plugins/demo_site/acl.yaml), not here.
+title: Products
+
+content:
+  - type: section
+    width: wide
+    content:
+      - type: richtext
+        text: |
+          # Products
+          What we keep on the shelf, ready to leave.
+      - type: list
+        query:
+          table: Product
+          select: [id, code, name, photo, ProductCategory.name as category]
+          joins: [{ProductCategory: "Product.category_id = ProductCategory.id"}]
+          order_by: [ProductCategory.full_name, name]
+        variants: {photo: medium}
+        item: {type: card, image: "{photo}", title: "{name}", text: "{category}", href: "/products/{id}", link: Read more}
+        columns: 3
+        page_size: 12
+        empty: The shelves are being filled, come back soon.
+
+  - include: ask

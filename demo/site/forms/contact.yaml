@@ -1,0 +1,20 @@
+# What reaches the office: a request, which someone reads before it is anything
+# in the CRM (the plugin crm_requests), and a message, which the demo writes to
+# a file (secrets/smtp.yaml, $dry_run).
+fields:
+  - row:
+      - {name: name, label: Your name, required: true, max: 80, autocomplete: name}
+      - {name: email, type: email, label: Email, required: true, max: 120}
+  - row:
+      - {name: phone, type: tel, label: Phone, width: 2, max: 30}
+      - {name: zip, label: ZIP, width: 1, max: 10, autocomplete: postal-code}
+      - {name: city, label: City, width: 2, max: 60, autocomplete: address-level2}
+  - {name: about, type: select, label: About, placeholder: Choose one, options: [Paper, Writing, Binding, Something else]}
+  - {name: message, type: textarea, label: "What do you need?", required: true, max: 2000}
+  - {name: privacy, type: checkbox, label: You may use what I wrote to answer me., required: true}
+button: Send
+done: Thank you. One of us answers within a working day.
+fallback: "This form needs JavaScript. Write to [office@example.com](mailto:office@example.com) instead."
+endpoint: crm_request_send
+params: {campaign: Website}
+mail: {account: office, to: office@example.com, subject: "From the site: {name}", reply_to: email}

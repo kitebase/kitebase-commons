@@ -1,0 +1,20 @@
+# What the site needs, on the pages of the products: a section in the form,
+# and in the list whether each one is out.
+pages:
+  product_form:
+    content:
+      layout:
+        - id: site
+          $after: identity
+          type: section
+          label: Site
+          columns:
+            - id: main
+              fields:
+                - { name: photo, width: 50% }
+                - { name: published, width: 25% }
+
+views:
+  product_table:
+    columns:
+      - { field: published, title: On the site, width: 110, formatter: tickCross }

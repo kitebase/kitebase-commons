@@ -1,0 +1,31 @@
+# The page of a product: products/3 is this file with {path.id} = 3. One that is
+# not published answers as one that does not exist.
+title: "{record.name}"
+record:
+  query:
+    table: Product
+    select: [id, code, name, description, photo, ProductCategory.name as category, UoM.name as unit]
+    joins:
+      - ProductCategory: "Product.category_id = ProductCategory.id"
+      - UoM: "Product.uom_id = UoM.id"
+    filters: {conditions: [{id: "{path.id}"}]}
+
+content:
+  - type: section
+    width: wide
+    space: airy
+    content:
+      - type: panel
+        image: "{record.photo}"
+        elevation: flat
+        padding: airy
+        content:
+          - type: richtext
+            text: |
+              # {record.name}
+              {record.category}, code `{record.code}`, sold by: {record.unit}.
+
+              {record.description}
+          - {type: button, label: All the products, href: /products, style: outline}
+
+  - include: ask

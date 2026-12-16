@@ -19,7 +19,7 @@ description = "Reference app for the kitebase shared plugins"
 requires-python = ">=3.11"
 
 dependencies = [
-    "kitebase[flask,fastapi]",
+    "kitebase[flask,fastapi,media]",
     # The renderer the `reports` plugin prints with: PDF through Playwright,
     # whose browser is installed once with `uv run playwright install chromium`.
     "andrep[playwright,sqlalchemy]",

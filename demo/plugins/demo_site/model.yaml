@@ -1,0 +1,18 @@
+# What a site needs to know of a product and no other consumer does: two
+# columns added to the shared table, with the deep merge.
+
+tables:
+  Product:
+    columns:
+      - name: photo
+        type: Image
+        root: products
+        label: "Photo"
+        help: "The picture on the site."
+
+      - name: published
+        type: Boolean
+        default: false
+        nullable: false
+        label: "On the site"
+        help: "Whether anyone can see it on the public site."

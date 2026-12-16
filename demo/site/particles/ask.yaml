@@ -1,0 +1,10 @@
+# The band that closes the pages.
+type: section
+tone: accent
+content:
+  - type: richtext
+    align: center
+    text: |
+      ## Not sure which one you need?
+      Tell us what you print, write or bind: we have been doing it for thirty years.
+  - {type: button, label: Ask us, href: /contact, style: outline, align: center}

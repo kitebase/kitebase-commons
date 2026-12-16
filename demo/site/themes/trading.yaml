@@ -1,0 +1,14 @@
+# Ink on good paper: a deep blue, the orange of the wrappers, letters with a slab.
+extends: default
+brand: "#1f4468"
+accent: "#b4552d"
+neutral: sand
+fonts: {body: humanist, display: slab}
+scale: 1.28
+shape: soft
+depth: soft
+frame: {header: overlay, nav: underline, footer: columns, footer_tone: primary}
+rhythm: {alternate: [surface, muted], edge: straight}
+defaults:
+  hero: {align: left, size: height}
+  card: {elevation: flat}

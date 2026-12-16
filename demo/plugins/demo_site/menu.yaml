@@ -1,0 +1,3 @@
+# Before the opportunities, because that is the order they are worked in.
+menu_items:
+  requests: { label: Requests, icon: inbox, parent: sales, order: 1, action: stack_push, panel: crmrequest_list }

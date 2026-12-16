@@ -1,0 +1,46 @@
+title: Example Trading, paper and stationery
+description: Paper, pens and bookbinding for offices, schools and studios.
+
+content:
+  - type: hero
+    title: Paper, pens, and someone who knows them
+    subtitle: Everything an office writes and prints on, delivered within two days.
+    image: /_assets/front.jpg
+    height: 560
+    cta: {label: See the products, href: /products}
+
+  - type: section
+    width: wide
+    content:
+      - type: bento
+        columns: 3
+        items:
+          - content: [{type: card, icon: truck, title: Delivered in two days, text: "Ordered by noon, it leaves the same day."}]
+          - content: [{type: card, icon: check, title: Samples first, text: "A few sheets of every paper, free, before you buy a box."}]
+          - content: [{type: card, icon: message-square, title: A person answers, text: "The same one each time, who remembers what you use."}]
+
+  # From the products of the admin: the last ones changed among the published.
+  - type: section
+    width: wide
+    content:
+      - type: richtext
+        text: "## From the shelf"
+      - type: list
+        query:
+          table: Product
+          select: [id, name, photo, ProductCategory.name as category]
+          joins: [{ProductCategory: "Product.category_id = ProductCategory.id"}]
+          order_by: [[updated_at, desc], [id, asc]]
+          limit: 3
+        variants: {photo: medium}
+        item: {type: card, image: "{photo}", title: "{name}", text: "{category}", href: "/products/{id}", link: Read more}
+        columns: 3
+      - {type: button, label: All the products, href: /products, style: outline, align: center}
+
+  - type: section
+    content:
+      - type: cite
+        text: They sent three papers to try before we printed the catalogue. We had chosen the wrong one.
+        author: A print shop in York
+
+  - include: ask
