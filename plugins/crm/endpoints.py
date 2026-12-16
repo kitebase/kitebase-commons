@@ -55,6 +55,10 @@ def _write(record_id: Any, values: Dict[str, Any], done: str) -> Dict[str, Any]:
 
 @endpoint('crm_close', access=access.PER_TABLE)
 def crm_close(data):
+    """Close an opportunity as `won` or `lost`, or open it again (`outcome: open`).
+
+    Lost with no `reason` answers with the choice of the lost reasons, each of which
+    calls this again. The stage stays the one where it closed."""
     access.check_table('Opportunity', 'update')
     record_id = _id(data)
     outcome = data.get('outcome')
@@ -106,6 +110,9 @@ def _readable(record_id: Any) -> None:
 
 @endpoint('crm_plan', access='Activity.create')
 def crm_plan(data):
+    """The dialog that plans the next activity of an opportunity, filled in: a call, for tomorrow.
+
+    `crm_plan_save` takes what is written there."""
     record_id = _id(data)
     _readable(record_id)
     view, values = form_view('crm_plan_form')
@@ -124,6 +131,10 @@ def crm_plan(data):
 
 @endpoint('crm_plan_save', access='Activity.create')
 def crm_plan_save(data):
+    """Write the activity planned for an opportunity, `id`.
+
+    `type` and `subject` are needed; `due_date` is today when it is not given, `note` is
+    free."""
     record_id = _id(data)
     _readable(record_id)
     subject = (data.get('subject') or '').strip()
@@ -154,6 +165,9 @@ def _ids(data: Dict[str, Any], missing: str = '') -> List[Any]:
 
 @endpoint('crm_salesperson', access=access.PER_TABLE)
 def crm_salesperson(data):
+    """The choice of who takes the opportunities ticked, or the one under the cursor.
+
+    `crm_salesperson_set` does it."""
     access.check_table('Opportunity', 'update')
     ids = _ids(data)
     app = kitebase.utils.get_app()
@@ -170,6 +184,10 @@ def crm_salesperson(data):
 
 @endpoint('crm_salesperson_set', access=access.PER_TABLE)
 def crm_salesperson_set(data):
+    """Hand the opportunities `ids` to the user `user_id`.
+
+    Each is judged on its own: one that cannot be changed is left as it was and said, the
+    others go ahead."""
     access.check_table('Opportunity', 'update')
     ids, user_id = _ids(data), data.get('user_id')
     if user_id is None:
@@ -202,6 +220,8 @@ def crm_salesperson_set(data):
 
 @endpoint('crm_new_opportunity', access='Opportunity.create')
 def crm_new_opportunity(data):
+    """Open the form of a new opportunity for a partner, `id`. Nothing is written until it is
+    saved."""
     partner_id = _id(data, _('Select a partner first'))
     if not check_readable('Partner', partner_id):
         raise NotFound(_f('No {model} {id}', model='Partner', id=partner_id))
@@ -222,6 +242,9 @@ def _campaigns() -> List[Dict[str, Any]]:
 
 @endpoint('crm_campaign_contact', access='Activity.create')
 def crm_campaign_contact(data):
+    """The dialog that records a contact for a campaign with the partners ticked.
+
+    `crm_campaign_contact_save` takes what is written there."""
     ids = _ids(data, _('Select a partner first'))
     campaigns = _campaigns()
     if not campaigns:
@@ -248,6 +271,11 @@ def crm_campaign_contact(data):
 
 @endpoint('crm_campaign_contact_save', access='Activity.create')
 def crm_campaign_contact_save(data):
+    """Write the contact for a campaign on each of the partners `ids`: on all, or on none.
+
+    `campaign_id`, `type` and `subject` are needed. With a `due_date` it is to be done,
+    without one it is done now. A partner the caller may not read is skipped, and
+    counted."""
     ids = _ids(data, _('Select a partner first'))
     subject = (data.get('subject') or '').strip()
     campaign = data.get('campaign_id')
@@ -297,6 +325,11 @@ def _activity_refs(session: Any, activity_id: Any) -> Dict[str, Any]:
 
 @endpoint('crm_opportunity_from_activity', access='Opportunity.create')
 def crm_opportunity_from_activity(data):
+    """Make an opportunity of an activity that went well, `id`, and open it.
+
+    The partner and the campaign are those the activity is linked to. The activity is
+    marked as done and linked to the opportunity, whose story starts from it. One
+    without a partner, or that has an opportunity already, is refused."""
     activity_id = data.get('id')
     if activity_id in (None, ''):
         raise Invalid(_('Save the activity first'))

@@ -51,6 +51,7 @@ def role_catalog(app: Any) -> List[Dict[str, Any]]:
 
 @endpoint('acl_roles', access='User.read')
 def acl_roles(data):
+    """Every role the plugins declare, with its label and what it grants, for the form of a user."""
     return {'status': 'success', 'code': 200,
             'data': role_catalog(kitebase.utils.get_app())}
 
@@ -123,6 +124,11 @@ def effective(app: Any, roles: List[str], is_admin: bool = False,
 
 @endpoint('acl_effective', access='User.read')
 def acl_effective(data):
+    """What some roles and exceptions would give a user, before it is saved.
+
+    `roles` and `exceptions` are codes, `is_admin` the flag. It answers table by table,
+    then permission by permission, with the pages that combination opens and cannot
+    read."""
     def codes(key: str) -> List[str]:
         value = data.get(key) or []
         return [c for c in value if isinstance(c, str)] if isinstance(value, list) else []

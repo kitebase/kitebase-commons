@@ -50,6 +50,7 @@ from smtp.templates import compose, placeholders
 
 @endpoint('smtp_accounts', access='User.read')
 def smtp_accounts(data):
+    """The names of the mail accounts, as choices for the form of a user. Never the credentials."""
     return {'status': 'success', 'code': 200,
             'data': [{'value': n, 'label': n} for n in names()]}
 
@@ -59,6 +60,9 @@ register_validator('smtp_accounts', validate_accounts)
 
 @endpoint('smtp_send', access='smtp.send')
 def smtp_send(data):
+    """Send a `message`: to, subject, body, attachments, links (smtp/mailer.py).
+
+    It goes out from an account of the user, and carries only the files they uploaded."""
     message = data.get('message')
     if not isinstance(message, dict):
         raise Invalid(_("'message' is a mapping of to, subject, body..."))
@@ -70,6 +74,8 @@ def smtp_send(data):
 
 @endpoint('smtp_attach', access='smtp.send')
 def smtp_attach(data):
+    """Keep a file to be attached, through the upload route: it answers with the `ref` a
+    message names."""
     upload = data.get('file')
     if not isinstance(upload, UploadedFile):
         raise Invalid(_('A file is uploaded through the upload route, not the dispatcher'))
@@ -207,6 +213,10 @@ def smtp_compose_send(data):
 
 @endpoint('smtp_preview', access='smtp.send')
 def smtp_preview(data):
+    """What a `message` would look like: subject, text and HTML with the placeholders filled.
+
+    `placeholders` lists those found and `missing` those that do not resolve, with the
+    reason. Nothing is refused and nothing is sent."""
     message = data.get('message')
     if not isinstance(message, dict):
         raise Invalid(_("'message' is a mapping of to, subject, body..."))
@@ -264,6 +274,9 @@ def smtp_sent_page(data):
 
 @endpoint('smtp_sent', access=access.PER_TABLE)
 def smtp_sent(data):
+    """The messages about a record, `model` and `id`, the last first, one row each.
+
+    Whoever may read the record sees them, and whoever may read the log of the mail."""
     model, record_id = data.get('model'), data.get('id')
     if not model or record_id is None:
         raise Invalid(_("'model' and 'id' name the record"))

@@ -45,6 +45,7 @@ def _created(doc):
 
 @endpoint('dms_container_create', access='Container.create')
 def dms_container_create(data):
+    """Make a container, open to everybody: `id` is its folder, `label` its name."""
     return _ok(store.create_container(_text(data, 'id'), _text(data, 'label')))
 
 
@@ -63,6 +64,10 @@ def dms_container_readers_set(data):
 
 @endpoint('dms_upload', access='Document.create')
 def dms_upload(data):
+    """Add a file to a `container`, through the upload route.
+
+    `title`, `type`, `tags` and `fields` may come beside it or inside `meta`; without a
+    title it takes the name of the file."""
     upload = data.get('file')
     if not isinstance(upload, UploadedFile):
         raise Invalid('A file is uploaded through the upload route, not the dispatcher')
@@ -75,6 +80,9 @@ def dms_upload(data):
 
 @endpoint('dms_note_create', access='Document.create')
 def dms_note_create(data):
+    """Write a note in a `container`: `title`, and `body` in markdown.
+
+    With `open` it answers with the page of the note, to go on writing it."""
     doc = store.add_note(_text(data, 'container'), _text(data, 'title'),
                          data.get('body') or '', _meta(data))
     # From the dialog: straight to its page, to write it
@@ -83,17 +91,26 @@ def dms_note_create(data):
 
 @endpoint('dms_link_create', access='Document.create')
 def dms_link_create(data):
+    """Keep a web address as a document of a `container`: `title` and `url`."""
     return _ok(_created(store.add_link(_text(data, 'container'), _text(data, 'title'),
                                        _text(data, 'url'), _meta(data))))
 
 
 @endpoint('dms_get', access='Document.read')
 def dms_get(data):
+    """A document by its `uuid`: its data, tags and fields, and the body when it is a note.
+
+    `digest` is the state it was read in, which a change sends back as `expect`."""
     return _ok(store.get(_text(data, 'uuid')))
 
 
 @endpoint('dms_update', access='Document.update')
 def dms_update(data):
+    """Change what is written about a document, `uuid`: `changes` holds title, type, tags, fields
+    or url.
+
+    `expect` is the `digest` it was read with: if someone changed it meanwhile, it is a
+    conflict and nothing is written."""
     changes = data.get('changes')
     if not isinstance(changes, dict):
         raise Invalid("'changes' is a mapping of title, type, tags, fields, url")
@@ -102,6 +119,8 @@ def dms_update(data):
 
 @endpoint('dms_note_write', access='Document.update')
 def dms_note_write(data):
+    """Write the `body` of a note, `uuid`; `expect` is the digest it was read with, as in
+    `dms_update`."""
     return _ok(store.write_body(_text(data, 'uuid'), data.get('body'), data.get('expect')))
 
 
@@ -120,16 +139,24 @@ def dms_text_write(data):
 
 @endpoint('dms_move', access='Document.update')
 def dms_move(data):
+    """Move a document, `uuid`, to another `container`: it takes the right to change it here
+    and to create it there."""
     return _ok(store.move(_text(data, 'uuid'), _text(data, 'container')))
 
 
 @endpoint('dms_trash', access='Document.delete')
 def dms_trash(data):
+    """Put a document, `uuid`, in the trash of its container. The file stays on the disk, out
+    of the index."""
     return _ok(store.trash(_text(data, 'uuid')))
 
 
 @endpoint('dms_reindex', access='dms.reindex')
 def dms_reindex(data):
+    """Align the tables with the disk, which is the source: rows added, changed and removed.
+
+    What does not add up is reported and not repaired. `verify: false` skips the check of
+    the content of each file."""
     return _ok(store.reindex(verify=data.get('verify', True) is not False))
 
 
@@ -181,6 +208,7 @@ def dms_new(data):
 
 @endpoint('dms_container_new', access='Container.create')
 def dms_container_new(data):
+    """The dialog of a new container; `dms_container_create` takes what is written there."""
     return _ok(card.new_container())
 
 
@@ -194,6 +222,8 @@ def dms_card(data):
 
 @endpoint('dms_card_save', access='Document.update')
 def dms_card_save(data):
+    """Save the card of a document: `data` holds its `uuid`, title, type, tags, and the
+    `digest` it was read with."""
     values = data.get('data')
     if not isinstance(values, dict):
         raise Invalid("'data' is the card's values")
@@ -208,6 +238,9 @@ def dms_classify(data):
 
 @endpoint('dms_classify_apply', access='Document.update')
 def dms_classify_apply(data):
+    """Give a type to the documents ticked, and add or take away tags.
+
+    Each is written on its own: one that cannot be is reported, the others go ahead."""
     return _ok(card.classify_apply(_ids(data), data))
 
 
@@ -231,6 +264,10 @@ def dms_move_to(data):
 
 @endpoint('dms_move_apply', access='Document.update')
 def dms_move_apply(data):
+    """Move the documents ticked to a `container`.
+
+    When other people would see them there, it asks first and goes ahead with
+    `confirmed`. Each move is judged on its own."""
     return _ok(card.move_apply(_ids(data), data.get('container'), data.get('confirmed') is True))
 
 
@@ -266,6 +303,7 @@ def dms_search(data):
 
 @endpoint('dms_search_apply', access='Document.read')
 def dms_search_apply(data):
+    """The documents of a `type` whose `fields` match, as a page of results."""
     return _ok(card.search(data.get('type'), data.get('fields')))
 
 
@@ -289,6 +327,8 @@ def dms_record_link(data):
 
 @endpoint('dms_record_unlink', access=access.PER_TABLE)
 def dms_record_unlink(data):
+    """Take a document, `uuid`, out of the documents of a record (`model`, `id`). The document
+    stays where it is."""
     from dms import links
     return _ok(links.unlink(data))
 

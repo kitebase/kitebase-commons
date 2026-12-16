@@ -186,6 +186,10 @@ def _messages(model: str, found: Recipients, per_contact: bool,
 
 @endpoint('smtp_merge_send', access='smtp.send')
 def smtp_merge_send(data):
+    """Send the messages of a mail merge: `data` is the draft of its form.
+
+    Every message is prepared before any leaves, so one that cannot be written stops them
+    all. Then each goes on its own, and those that failed are told at the end."""
     draft = data.get('data')
     if not isinstance(draft, dict) or not draft.get('model'):
         raise Invalid(_("'data' is the merge form's draft"))

@@ -60,6 +60,7 @@ def _is_codes(value: Any) -> bool:
 
 @endpoint('partner_roles', access='PartnerRole.read')
 def partner_roles(data):
+    """The roles a partner may have, as choices."""
     return _choices('PartnerRole')
 
 
@@ -74,6 +75,7 @@ def validate_roles(value: Any, record: Dict[str, Any]) -> Optional[str]:
 
 @endpoint('partner_functions', access='PartnerFunction.read')
 def partner_functions(data):
+    """The functions a contact may have inside a partner, as choices."""
     return _choices('PartnerFunction')
 
 

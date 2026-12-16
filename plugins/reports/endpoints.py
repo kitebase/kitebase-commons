@@ -122,6 +122,8 @@ def variants(report: registry.Report, loader: LayeredLoader):
 
 @endpoint('reports.run', access='reports.run')
 def run(data: Dict[str, Any]) -> Any:
+    """Make a print and answer with its file: the `report`, the rows `ids`, and what its dialog
+    asked."""
     return render(data)[1]
 
 
@@ -301,6 +303,10 @@ def add_destination(view: Dict[str, Any], offered: List[registry.Destination]) -
 
 @endpoint('reports.print', access='reports.run')
 def print_menu(data: Dict[str, Any]) -> Dict[str, Any]:
+    """The Print command of a list: the dialog of a report over the rows of the view.
+
+    With more than one report for the `table` it answers with the choice between them,
+    each of which calls this again with its `report`."""
     table = data.get('table')
     if data.get('report'):
         report = registry.get(data['report'])

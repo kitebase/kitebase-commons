@@ -25,6 +25,7 @@ EMPTY = {'current': '', 'new': '', 'confirm': ''}
 
 @endpoint('password_form', access=access.AUTHENTICATED)
 def password_form(data):
+    """The empty form of one's own password, which is never shown, not even hidden."""
     return {'status': 'success', 'code': 200, 'data': dict(EMPTY)}
 
 

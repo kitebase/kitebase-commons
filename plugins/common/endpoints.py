@@ -41,6 +41,11 @@ def _label(record, model):
 
 @endpoint('archivable', access=access.PER_TABLE)
 def archivable(data):
+    """The menu of the Archive command of a list: what to show, and archive or restore.
+
+    It gets the state of the view: its `table`, the row under the cursor (`id`) or the
+    ticked ones (`ids`), and `query_params`. The verbs are there only for who may change
+    the rows."""
     model = _archivable_model(data)
     access.check_table(data['table'], 'read')
     params = data.get('query_params') or {}

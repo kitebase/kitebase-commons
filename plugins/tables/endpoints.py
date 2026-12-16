@@ -25,6 +25,7 @@ from kitebase.pages import AUTO_PREFIX
 
 @endpoint('tables_list', access='tables.browse')
 def tables_list(data: Dict[str, Any]) -> Dict[str, Any]:
+    """The tables the caller may read, with their plugin, their page and their seed sets."""
     app = kitebase.utils.get_app()
     sets = _seed_sets(app)
     rows = []

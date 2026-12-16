@@ -195,6 +195,10 @@ def activity_types(data):
 
 @endpoint('activity_timeline', access=access.PER_TABLE)
 def activity_timeline(data):
+    """The activities of a record, `model` and `id`, the done and the ones to do.
+
+    `state` is `todo`, `done` or `all` (the default). Each says the record it was
+    written on when that is another one, named as the caller may read it."""
     here = _record(data)
     state = _state(data, 'all')
     app = kitebase.utils.get_app()

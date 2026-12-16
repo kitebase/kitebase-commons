@@ -42,6 +42,10 @@ def _missing(name: Any) -> NotFound:
 
 @endpoint('get_settings', access='Setting.read')
 def get_settings(data):
+    """The settings of a `group` with label, help, type, default and value, for a form drawn from
+    them.
+
+    `set` says whether the value was written, or is the default."""
     app, name = kitebase.utils.get_app(), data.get('group')
     definition, entries = _group(app, name)
     if definition is None:
@@ -69,6 +73,7 @@ def _values(app: Any, entries: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 @endpoint('settings_values', access='Setting.read')
 def settings_values(data):
+    """The values of a `group` of settings, by name: the one written, else the default."""
     app, name = kitebase.utils.get_app(), data.get('group')
     definition, entries = _group(app, name)
     if definition is None:
@@ -78,6 +83,11 @@ def settings_values(data):
 
 @endpoint('set_settings', access='Setting.update')
 def set_settings(data):
+    """Write some settings of a `group`: `values` by name, and in `reset` the names that go back to
+    the default.
+
+    A value that does not fit its type is refused by name, and nothing is written. It
+    answers with the values of the group."""
     app, name = kitebase.utils.get_app(), data.get('group')
     definition, entries = _group(app, name)
     if definition is None:
@@ -111,6 +121,9 @@ def _shown(value: Any) -> Any:
 
 @endpoint('settings_list', access='Setting.read')
 def settings_list(data):
+    """Every setting with its value, for the list of the administrator.
+
+    `state` is `set`, `default`, or `orphan` for one no plugin declares any more."""
     app = kitebase.utils.get_app()
     entries = catalog(app)
     labels = {g: _text(d.get('label') or g) for g, d in groups(app).items()}
