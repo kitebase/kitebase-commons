@@ -4,6 +4,9 @@ One blog or more over the documents. A blog is a container of the plugin `dms`, 
 is a note of it: its text is a markdown file on disk, and the day it comes out, its address
 and its cover are in the envelope of the file. There is no table of posts.
 
+**[What it is for, and how one works with it](help/en/about.md)** is the text the users find
+in the guide of the application. This page is for who installs it and builds the site.
+
 Its pages are drawn by the plugin [website](../website/README.md), and chapter 8 of
 [its tutorial](../website/TUTORIAL.md) builds a blog from nothing. How the notes and the
 pictures are kept is in [dms](../dms/README.md).

@@ -72,6 +72,14 @@ they are two plugins. When two of them meet, the link lives in neither:
 A table that waits in a plugin for a use nobody has yet is the thing to avoid:
 it stays, unread, and blurs the edge of the plugin that carries it.
 
+## Two readers, one text
+
+Who installs a plugin reads its README; who works with it never will. What both want to know,
+why it is there, how one works with it and what it does not do, is in
+`help/<lang>/about.md`: the guide and the manual of the application show it in the language of
+the user, and the README opens with a link to it. A plugin that adds two fields writes a few
+lines, and has its chapter like the others.
+
 ## Using the plugins from an application
 
 A plugin root can live anywhere: list it in the app's `config.yaml`, relative

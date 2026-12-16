@@ -1,15 +1,20 @@
 # dms
 
-Documents across the filesystem: files, notes and links, each with an
-envelope on disk that says what it is. The disk is the source; the tables are
-an index of it, rebuilt by `dms_reindex`.
+An archive of documents that stay ordinary files: files, notes and links in readable
+folders, each with a small text beside it, the envelope, that says what it is. The database
+is an index of them, made again from the disk when it is lost. The search looks inside the
+documents too: PDFs, notes, office files.
 
-So far: containers, documents, the writes and the rebuild, tags and views,
-and the explorer to work with them.
+**[What it is for, and how one works with it](help/en/about.md)** is the text the users find
+in the guide of the application. This page is for who installs it.
 
-What is kept here can also be read from outside: the plugin [website](../website/README.md)
-shows documents and pictures on its pages, and [blog](../blog/README.md) publishes notes as
-posts.
+It works alone, as the [documents app](../../documents) shows, or with the other plugins,
+and then the documents of a customer or of a project are on their page. It can be read from
+outside too: [website](../website/README.md) shows documents and pictures on its pages, and
+[blog](../blog/README.md) publishes notes as posts.
+
+It has no OCR, no versions of a document, no mail that comes in on its own, and it is not a
+legal archive.
 
 ## Installing it
 
@@ -42,8 +47,7 @@ title, fields and tags only, and the rebuild says so.
 
 **Back up the disk and the database together.** Without the database no
 document is lost: `dms_reindex` rebuilds the index from the envelopes. What
-the database alone holds will be the links from records to documents, which
-come with a later slice. The index of the words, `dms-index/` beside
+the database alone holds are the links from records to documents. The index of the words, `dms-index/` beside
 `config.yaml`, needs no backup: the rebuild makes it again.
 
 ## On disk
