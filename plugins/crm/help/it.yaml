@@ -78,11 +78,11 @@ tables.Campaign:
     a mailing. Its members are the partners with an activity linked to it.
   it: |-
     Un'iniziativa che porta opportunità: un prodotto nuovo presentato, una
-    fiera, un invio. I suoi membri sono i partner con un'attività collegata.
+    fiera, un invio. I suoi membri sono i soggetti con un'attività collegata.
 
 tables.Campaign.columns.contacted:
   en: The partners its activities reached.
-  it: I partner raggiunti dalle sue attività.
+  it: I soggetti raggiunti dalle sue attività.
 
 tables.Campaign.columns.to_handle:
   en: The contacts still to do.
@@ -102,7 +102,7 @@ pages.opportunity_board:
 
 pages.opportunity_form:
   en: A negotiation with a partner. Its activities are at the bottom; won and lost are commands of the list and the board.
-  it: Una trattativa con un partner. Le sue attività sono in fondo; vinta e persa sono comandi della lista e della bacheca.
+  it: Una trattativa con un soggetto. Le sue attività sono in fondo; vinta e persa sono comandi della lista e della bacheca.
 
 pages.opportunity_form.content.layout.deal.columns.main.fields.pipeline_id:
   en: The kind of negotiation. Left empty, the first one.
@@ -138,7 +138,7 @@ views.opportunity_table.navigator.commands.salesperson:
 
 views.opportunity_table.navigator.commands.write_email:
   en: Writes an email to the partner of this negotiation. Once sent, it is in the story of the negotiation.
-  it: 'Scrive un''email al partner di questa trattativa. Una volta inviata, è nella storia della trattativa.'
+  it: 'Scrive un''email al soggetto di questa trattativa. Una volta inviata, è nella storia della trattativa.'
 
 views.opportunity_table.navigator.commands.sent_email:
   en: The messages sent about this negotiation.
@@ -150,8 +150,8 @@ views.crm_campaign_form.layout.contact.fields.due_date:
 
 views.partner_table.navigator.commands.new_opportunity:
   en: Opens a new opportunity for this partner.
-  it: Apre una nuova opportunità per questo partner.
+  it: Apre una nuova opportunità per questo soggetto.
 
 views.partner_table.navigator.commands.campaign_contact:
   en: Records a contact for a campaign with each ticked partner, or with the one under the cursor.
-  it: Registra un contatto per una campagna con ogni partner spuntato, o con quello sotto il cursore.
+  it: Registra un contatto per una campagna con ogni soggetto spuntato, o con quello sotto il cursore.

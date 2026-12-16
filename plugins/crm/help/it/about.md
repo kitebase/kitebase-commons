@@ -17,11 +17,11 @@ telefonata si legge com'erano andate le ultime, anche se le ha fatte un altro.
 
 ## Le parole
 
-- Un **partner**, o soggetto, è chiunque abbia a che fare con l'azienda: un cliente, un
-  fornitore, qualcuno che potrebbe diventarlo. Sono gli stessi del resto del programma, quindi non c'è una seconda
-  rubrica.
+- Un **soggetto** è chiunque abbia a che fare con l'azienda: un cliente, un fornitore,
+  qualcuno che potrebbe diventarlo. Sono gli stessi del resto del programma, quindi non c'è
+  una seconda rubrica.
 - Un'**attività** è una cosa da fare o già fatta: una telefonata, una visita, una lettera.
-  Tutte insieme sono la storia di un partner.
+  Tutte insieme sono la storia di un soggetto.
 - Un'**opportunità** è una trattativa vera, con qualcuno che ha mostrato interesse. Ha un
   valore, una persona che la segue, e finisce vinta o persa.
 - Una **pipeline** è la strada che fa un'opportunità, e le sue **fasi** sono i passi: da
@@ -31,7 +31,7 @@ telefonata si legge com'erano andate le ultime, anche se le ha fatte un altro.
 
 ## Come si lavora
 
-1. Qualcuno mostra interesse, e si apre un'opportunità su quel partner. Non per ogni
+1. Qualcuno mostra interesse, e si apre un'opportunità su quel soggetto. Non per ogni
    contatto: solo quando c'è qualcosa da trattare.
 2. Si pianifica il passo successivo, una telefonata per giovedì.
 3. Giovedì la bacheca la mostra. Si telefona, si scrivono due righe su com'è andata e si
@@ -39,7 +39,7 @@ telefonata si legge com'erano andate le ultime, anche se le ha fatte un altro.
 4. Alla fine è vinta, oppure è persa e si dice perché. Quei motivi, un anno dopo, sono la
    cosa più utile che c'è qui dentro.
 
-Una campagna funziona al contrario: si scelgono i partner da contattare, e quelli che
+Una campagna funziona al contrario: si scelgono i soggetti da contattare, e quelli che
 rispondono diventano opportunità. Alla fine si legge quanto ha reso.
 
 Si può anche cominciare con molto meno. Segnare le telefonate, e pianificare la prossima,

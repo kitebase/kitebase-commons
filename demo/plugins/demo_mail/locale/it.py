@@ -3,8 +3,8 @@ from kitebase.i18n import register_translations
 register_translations('it', {
     'Belongs to': 'Appartiene a',
     'Each address gets a message of its own, whose placeholders read the contact; [[parent.name]] is the partner.': 'Ogni indirizzo riceve un messaggio suo, i cui segnaposto leggono il contatto; [[parent.name]] è il soggetto.',
-    'Email to a partner': 'Email a un partner',
-    'Mail merge to partners': 'Stampa unione ai partner',
+    'Email to a partner': 'Email a un soggetto',
+    'Mail merge to partners': 'Stampa unione ai soggetti',
     'One message per contact': 'Un messaggio per contatto',
     'Trade name': 'Insegna',
     'VAT number': 'Partita IVA',

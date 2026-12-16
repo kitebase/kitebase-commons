@@ -12,7 +12,7 @@ register_translations('it', {
     'Stage':                    'Stadio',
     'Stages':                   'Stadi',
     'Project tag':              'Tag dei progetti',
-    'Partner':                  'Partner',
+    'Partner':                  'Soggetto',
     'Manager':                  'Responsabile',
     'State':                    'Stato',
     'Start':                    'Inizio',

@@ -8,7 +8,7 @@ tables.Project:
     customer names its partner; an internal one does not.
   it: |-
     Un lavoro con i suoi compiti: chi fa cosa, entro quando. Un progetto per un
-    cliente ne indica il partner; uno interno no.
+    cliente ne indica il soggetto; uno interno no.
 
 tables.Project.columns.partner_id:
   en: The customer it is done for; empty for an internal project.
