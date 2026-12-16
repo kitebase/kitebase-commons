@@ -1,15 +1,21 @@
 # crm
 
-A light CRM: opportunities moving through the stages of a pipeline, won or
-lost, with the activities that tell their story, and the campaigns that bring
-them. Light on purpose: it grows when there are users asking, not before.
+A light CRM: opportunities moving through the stages of a pipeline until they are won or
+lost, the activities that tell their story, and the campaigns that bring them.
+
+**[What it is for, and how one works with it](help/en/about.md)** is the text the users
+find in the guide of the application. This page is for who installs it.
+
+Light is on purpose: it grows when there are users asking, not before. It suits a business
+where few people sell and know their customers. An office that measures a sales force will
+find it small.
 
 It depends on `partners` and `activities`; `smtp` is optional. Like the rest of
 the commons it is menu-silent: it draws pages and commands, and the
 application puts them in its menu. The demo does it in `demo_crm`.
 
 What is asked from outside, as from the contacts of a site, waits in the plugin
-`crm_requests` until someone has read it.
+[crm_requests](../crm_requests/README.md) until someone has read it.
 
 ## The model
 
@@ -162,9 +168,7 @@ The demo's seed (`demo/kite.py`) adds a few opportunities to look at.
 
 - **Figures over time**: won and lost by period, the lost reasons, the value by
   stage. The data is there; the summary will come from the groups of DataView.
-- **Leads coming in** from a web form or an email: a new partner and an
-  opportunity at the first stage, when there are gateways.
-- **Reminders that arrive by themselves**, and sending a campaign in bulk: they
-  wait for jobs.
+- **Requests that arrive by email**: those of a web form do, through `crm_requests`.
+- **Reminders that arrive by themselves**, and sending a campaign in bulk.
 - **Product lines** on an opportunity and on a campaign: a module joining crm
-  and products, when there are products.
+  and products.
