@@ -18,7 +18,7 @@ from kitebase.flow import form_view
 from kitebase.i18n import _, _f
 from tags.model import name_key
 
-from dms import explore, store
+from dms import explore, pictures, store
 
 # The most documents one classification rewrites: each is an envelope on disk
 CLASSIFY_LIMIT = 200
@@ -288,9 +288,13 @@ def note(uuid: str) -> Dict[str, Any]:
     doc = store.get(uuid)
     if doc['kind'] != 'note':
         raise Invalid(_('This document is not a note'))
+    body = doc.get('body') or ''
+    found = pictures.addresses(doc['path'], body, pictures.visible)
     return {'uuid': doc['uuid'], 'title': doc['envelope'].get('title'),
-            'container_id': doc['container_id'], 'body': doc.get('body') or '',
-            'html': render(doc.get('body') or ''), 'digest': doc['digest']}
+            'container_id': doc['container_id'], 'body': body,
+            'html': render(pictures.with_addresses(body, found)),
+            'pictures': [{'src': src, 'url': url} for src, url in found.items()],
+            'digest': doc['digest']}
 
 
 def open_note(doc: Dict[str, Any]) -> Dict[str, Any]:

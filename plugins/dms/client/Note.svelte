@@ -38,9 +38,12 @@
   import { _ } from '$kitebase/i18n';
   import { api } from '$kitebase/api/client';
   import { errorText } from '$kitebase/api/envelope';
+  import { mediaUrl } from '$kitebase/api/media';
   import { msgbox } from '$kitebase/components/msgbox.svelte';
   import Rendered from './Rendered.svelte';
   import { BookOpen, PenLine, Save } from '@lucide/svelte';
+
+  interface Picture { src: string; url: string; thumb?: string; label?: string }
 
   interface Props {
     trigger?: Record<string, unknown>;
@@ -56,6 +59,7 @@
   let html = $state('');
   let saved = $state('');          // the body as on disk
   let text = $state('');           // the body being written
+  let pictures = $state<Picture[]>([]);      // those the text names
   let digest = $state<string | null>(null);
   let mode = $state<'read' | 'write'>('read');
   let error = $state<string | null>(null);
@@ -72,12 +76,21 @@
       error = errorText(res, _('The note could not be read'));
       return;
     }
-    const note = res.data as { title: string; body: string; html: string; digest: string };
+    const note = res.data as { title: string; body: string; html: string; digest: string; pictures: Picture[] };
     title = note.title;
     html = note.html;
     saved = text = note.body;
+    pictures = note.pictures.map(shown);
     digest = note.digest;
     error = null;
+  }
+
+  const shown = (p: Picture): Picture =>
+    ({ ...p, url: mediaUrl(p.url) ?? '', thumb: mediaUrl(p.thumb) ?? undefined });
+
+  async function findPictures(words: string): Promise<Picture[]> {
+    const res = await api.endpoint('dms_note_pictures', { uuid, words });
+    return res.status === 'success' ? (res.data as Picture[]).map(shown) : [];
   }
 
   async function save(): Promise<boolean> {
@@ -176,7 +189,8 @@
   {:else}
     <div class="editor">
       {#await editor then { default: MarkdownEditor }}
-        <MarkdownEditor value={text} onchange={(v) => (text = v ?? '')} field={{ name: 'body', label: title }} />
+        <MarkdownEditor value={text} onchange={(v) => (text = v ?? '')} field={{ name: 'body', label: title }}
+                        {pictures} {findPictures} />
       {/await}
     </div>
   {/if}

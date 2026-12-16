@@ -137,11 +137,17 @@ A note opens in its own page (`dms_note`, component `dms.note`). Read shows the
 text rendered by the server, with no raw HTML; Write edits the body only, with
 the editor of the Markdown fields, while the frontmatter stays the card's. Its
 button Markdown shows the text as it is on disk, to be written as plain text; a
-note with a table, an image, a checklist or HTML is written that way only, since
-the formatted editor would lose them. That editor normalizes markdown as it
+note the formatted editor would lose a part of, as one with HTML, is written that
+way only. That editor normalizes markdown as it
 writes it back, so a note is saved only when its text was changed, and a note changed since it was read is refused, not
 overwritten. New note asks for the container and the title, then opens the
 page.
+
+A note names a picture as any markdown does, by the path of the file from the note,
+so it reads the same in any editor: `![The spine](spine.jpg "In 1931")` for one
+beside it, `../11/spine.jpg` for one of another month. The button Picture offers the
+images of the container, and no other container's is shown. A note moved to another
+container leaves its pictures where they are.
 
 ## Who sees what
 
@@ -293,6 +299,7 @@ On `Container` the same names a key of its manifest, which `store.mark_container
 | `dms_text`, `dms_text_write` | a text file for its page (`uuid`): the text, its encoding, the digest; and the text written back (`body`, `expect`) |
 | `dms_move`, `dms_trash` | to another container, to the trash |
 | `dms_reindex` | aligns the tables with the disk, and says what does not add up |
+| `dms_note_pictures` | the images that can go in a note, `uuid`, the last first; `words` looks in the titles |
 | `dms_tree` | one level of the explorer: `source: tags` and a `node` (a path), or `source: views`, a `view` and the `path` of values chosen in it; `container` narrows it |
 | `dms_tags` | the tags offered while typing `text` |
 | `dms_containers` | the containers the user reads, for the choice above the tree |

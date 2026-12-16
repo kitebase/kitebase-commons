@@ -964,3 +964,35 @@ def test_the_documents_of_a_tag_come_with_their_urls(app, containers):
     assert [d['title'] for d in one['records']] == ['Reading room']
     assert call('dms_documents', {'kind': 'folder'}, USER)['code'] == 400
     assert call('dms_documents', {}, ['website.visitor'])['code'] == 403
+
+
+# ── The pictures of a note ────────────────────────────────────────────────────
+
+@pytest.mark.parametrize('src, path', [
+    ('a.jpg', 'blog/2026/12/a.jpg'), ('../11/a%20b.jpg', 'blog/2026/11/a b.jpg'),
+    ('<a b.jpg>', 'blog/2026/12/a b.jpg'), ('../../../staff/a.jpg', None),
+    ('../../../../a.jpg', None), ('/a.jpg', None), ('https://example.com/a.jpg', None),
+    ('data:image/png;base64,AA', None)])
+def test_a_picture_is_named_by_its_path_from_the_note(src, path):
+    from dms.pictures import path_of
+    assert path_of('blog/2026/12/note.md', src) == path
+
+
+def test_a_note_shows_the_pictures_of_its_container_and_no_other(app, containers):
+    desk = upload('accounts', 'my desk.png', png(), title='My desk')['data']
+    other = upload('board', 'plan.png', png(), title='Plan')['data']
+    name = desk['path'].split('/')[-1]
+    written = f'<{name}>' if ' ' in name else name
+    body = (f'![A desk]({written} "Ours")\n\n![Plan](../../../{other["path"]})\n\n'
+            '![Gone](gone.png)\n')
+    note = ok('dms_note_create', {'container': 'accounts', 'title': 'N', 'body': body})
+    page = ok('dms_note', {'uuid': note['uuid']})
+    assert page['body'] == body
+    assert [p['src'] for p in page['pictures']] == [name]
+    assert 'title="Ours"' in page['html'] and page['html'].count('src="media/dms/accounts/') == 1
+    assert 'media/dms/board' not in page['html']
+
+    offered = ok('dms_note_pictures', {'uuid': note['uuid']})
+    assert [(p['src'], p['label']) for p in offered] == [(name, 'My desk')]
+    assert ok('dms_note_pictures', {'uuid': note['uuid'], 'words': 'DESK'}) == offered
+    assert ok('dms_note_pictures', {'uuid': note['uuid'], 'words': 'plan'}) == []

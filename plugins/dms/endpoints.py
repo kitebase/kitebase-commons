@@ -12,7 +12,7 @@ from kitebase.errors import Invalid
 from kitebase.i18n import _f
 from kitebase.media import UploadedFile
 
-from dms import card, store
+from dms import card, pictures, store
 
 
 def _ok(data):
@@ -252,8 +252,17 @@ def dms_containers(data):
 
 @endpoint('dms_note', access='Document.read')
 def dms_note(data):
-    """A note for its page (`uuid`): the body, rendered too, and the digest."""
+    """A note for its page (`uuid`): the body, rendered too, the pictures it names with
+    their addresses, and the digest."""
     return _ok(card.note(_text(data, 'uuid')))
+
+
+@endpoint('dms_note_pictures', access='Document.read')
+def dms_note_pictures(data):
+    """The pictures that can go in a note (`uuid`): the images of its container, the last
+    first, those with the `words` in their title when there are some. Each has the `src`
+    to write in the text, its `url`, a small `thumb` and a `label`."""
+    return _ok(pictures.offered(_text(data, 'uuid'), str(data.get('words') or '')))
 
 
 @endpoint('dms_move_to', access='Document.update')
