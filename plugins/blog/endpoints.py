@@ -56,6 +56,8 @@ def _out(session: Any, blog: Any = None) -> List[Dict[str, Any]]:
     """The posts that are out, of a blog or of all, the last first: their rows, as the
     system sees them, with the names of their tags."""
     blogs = _blogs(session)
+    if not blogs:       # before the first post: a page already written shows nothing yet
+        return []
     if blog is not None:
         if blog not in blogs:
             raise Invalid(_f('No blog {blog} (there are: {blogs})', blog=blog, blogs=', '.join(blogs) or '-'))

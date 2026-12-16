@@ -247,6 +247,10 @@ def two(app, write):
     return write
 
 
+def test_before_the_first_post_a_page_shows_nothing(app):
+    assert read(blog='blog') == [] and tags(blog='blog') == []
+
+
 def test_each_blog_has_its_posts_and_without_one_they_are_together(two):
     two('Goal', day(-1), container='sport')
     two('Ink', day(-2))
