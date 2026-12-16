@@ -231,12 +231,19 @@ def written_before(out: Path) -> set:
     return {p for p in found if (out / p).resolve().is_relative_to(root)}
 
 
+def base_path(where: str) -> str:
+    """The path a site is served under, from that path or from its whole address:
+    `/shop` for `shop`, `/shop/` and `https://example.com/shop`, '' for a root."""
+    path = (urlsplit(where).path if '://' in where else where).strip('/')
+    return f'/{path}' if path else ''
+
+
 def export_site(app: Any, out: Any, base: str = '') -> Report:
     """Write the site in the folder `out`, to be served at `base` ('' is the root of
     a domain). The application is open, with its database; a page that cannot be
     built stops the export before anything is written."""
     out = Path(out)
-    site = build_site(app, '/' + base.strip('/') if base.strip('/') else '', MEDIA, static=True)
+    site = build_site(app, base_path(base), MEDIA, static=True)
     if out.resolve().is_relative_to(site.root.resolve()):
         raise SiteError(f"{out} is inside the folder of the site itself")
     written_before(out)
@@ -252,7 +259,8 @@ def export_site(app: Any, out: Any, base: str = '') -> Report:
 
 def _arguments(parser: Any) -> None:
     parser.add_argument('folder', help='a new folder, or one an export wrote')
-    parser.add_argument('--base', default='', help="where it will be served: '' is the root of a domain")
+    parser.add_argument('--base', default='', help='where it will be served, when it is not the root of a domain: '
+                             '/shop, or the whole address, https://example.com/shop')
 
 
 @command('website-export', arguments=_arguments, database=True)

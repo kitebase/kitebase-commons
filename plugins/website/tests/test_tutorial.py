@@ -118,11 +118,24 @@ def test_the_tutorial_works_chapter_by_chapter(reader):
     assert status == 200 and 'Just arrived' in home and 'Looking for something else?' in home
 
     reader.write(text[8])
+    # In place of `website-css`, which wants Tailwind on the machine.
+    styles = reader.root / 'site/assets/site.css'
+    styles.parent.mkdir(parents=True, exist_ok=True)
+    styles.write_text('body {}', encoding='utf-8')
     reader.run('kite.py', 'run', 'website-export', 'public')
     public = reader.root / 'public'
     written = {p.relative_to(public).as_posix() for p in public.rglob('*.html')}
     assert {'index.html', 'about/index.html', 'ask/index.html', 'items/1/index.html'} <= written
     assert 'http://localhost:8300' in (public / 'ask/index.html').read_text(encoding='utf-8')
+
+    folder, base = re.search(r'website-export (\S+) --base (\S+)', text[8]).groups()
+    reader.run('kite.py', 'run', 'website-export', folder, '--base', base)
+    home = (reader.root / folder / 'index.html').read_text(encoding='utf-8')
+    inside = re.findall(r'(?:href|src)="(/[^"#]*)', home)
+    assert '/papershop/items/' in inside
+    for address in inside:
+        target = reader.root / 'public' / address.lstrip('/')
+        assert target.is_file() or (target / 'index.html').is_file(), address
 
 
 def test_the_question_of_chapter_six_becomes_a_row(reader):

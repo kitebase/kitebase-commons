@@ -518,6 +518,17 @@ python3 -m http.server --directory public
 and open <http://localhost:8000/>. The form still works, as long as the application is
 running. Export again after a change: only the files that differ are written.
 
+Not every site has a domain to itself: a project on GitHub Pages, for one, is at
+`https://ada.github.io/papershop/`. Say the address when you export, and the links follow:
+
+```bash
+uv run kitebase run website-export public/papershop --base https://ada.github.io/papershop
+```
+
+In the pages you go on writing `/items`. Only the copy that leaves says `/papershop/items/`,
+so moving it elsewhere is another export. With the folder called like the path, as here, the
+same `http.server` shows it, at <http://localhost:8000/papershop/>.
+
 ## Where to go from here
 
 - **Pictures.** A column of type `Image` in the table, `image: "{photo}"` in the card.

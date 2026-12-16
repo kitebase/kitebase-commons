@@ -316,6 +316,8 @@ uv run kitebase run website-export public                  # at the root of a do
 uv run kitebase run website-export public --base /library  # under a path
 ```
 
+`--base` takes the whole address too, `https://example.com/library`: the path is what counts.
+
 From Python it is `website.export.export_site(app, 'public', base='/library')`.
 
 It draws every page of `pages/` as the visitor sees it and follows their links, so

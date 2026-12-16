@@ -161,3 +161,11 @@ def test_a_site_with_a_mistake_writes_nothing(site):
     with pytest.raises(SiteError, match='marquee'):
         site.run()
     assert not site.out.exists()
+
+
+@pytest.mark.parametrize('where, path', [
+    ('', ''), ('/', ''), ('https://example.com', ''), ('https://example.com/', ''),
+    ('shop', '/shop'), ('/shop/', '/shop'), ('https://example.com/shop/', '/shop'),
+    ('/a/shop', '/a/shop')])
+def test_the_base_is_a_path_or_a_whole_address(where, path):
+    assert export.base_path(where) == path
