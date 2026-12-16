@@ -102,6 +102,7 @@ from kitebase.utils import deep_merge
 from website import feed
 from website.dates import readable
 from website.icons import Icons
+from website.words import say
 
 log = logging.getLogger('kitebase')
 
@@ -396,8 +397,10 @@ class Validator:
                  image: Optional[Callable[[str], str]] = None,
                  rows: Optional[Callable[[Dict[str, Any], str], List[Any]]] = None,
                  allows: Optional[Callable[[Optional[str]], bool]] = None,
-                 defaults: Optional[Dict[str, Dict[str, Any]]] = None) -> None:
+                 defaults: Optional[Dict[str, Dict[str, Any]]] = None,
+                 say: Callable[[str], str] = str) -> None:
         self.widgets = widgets
+        self.say = say              # the words of a schema, in the language of the page
         self.defaults = defaults or {}      # the variants the theme chooses, by widget
         self.icons = icons or Icons([])
         self.image = image          # where an image's URL hangs from (Site.image)
@@ -480,6 +483,8 @@ class Validator:
                 self.errors.append(f"{path}: required")
             if prop.type == 'select':
                 return prop.default if prop.default is not None else next(iter(prop.options))
+            if prop.type == 'text' and prop.default:
+                return self.say(prop.default)
             return copy.deepcopy(prop.default)
         if prop.type == 'select':
             if value in prop.options:
@@ -730,6 +735,7 @@ class Site:
         self.ask = ask              # ask(endpoint, params): its data, None if refused
         self._name = ''
         self._lang = 'en'
+        self._words: Dict[str, Any] = {}
         self._params: Dict[str, str] = {}
         self.icons = Icons(icons or [])
         self._uid = itertools.count(1)
@@ -764,7 +770,7 @@ class Site:
             undefined=StrictUndefined,
             trim_blocks=True, lstrip_blocks=True,
         )
-        self.env.globals.update(url=self.url, md=self.md, icon=self.icon,
+        self.env.globals.update(_=self.say, url=self.url, md=self.md, icon=self.icon,
                                 compose=self.compose, uid=self.uid, catalog=self.catalog,
                                 listing=self.listing, allows=self.allows, viewer=self.viewer,
                                 login=login, param=lambda name: self._params.get(name),
@@ -779,6 +785,10 @@ class Site:
         mtime = path.stat().st_mtime
         return (path.read_text(encoding='utf-8'), str(path),
                 lambda: path.exists() and path.stat().st_mtime == mtime)
+
+    def say(self, text: str) -> str:
+        """One of the words the site says by itself (words.py), in the language of the page."""
+        return say(text, self._lang, self._words)
 
     def config(self) -> Dict[str, Any]:
         path = self.root / 'site.yaml'
@@ -820,7 +830,7 @@ class Site:
         from website.forms import load_form
 
         try:
-            found = load_form(self.root, name)
+            found = load_form(self.root, name, self.say)
         except PageNotFound as e:
             raise SiteError(str(e)) from e
         at = None if self.static and not self.forms_at else f'{self.forms_at}/_form/{name}'
@@ -851,7 +861,7 @@ class Site:
 
     def validator(self) -> 'Validator':
         return Validator(self.widgets, self.icons, self.image, self.rows, self.allows,
-                         self.chosen('defaults'))
+                         self.chosen('defaults'), self.say)
 
     def chosen(self, what: str) -> Dict[str, Any]:
         """What the theme of the page chooses for its `defaults`, `frame` or `rhythm`."""
@@ -927,6 +937,7 @@ class Site:
         """Phases 1 and 2: the validated page, and the warnings it left."""
         raw, params = self.loader.load(name)
         self._lang = str(raw.get('lang') or self.config().get('lang') or 'en')
+        self._words = self.config().get('words') or {}
         self._theme = str(raw.get('theme') or self.config().get('theme') or 'default')
         if not self.allows(raw.get('access')):
             if self.login and self.viewer() is None:

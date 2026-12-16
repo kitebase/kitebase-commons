@@ -118,6 +118,10 @@ The menu, in `site.yaml`: an item is `{label, href}` or `{label, children}`;
 `icon: /_assets/favicon.svg` is the picture in the tab of the browser, an SVG or a PNG of
 yours; without it there is the one of kitebase.
 
+The words a site says by itself, as Next under a list or what is wrong in a form, are in the
+`lang` of the page: English, Italian, German, French and Spanish. For another language, or
+another word, `words: {Next: Further}` in `site.yaml`; they are all in `words.py`.
+
 **The CSS** holds the classes of every widget of the application. It is compiled
 into `<folder>/assets/site.css` with the `tailwindcss` program: the one
 `KITEBASE_TAILWIND` names, the one on the PATH (the standalone binary is enough), or

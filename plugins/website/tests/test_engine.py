@@ -781,3 +781,28 @@ def test_the_icon_of_the_tab_is_the_one_of_the_site_or_of_kitebase(site):
     assert '<link rel="icon" href="data:image/svg+xml;base64,' in site(page).render('')
     s = site({**page, 'site.yaml': {'icon': '/_assets/mine.png'}})
     assert '<link rel="icon" href="/site/_assets/mine.png">' in s.render('')
+
+
+# ── The words of the site ─────────────────────────────────────────────────────
+
+def test_the_words_of_the_site_follow_the_language_of_the_page(site):
+    files = {'site.yaml': {'lang': 'it', 'words': {'Next': 'Avanti'}},
+             'pages/index.yaml': {'content': [a_list(page_size=3), {'type': 'card', 'title': 'x', 'href': '/y', 'link': 'Next'}]},
+             'pages/en.yaml': {'lang': 'en', 'content': [a_list(page_size=3)]},
+             'pages/pl.yaml': {'lang': 'pl', 'content': [a_list(page_size=3)]}}
+    s = site(files, fetch=books)
+    page = s.render('')
+    assert 'Pagina 1 di 3' in page and 'Scopri di più' in page and 'aria-label="Pagine"' in page
+    assert 'Avanti &rarr;' in page                  # the site's own word
+    assert '>Next &rarr;' in page                   # what a page writes stays as it is written
+    assert 'Page 1 of 3' in s.render('en') and 'Page 1 of 3' in s.render('pl')
+
+
+def test_every_word_the_templates_say_is_in_the_languages_we_have():
+    import re
+    from website.forms import MESSAGES
+    from website.words import _WORDS, LANGS
+    said = set(MESSAGES.values())
+    for path in [*(PLUGIN / 'widgets').glob('*.html'), *(PLUGIN / 'templates').glob('*.html')]:
+        said.update(re.findall(r"""_\('([^']+)'\)""", path.read_text(encoding='utf-8')))
+    assert said <= set(_WORDS) and all(len(v) == len(LANGS) for v in _WORDS.values())

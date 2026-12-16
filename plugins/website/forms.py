@@ -18,7 +18,7 @@ the widget `form`:
     params: {campaign: Website}               # and these, which the browser never sees
     mail: {account: office, to: info@example.com, subject: "From the site: {name}",
            reply_to: email}                   # the field the answer goes to
-    messages: {required: Please fill this in} # MESSAGES, in the words of the site
+    messages: {required: Please fill this in} # instead of words.py
 
 The browser sends only the values: what is asked, whom it goes to and what it is
 called are read here, from the file. It is the first door open to anyone, so a
@@ -44,7 +44,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
 import kitebase.utils
@@ -144,7 +144,7 @@ def _input(raw: Any, where: str) -> Input:
                  str(raw.get('placeholder') or ''), str(raw.get('autocomplete') or ''))
 
 
-def load_form(root: Path, name: str) -> Form:
+def load_form(root: Path, name: str, say: Callable[[str], str] = str) -> Form:
     """The form `forms/<name>.yaml` of a site; a mistake in it is an error that says where."""
     path = root / 'forms' / f'{name}.yaml'
     if not NAME.match(name or '') or not path.is_file():
@@ -191,9 +191,9 @@ def load_form(root: Path, name: str) -> Form:
                         f"a field of the form already")
     if not mail and not endpoint:
         raise SiteError(f"{where}: what is sent goes nowhere: name an endpoint or a mail")
-    return Form(name, rows, str(data.get('button') or 'Send'), str(data.get('done') or 'Thank you.'),
-                str(data.get('fallback') or 'This form needs JavaScript.'),
-                {**MESSAGES, **{k: str(v) for k, v in messages.items()}}, endpoint, mail, params)
+    return Form(name, rows, str(data.get('button') or say('Send')), str(data.get('done') or say('Thank you.')),
+                str(data.get('fallback') or say('This form needs JavaScript.')),
+                {**{k: say(v) for k, v in MESSAGES.items()}, **{k: str(v) for k, v in messages.items()}}, endpoint, mail, params)
 
 
 # ── The proof ────────────────────────────────────────────────────────────────
@@ -334,7 +334,8 @@ def _reply(data: Dict[str, Any], status: int = 200, origin: Optional[str] = None
     return WebReply(json.dumps(data), status, 'application/json', headers)
 
 
-def answer(root: Path, name: str, request: WebRequest, origins: List[str]) -> WebReply:
+def answer(root: Path, name: str, request: WebRequest, origins: List[str],
+           say: Callable[[str], str] = str) -> WebReply:
     """`GET _form/<name>` a computation to do, `POST _form/<name>` the fields."""
     origin = request.headers.get('origin')
     ours = bool(origin) and urlsplit(origin).netloc == request.headers.get('host')
@@ -342,7 +343,7 @@ def answer(root: Path, name: str, request: WebRequest, origins: List[str]) -> We
     if origin and not ours and not listed:
         log.warning("website: form '%s' refused to %s (website: forms: origins:)", name, origin)
         return _reply({'status': 'refused'}, 403)
-    form = load_form(root, name)
+    form = load_form(root, name, say)
     if request.method != 'POST':
         return _reply(challenge(name), 200, listed)
     if not origin:              # a browser always says it on a POST

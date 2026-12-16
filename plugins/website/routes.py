@@ -37,6 +37,7 @@ from website.engine import (LoginRequired, PageNotFound, Site, SiteError, Source
                             load_widgets)
 from website import feed, forms
 from website.themes import Theme, load_themes
+from website.words import say
 
 log = logging.getLogger('kitebase')
 
@@ -265,8 +266,10 @@ def handle(app: Any, request: WebRequest) -> WebReply:
     if request.path.startswith(FORMS):
         try:
             with kitebase.context.use(who(app, request)):
+                said = site.config()
                 return forms.answer(site.root, request.path[len(FORMS):], request,
-                                    options(app)['forms']['origins'])
+                                    options(app)['forms']['origins'],
+                                    lambda text: say(text, said.get('lang'), said.get('words')))
         except PageNotFound as e:
             raise NotFound(str(e)) from e
     if request.method == 'POST':

@@ -18,11 +18,11 @@
   {%- endif %}">
   <div class="flex items-center justify-between px-4 py-3 {{ 'lg:h-full lg:flex-col lg:items-stretch lg:justify-start lg:gap-6 lg:py-8' if side else 'mx-auto max-w-wide ' ~ look.header_align }}">
     <a href="{{ url('') }}" class="role-heading{{ ' lg:px-3 lg:text-xl' if side else ' lg:text-2xl' if frame.header_align == 'center' }}">{{ site.get('title', '') }}</a>
-    <button type="button" popovertarget="site-menu" aria-label="Menu" class="-mr-2 rounded-soft p-2 hover:bg-current/10 lg:hidden">{{ icon('menu', 'size-6') }}</button>
-    <nav id="site-menu" popover aria-label="Menu" class="site-menu {{ look.nav_mobile }} {{ look.header_tone }} role-ui text-sm backdrop:bg-veil {{ 'lg:grow' if side }}{{ ' lg:bg-transparent lg:text-inherit' if over }}">
+    <button type="button" popovertarget="site-menu" aria-label="{{ _('Menu') }}" class="-mr-2 rounded-soft p-2 hover:bg-current/10 lg:hidden">{{ icon('menu', 'size-6') }}</button>
+    <nav id="site-menu" popover aria-label="{{ _('Menu') }}" class="site-menu {{ look.nav_mobile }} {{ look.header_tone }} role-ui text-sm backdrop:bg-veil {{ 'lg:grow' if side }}{{ ' lg:bg-transparent lg:text-inherit' if over }}">
       <div class="flex items-center justify-between px-4 py-3 lg:hidden">
         <span class="role-heading text-base">{{ site.get('title', '') }}</span>
-        <button type="button" popovertarget="site-menu" popovertargetaction="hide" aria-label="Close" class="-mr-2 rounded-soft p-2 hover:bg-current/10">{{ icon('x', 'size-6') }}</button>
+        <button type="button" popovertarget="site-menu" popovertargetaction="hide" aria-label="{{ _('Close') }}" class="-mr-2 rounded-soft p-2 hover:bg-current/10">{{ icon('x', 'size-6') }}</button>
       </div>
       <ul class="flex flex-col gap-1 p-4 pt-0 lg:p-0 {{ 'lg:h-full' if side else 'lg:flex-row lg:flex-wrap lg:items-center' }}">
         {% for item in site.get('nav') or [] if allows(item.get('access')) %}
@@ -46,10 +46,10 @@
           {% if viewer() %}
           <span class="px-3 lg:px-0">{{ viewer().get('name') or viewer().username.split(':', 1)[1] }}</span>
           <form method="post" action="{{ url('_logout') }}">
-            <button class="rounded-soft px-3 py-2 hover:bg-current/10">Log out</button>
+            <button class="rounded-soft px-3 py-2 hover:bg-current/10">{{ _('Log out') }}</button>
           </form>
           {% else %}
-          {{ link({'href': 'login', 'label': 'Log in'}) }}
+          {{ link({'href': 'login', 'label': _('Log in')}) }}
           {% endif %}
         </li>
         {% endif %}

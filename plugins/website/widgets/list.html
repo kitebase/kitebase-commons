@@ -10,10 +10,10 @@
   <p class="text-muted">{{ w.empty }}</p>
   {% endif %}
   {% if got.pages > 1 %}
-  <nav class="mt-6 flex items-center justify-center gap-4 role-ui text-sm" aria-label="Pages">
-    {% if got.previous %}<a href="{{ got.previous }}" rel="prev" class="rounded-control border border-border px-4 py-2 hover:bg-surface-muted">&larr; Previous</a>{% endif %}
-    <span class="text-muted">Page {{ got.page }} of {{ got.pages }}</span>
-    {% if got.next %}<a href="{{ got.next }}" rel="next" class="rounded-control border border-border px-4 py-2 hover:bg-surface-muted">Next &rarr;</a>{% endif %}
+  <nav class="mt-6 flex items-center justify-center gap-4 role-ui text-sm" aria-label="{{ _('Pages') }}">
+    {% if got.previous %}<a href="{{ got.previous }}" rel="prev" class="rounded-control border border-border px-4 py-2 hover:bg-surface-muted">&larr; {{ _('Previous') }}</a>{% endif %}
+    <span class="text-muted">{{ _('Page {page} of {pages}').format(page=got.page, pages=got.pages) }}</span>
+    {% if got.next %}<a href="{{ got.next }}" rel="next" class="rounded-control border border-border px-4 py-2 hover:bg-surface-muted">{{ _('Next') }} &rarr;</a>{% endif %}
   </nav>
   {% endif %}
 </div>
