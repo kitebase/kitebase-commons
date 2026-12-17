@@ -15,6 +15,7 @@ import re
 import threading
 import time
 from html import escape, unescape
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qsl, unquote, urlsplit
 
@@ -75,18 +76,18 @@ def robots(site: Site) -> str:
     return f'User-agent: *\nDisallow:\n{where}'
 
 
-_visits: Dict[int, Tuple[float, str]] = {}
+_visits: Dict[Path, Tuple[float, str]] = {}
 _visiting = threading.Lock()
 
 
-def live_sitemap(app: Any, build: Any) -> str:
-    """The sitemap of a site that is served, visited again when the last one is old.
+def live_sitemap(root: Path, build: Any) -> str:
+    """The sitemap of the site in the folder `root`, visited again when the last one is old.
     `build()` gives a site to visit, apart from the one that is answering."""
     with _visiting:
-        kept = _visits.get(id(app))
+        kept = _visits.get(root)
         if kept is None or time.monotonic() - kept[0] > FRESH:
             site = build()
-            kept = _visits[id(app)] = (time.monotonic(), sitemap(site, visit(site)))
+            kept = _visits[root] = (time.monotonic(), sitemap(site, visit(site)))
     return kept[1]
 
 

@@ -495,6 +495,35 @@ Run it again after a change: only the files that differ are written, the ones no
 longer needed are removed, and what you put beside them (a `CNAME`) stays. It wants
 a new folder, or one it wrote. A page with a mistake stops it before it writes.
 
+## Many sites in one application
+
+For who keeps a number of small sites, written in one place and exported, with one
+application that answers the forms of them all:
+
+```yaml
+# config.yaml
+website:
+  base: /sites
+  sites: sites                                 # in place of `folder:`
+  forms:
+    url: https://app.example.com/sites         # where the sites are mounted, as the browser reaches it
+```
+
+Each folder of `sites/` that holds a `site.yaml` is a site, made as above, and answers at
+`/sites/<its name>/`. Its public address is the `url:` of its own `site.yaml`,
+`https://example.org`: the export is written for there, and its forms are accepted from
+there, as the browser shows it. The `origins:` in `config.yaml` may write to any of them.
+
+```bash
+uv run kitebase run website-css                               # of all of them, or `--site bakery`
+uv run kitebase run website-export public/bakery --site bakery
+```
+
+From Python it is `with website.routes.choose(app, 'bakery'):` around `export_site`. What
+the sites share, a theme or a widget, belongs to a plugin of the application. The data and
+the role `website.visitor` are one for all, and nobody logs in: a site with its own readers
+or writers wants its own application.
+
 ## Tests
 
 ```bash

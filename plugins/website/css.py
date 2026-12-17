@@ -6,7 +6,7 @@ the CSS belongs to the application, which is the one that knows all of them.
 Pages have none, they choose among the variants of the widgets. The tokens are
 computed from the themes (themes.py), then come the `theme/base.css` of the
 plugins and the site's `theme.css`. `build_css(app)` writes
-`<folder>/assets/site.css`.
+`<folder>/assets/site.css`. Where there are many sites each has its own.
 
 Tailwind is the `tailwindcss` program: KITEBASE_TAILWIND names it, else the one
 on the PATH (the standalone binary, no Node needed), else the kitebase client's,
@@ -22,7 +22,8 @@ from typing import Any, List, Optional
 import kitebase
 from kitebase.commands import command
 from website import themes
-from website.routes import options, plugin_folders, themes_of, widget_folders
+from website.engine import SiteError
+from website.routes import choose, options, plugin_folders, sites_of, themes_of, widget_folders
 
 log = logging.getLogger('kitebase')
 
@@ -75,7 +76,19 @@ def build_css(app: Any, tailwind: Optional[Path] = None) -> Path:
     return out
 
 
-@command('website-css')
-def website_css(app: Any, args: Any) -> Path:
+def _arguments(parser: Any) -> None:
+    parser.add_argument('--site', help='where there are many sites, the name of one; all of them without it')
+
+
+@command('website-css', arguments=_arguments)
+def website_css(app: Any, args: Any) -> str:
     """Compile the CSS of the site, after a new class or a changed theme."""
-    return build_css(app)
+    sites = sites_of(app)
+    written = []
+    try:
+        for name in [args.site] if args.site or sites is None else sites:
+            with choose(app, name):
+                written.append(build_css(app))
+    except SiteError as e:
+        raise SystemExit(str(e)) from e
+    return '\n'.join(map(str, written))

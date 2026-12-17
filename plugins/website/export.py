@@ -34,7 +34,7 @@ from kitebase.media import sanitize_name, serve
 
 from website import feed, search
 from website.engine import PageNotFound, Site, SiteError
-from website.routes import ASSETS, LOGIN_PAGE, SCRIPTS, build_site, options, visitor
+from website.routes import ASSETS, LOGIN_PAGE, SCRIPTS, build_site, choose, options, visitor
 
 MANIFEST = '.website-export.json'
 # In place of where the API is mounted: an address no page could have written.
@@ -321,12 +321,14 @@ def _arguments(parser: Any) -> None:
     parser.add_argument('folder', help='a new folder, or one an export wrote')
     parser.add_argument('--base', help='where it will be served, when it is not where `website: url:` says: '
                              '/shop, or the whole address, https://example.com/shop')
+    parser.add_argument('--site', help='where there are many sites, the name of the one to write')
 
 
 @command('website-export', arguments=_arguments, database=True)
 def website_export(app: Any, args: Any) -> Report:
     """Write the site as a folder of files, for a static host."""
     try:
-        return export_site(app, args.folder, args.base)
+        with choose(app, args.site):
+            return export_site(app, args.folder, args.base)
     except SiteError as e:
         raise SystemExit(f'Nothing exported: {e}') from e

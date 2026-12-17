@@ -17,12 +17,20 @@ token for the dispatcher, and the pages read as `<prefix>:<username>` with the
 roles the section gives, plus the visitor's. The row is read again at every
 request, so an account switched off is out at the next page. A POST from a
 page of another site is refused (its Origin is not this host), but to a form that lists it.
+
+With `website: sites: <folder>` there are many: each folder in it that holds a
+site.yaml is one, mounted at `<base>/<its name>`. `choose` says which one the code
+under it is about, and `options` answers for that one.
 """
 import logging
 import mimetypes
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import replace
+from html import escape
 from urllib.parse import quote, urlsplit
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 import kitebase.access
 import kitebase.context
@@ -35,7 +43,7 @@ from kitebase.sections import register_section
 from kitebase.web import WebReply, WebRequest, register_web, set_cookie, sign, unsign
 
 from website.engine import (LoginRequired, PageNotFound, Site, SiteError, SourceRefused,
-                            load_widgets)
+                            _read, load_widgets)
 from website import feed, forms, search
 from website.themes import Theme, load_themes
 from website.words import say
@@ -50,9 +58,59 @@ SESSION = 'kitebase_site'                   # the cookie of whoever has logged i
 LOGIN_PAGE = 'login'
 
 
+# The site being answered or written, when the application has many
+_CHOSEN: ContextVar[Optional[str]] = ContextVar('website_site', default=None)
+
+
+def section(app: Any) -> Dict[str, Any]:
+    """The `website:` section of the application's config.yaml, as it is written."""
+    return (getattr(app.plugins, 'config', None) or {}).get('website') or {}
+
+
+def sites_of(app: Any) -> Optional[Dict[str, Path]]:
+    """The sites in the folder `sites:`, by name; None when the application has one site."""
+    where = section(app).get('sites')
+    if not where:
+        return None
+    return {f.parent.name: f.parent for f in sorted(app.plugins.resolve_path(where).glob('*/site.yaml'))}
+
+
+@contextmanager
+def choose(app: Any, name: Optional[str]) -> Iterator[None]:
+    """What runs under it is about the site `name`; None where there is one site only."""
+    sites = sites_of(app)
+    if sites is None and name is not None:
+        raise SiteError(f"no site '{name}': there is one only, without `website: sites:` in config.yaml")
+    if sites is not None and name not in sites:
+        raise SiteError(f"{f'no site {name!r}' if name else 'which site?'} "
+                        f"({', '.join(sites) or 'there are none yet: a site is a folder with a site.yaml'})")
+    token = _CHOSEN.set(name)
+    try:
+        yield
+    finally:
+        _CHOSEN.reset(token)
+
+
+def _one_of_many(app: Any, found: Dict[str, Any]) -> Dict[str, Any]:
+    """The section as it would be written for the chosen site alone: its folder and
+    its name in the addresses, and the `url:` of its site.yaml, whence its forms come."""
+    name = _CHOSEN.get()
+    folder = (sites_of(app) or {}).get(name or '')
+    if folder is None:
+        raise SiteError('which site? website.routes.choose(app, name) says it')
+    url = str((_read(folder / 'site.yaml', 'site.yaml') or {}).get('url') or '')
+    sent = found.get('forms') or {}
+    at = str(sent.get('url') or '').rstrip('/')
+    return {'base': f"{found.get('base') or ''}/{name}", 'folder': folder, 'url': url,
+            'forms': {'url': at and f'{at}/{name}',
+                      'origins': ['/'.join(url.split('/')[:3])] * bool(url) + list(sent.get('origins') or [])}}
+
+
 def options(app: Any) -> Dict[str, Any]:
     """The `website:` section of the application's config.yaml, with its defaults."""
-    found = (getattr(app.plugins, 'config', None) or {}).get('website') or {}
+    found = section(app)
+    if found.get('sites'):
+        found = _one_of_many(app, found)
     login = found.get('login')
     if login:
         login = {'username_field': 'username', 'password_field': 'password',
@@ -113,15 +171,16 @@ def build_site(app: Any, base: str, api: str, static: bool = False, address: Opt
                 opts['forms']['url'] if static else None, opts['url'] if address is None else address)
 
 
-_SITES: Dict[int, Site] = {}
+_SITES: Dict[Tuple[int, Optional[str]], Site] = {}
 
 
 def site_of(app: Any, api: str = '') -> Site:
     """The site of this application, built once: its widgets are read at startup.
     `api` is where the API is mounted, as the request says."""
-    site = _SITES.get(id(app))
+    key = (id(app), _CHOSEN.get())
+    site = _SITES.get(key)
     if site is None:
-        site = _SITES[id(app)] = build_site(app, options(app)['base'] or '', api)
+        site = _SITES[key] = build_site(app, options(app)['base'] or '', api)
     return site
 
 
@@ -262,6 +321,26 @@ def log_in(app: Any, site: Site, request: WebRequest) -> WebReply:
 
 
 def handle(app: Any, request: WebRequest) -> WebReply:
+    sites = sites_of(app)
+    if sites is None:
+        return _answer(app, request)
+    name, _, path = request.path.partition('/')
+    if name not in sites:
+        raise NotFound(f'No site {name}')
+    try:
+        with choose(app, name):
+            return _answer(app, replace(request, path=path))
+    except SiteError as e:      # its site.yaml cannot be read
+        return _mistake(e)
+
+
+def _mistake(e: SiteError) -> WebReply:
+    """The site author's mistake, said where it is: the page to fix and the field."""
+    return WebReply(f'<!doctype html><meta charset="utf-8"><title>Site error</title>'
+                    f'<h1>The page could not be built</h1><pre>{escape(str(e))}</pre>', 500)
+
+
+def _answer(app: Any, request: WebRequest) -> WebReply:
     site = site_of(app, request.api)
     login = options(app)['login']
     if request.path.startswith(FORMS):
@@ -294,7 +373,7 @@ def handle(app: Any, request: WebRequest) -> WebReply:
         return WebReply(search.robots(site), content_type='text/plain; charset=utf-8')
     if request.path == search.SITEMAP and site.address:
         with kitebase.context.use(visitor()):
-            found = search.live_sitemap(app, lambda: build_site(app, site.base, site.api))
+            found = search.live_sitemap(site.root, lambda: build_site(app, site.base, site.api))
         return WebReply(found, content_type='application/xml; charset=utf-8')
     headers = {'Cache-Control': 'private, no-store'} if login else {}
     page, _, last = request.path.rpartition('/')
@@ -311,19 +390,26 @@ def handle(app: Any, request: WebRequest) -> WebReply:
     except PageNotFound as e:
         raise NotFound(str(e)) from e
     except SiteError as e:
-        # The site author's mistake, said where it is: the page to fix and the field.
-        from html import escape
-        return WebReply(f'<!doctype html><meta charset="utf-8"><title>Site error</title>'
-                        f'<h1>The page could not be built</h1><pre>{escape(str(e))}</pre>', 500)
+        return _mistake(e)
 
 
 def check(app: Any) -> List[Dict[str, Any]]:
     """What `kitebase check` says of the site: a site with no access control shows
     any row its pages ask for, and one at the root hides a client mounted there."""
-    base = options(app)['base']
+    base = section(app).get('base')
     if base is None:
         return []
     issues = []
+    sites = sites_of(app)
+    if sites == {}:
+        issues.append(make_issue(
+            'warning', 'website-no-sites', 'website.sites',
+            f"no site in '{section(app)['sites']}': each is a folder with a site.yaml", 'website'))
+    if sites is not None and section(app).get('login'):
+        issues.append(make_issue(
+            'warning', 'website-sites-login', 'website.login',
+            'nobody logs in where there are many sites: one with a login wants its own application',
+            'website'))
     with kitebase.context.use(visitor()):
         # Nobody declares this permission: whoever holds it holds them all.
         unguarded = kitebase.access.can('website.unguarded')
