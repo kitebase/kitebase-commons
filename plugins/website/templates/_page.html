@@ -9,6 +9,10 @@
   {% if not indexed %}<meta name="robots" content="noindex">
   {% elif canonical %}<link rel="canonical" href="{{ canonical }}">
   {% endif %}
+  {% for lang, href in alternates %}<link rel="alternate" hreflang="{{ lang }}" href="{{ href }}">
+  {% if loop.first %}<link rel="alternate" hreflang="x-default" href="{{ href }}">
+  {% endif %}
+  {% endfor %}
   {% if facts %}<script type="application/ld+json">{{ facts | safe }}</script>
   {% endif %}
   {% for name, value in social.items() %}<meta property="og:{{ name }}" content="{{ value }}">

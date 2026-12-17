@@ -8,6 +8,8 @@ texts of the pages are the site's and never pass from here.
 from typing import Any, Dict, Optional
 
 LANGS = ('it', 'de', 'fr', 'es')
+# A language as who reads it calls it
+LANGUAGES = {'en': 'English', 'it': 'Italiano', 'de': 'Deutsch', 'fr': 'Français', 'es': 'Español'}
 _WORDS = {
     'Menu': ('Menu', 'Menü', 'Menu', 'Menú'),
     'Close': ('Chiudi', 'Schließen', 'Fermer', 'Cerrar'),

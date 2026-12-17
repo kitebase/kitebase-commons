@@ -17,7 +17,7 @@
     {%- elif frame.header != 'top' %} site-header-sticky sticky top-0 z-10{% endif %}
   {%- endif %}">
   <div class="flex items-center justify-between px-4 py-3 {{ 'lg:h-full lg:flex-col lg:items-stretch lg:justify-start lg:gap-6 lg:py-8' if side else 'mx-auto max-w-wide ' ~ look.header_align }}">
-    <a href="{{ url('') }}" class="role-heading{{ ' lg:px-3 lg:text-xl' if side else ' lg:text-2xl' if frame.header_align == 'center' }}">{{ site.get('title', '') }}</a>
+    <a href="{{ url(home) }}" class="role-heading{{ ' lg:px-3 lg:text-xl' if side else ' lg:text-2xl' if frame.header_align == 'center' }}">{{ site.get('title', '') }}</a>
     <button type="button" popovertarget="site-menu" aria-label="{{ _('Menu') }}" class="-mr-2 rounded-soft p-2 hover:bg-current/10 lg:hidden">{{ icon('menu', 'size-6') }}</button>
     <nav id="site-menu" popover aria-label="{{ _('Menu') }}" class="site-menu {{ look.nav_mobile }} {{ look.header_tone }} role-ui text-sm backdrop:bg-veil {{ 'lg:grow' if side }}{{ ' lg:bg-transparent lg:text-inherit' if over }}">
       <div class="flex items-center justify-between px-4 py-3 lg:hidden">
@@ -41,6 +41,13 @@
           {% endif %}
         </li>
         {% endfor %}
+        {% if versions | length > 1 %}
+        <li class="flex">
+          {% for v in versions %}
+          <a href="{{ url(v.href) }}" lang="{{ v.lang }}" hreflang="{{ v.lang }}" title="{{ v.label }}" aria-label="{{ v.label }}"{% if v.here %} aria-current="true"{% endif %} class="block px-3 py-2 uppercase {{ look.nav }}">{{ v.lang }}</a>
+          {% endfor %}
+        </li>
+        {% endif %}
         {% if login %}
         <li class="mt-2 flex items-center justify-between gap-2 border-t border-current/15 pt-2 {{ 'lg:mt-auto' if side else 'lg:mt-0 lg:ml-2 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-3' }}">
           {% if viewer() %}

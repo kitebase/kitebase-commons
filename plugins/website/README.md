@@ -105,7 +105,7 @@ website:
 
 ```
 site/
-  site.yaml          title, icon, theme, lang, words, schema_org, nav, footer, footer_links, aside
+  site.yaml          title, icon, theme, lang, words, schema_org, nav, footer, footer_links, aside, langs
   pages/             one file per page
   particles/         pieces shared by the pages
   assets/            files served as they are, under /_assets/
@@ -465,6 +465,39 @@ the site's `theme.css`, and its name under `fonts:`.
 A site that wants another structure writes its `templates/_page.html`, which can
 extend `website/_page.html` and rewrite the blocks `head`, `header`, `main` and
 `footer`.
+
+## More than one language
+
+The main language is at the root of `pages/`, each other one in a folder with its code, and a
+page has the same file name in all of them:
+
+```
+pages/bread.yaml        ->  /bread
+pages/it/bread.yaml     ->  /it/bread
+```
+
+`langs:` in `site.yaml` says which they are, and for each what changes of the file itself:
+
+```yaml
+title: Bakery
+lang: en
+nav:
+  - {label: Our bread, href: /bread}
+langs:
+  it:
+    title: Forno
+    nav:
+      - {label: Il pane, href: /it/bread}
+```
+
+Any key can be there: `nav`, `footer`, `footer_links`, `aside`, `words`; what is not is the
+one of the site. The links are written whole, with their `/it/`.
+
+The header then leads to the same page in the other language or, when it is not there, to the
+nearest one above it. The search engines are told which pages are the same one (`hreflang`),
+which wants the `url:` of the site. A form says what is wrong in the language of its page; its
+labels are its own, so a language has its own file in `forms/`. Nobody is sent to a language
+by that of their browser, and the addresses are not translated.
 
 ## Exporting it
 

@@ -346,7 +346,8 @@ def _answer(app: Any, request: WebRequest) -> WebReply:
     if request.path.startswith(FORMS):
         try:
             with kitebase.context.use(who(app, request)):
-                said = site.config()
+                lang = request.query.get('lang') or ''
+                said = {**site.config(lang), **({'lang': lang} if lang else {})}
                 return forms.answer(site.root, request.path[len(FORMS):], request,
                                     options(app)['forms']['origins'],
                                     lambda text: say(text, said.get('lang'), said.get('words')))

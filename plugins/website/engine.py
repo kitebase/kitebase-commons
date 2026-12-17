@@ -85,7 +85,7 @@ import itertools
 import logging
 import math
 import re
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -102,7 +102,7 @@ from kitebase.utils import deep_merge
 from website import feed
 from website.dates import readable
 from website.icons import Icons
-from website.words import say
+from website.words import LANGUAGES, say
 
 log = logging.getLogger('kitebase')
 
@@ -792,10 +792,40 @@ class Site:
         """One of the words the site says by itself (words.py), in the language of the page."""
         return say(text, self._lang, self._words)
 
-    def config(self) -> Dict[str, Any]:
+    def config(self, name: str = '') -> Dict[str, Any]:
+        """site.yaml as the page `name` reads it: under `it/`, with what `langs: it:` says over it."""
         path = self.root / 'site.yaml'
-        data = _read(path, 'site.yaml') if path.exists() else {}
-        return data or {}
+        data = (_read(path, 'site.yaml') if path.exists() else {}) or {}
+        langs = data.get('langs') or {}
+        if not isinstance(langs, dict) or any(
+                not NAME.match(str(code)) or not isinstance(own or {}, dict) for code, own in langs.items()):
+            raise SiteError("site.yaml: langs: what changes in each further language, as "
+                            "{it: {nav: [...], footer: ...}}")
+        code = name.split('/')[0]
+        return {**data, **(langs[code] or {}), 'lang': code} if code in langs else data
+
+    def versions(self) -> List[Dict[str, Any]]:
+        """The languages of the site, the main one first, and where each one leads from the
+        page being drawn: the page of the same name (`same`), or the nearest above it."""
+        site = self.config()
+        langs = site.get('langs') or {}
+        if not langs:
+            return []
+        parts = [p for p in re.sub(r'(^|/)index$', '', self._name).split('/') if p]
+        mine = parts.pop(0) if parts and parts[0] in langs else ''
+        found = []
+        for code in ('', *langs):
+            for n in range(len(parts), -1, -1):
+                name = '/'.join([code] * bool(code) + parts[:n])
+                try:
+                    self.loader.file(name)
+                except PageNotFound:
+                    continue
+                lang = code or str(site.get('lang') or 'en')
+                found.append({'lang': lang, 'label': LANGUAGES.get(lang, lang), 'href': f'/{name}',
+                              'here': code == mine, 'same': n == len(parts)})
+                break
+        return found
 
     def url(self, href: Optional[str]) -> str:
         """A link of the site: '/about' and 'about' hang from the base, `media/...` (a
@@ -852,6 +882,8 @@ class Site:
         except PageNotFound as e:
             raise SiteError(str(e)) from e
         at = None if self.static and not self.forms_at else f'{self.forms_at}/_form/{name}'
+        if at and self._lang != str(self.config().get('lang') or 'en'):
+            at += f'?lang={quote(self._lang)}'      # what is wrong is said in the language of the page
         return found, at
 
     def here_is(self, href: Optional[str]) -> bool:
@@ -956,9 +988,10 @@ class Site:
     def page(self, name: str) -> Tuple[Dict[str, Any], List[str]]:
         """Phases 1 and 2: the validated page, and the warnings it left."""
         raw, params = self.loader.load(name)
-        self._lang = str(raw.get('lang') or self.config().get('lang') or 'en')
-        self._words = self.config().get('words') or {}
-        self._theme = str(raw.get('theme') or self.config().get('theme') or 'default')
+        site = self.config(name)
+        self._lang = str(raw.get('lang') or site.get('lang') or 'en')
+        self._words = site.get('words') or {}
+        self._theme = str(raw.get('theme') or site.get('theme') or 'default')
         if not self.allows(raw.get('access')):
             if self.login and self.viewer() is None:
                 raise LoginRequired(f"page '{name or 'index'}': log in to see it")
@@ -1051,7 +1084,7 @@ class Site:
         if not self.address:
             raise SiteError(f"page '{name or 'index'}': feed: needs the address the site is "
                             f"published at: website: url: in config.yaml")
-        site = self.config()
+        site = self.config(name)
         items = self.rows({'limit': feed.LIMIT, **page['feed']}, 'feed')
         return feed.write(self.title(page, site),
                           str(page.get('description') or ''), self._lang, f'/{name}', items, self.absolute)
@@ -1083,9 +1116,15 @@ class Site:
         self.indexed = page.get('search') is not False and page.get('access') in (None, '$anonymous')
         from website.search import facts
         about = [page['schema_org']] if page.get('schema_org') else []
-        if not name and site.get('schema_org'):         # the site speaks of itself at home
+        if self.at_home() and site.get('schema_org'):         # the site speaks of itself at home
             about.append(site['schema_org'])
+        versions = self.versions()
+        first = self._name.split('/')[0]
+        # Said to the search engines only between pages that are the same one
+        same = [v for v in versions if v['same']] if self.address and self.indexed and not self._turns else []
         return loaded.render(
+            versions=versions, home=first if first in (self.config().get('langs') or {}) else '',
+            alternates=[(v['lang'], self.absolute(v['href'])) for v in same] if len(same) > 1 else [],
             indexed=self.indexed, canonical=self.address_here() if self.address else None,
             facts=facts(self, about), title=self.title(page, site),
             site=site, page=page, theme=self._theme, frame=choices,
@@ -1095,10 +1134,14 @@ class Site:
             feed=self.url(f'/{name}/{feed.FILE}' if name else feed.FILE)
             if 'feed' in page and self.address else None)
 
+    def at_home(self) -> bool:
+        """Whether the page being drawn is the first one, of the site or of one of its languages."""
+        return not self._name or self._name in (self.config().get('langs') or {})
+
     def title(self, page: Dict[str, Any], site: Dict[str, Any]) -> str:
         """The title of the tab and of a result of a search: the page, then the site."""
         own, whole = str(page.get('title') or ''), str(site.get('title') or '')
-        if not own or not whole or not self._name or whole.lower() in own.lower():
+        if not own or not whole or self.at_home() or whole.lower() in own.lower():
             return own or whole
         return f'{own} - {whole}'
 
@@ -1113,7 +1156,7 @@ class Site:
 
     def site_config(self) -> Dict[str, Any]:
         """site.yaml with what the frame draws validated: its `aside` and `frame`."""
-        site = self.config()
+        site = self.config(self._name)
         validator = self.validator()
         checked = validator.page({k: site[k] for k in ('aside', 'frame') if k in site})
         if validator.errors:
