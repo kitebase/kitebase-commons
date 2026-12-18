@@ -14,7 +14,23 @@ properties:
       square: aspect-square object-cover
       wide: aspect-video object-cover
       portrait: aspect-[3/4] object-cover
-  - {use: radius}
+  - name: radius
+    type: select
+    description: "Corner roundness, a step on the theme's radius scale; circle, with ratio square, for a portrait"
+    default: soft
+    options:
+      sharp: rounded-sharp
+      soft: rounded-soft
+      round: rounded-round
+      circle: rounded-full
+  - name: size
+    type: select
+    description: How wide it may grow, centred where it is narrower than its place
+    default: full
+    options:
+      full: ""
+      medium: mx-auto max-w-64
+      small: mx-auto max-w-40
 example:
   type: image
   src: https://picsum.photos/seed/image/1200/700
