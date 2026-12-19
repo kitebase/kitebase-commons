@@ -93,7 +93,8 @@ def live_sitemap(root: Path, build: Any) -> str:
 
 # ── schema.org ────────────────────────────────────────────────────────────────
 
-ADDRESSES = {'url', 'image', 'logo'}
+# The fields of schema.org that hold an address, made whole
+ADDRESSES = {'url', 'image', 'logo', 'screenshot', 'thumbnailUrl', 'contentUrl', 'downloadUrl', 'installUrl'}
 
 
 def _said(value: Any, site: Site, key: str = '') -> Any:

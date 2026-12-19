@@ -842,6 +842,7 @@ def test_the_visit_finds_the_records_and_leaves_out_what_is_not_to_find(site):
 def test_the_facts_of_a_page_are_what_it_declares(site):
     import json
     page = {'schema_org': {'type': 'Article', 'headline': 'A </script> in it', 'image': '/_assets/a.jpg', 'about': None,
+                           'thumbnailUrl': ['/_assets/t.jpg'],
                            'author': {'type': 'Person', 'name': None}, 'keywords': ['ink', '']}, 'content': []}
     s = site({'site.yaml': {'schema_org': {'type': 'Store', 'name': 'Shop'}}, 'pages/index.yaml': {'content': []},
               'pages/post.yaml': page, 'pages/bad.yaml': {'schema_org': {'name': 'x'}, 'content': []}},
@@ -851,7 +852,8 @@ def test_the_facts_of_a_page_are_what_it_declares(site):
         return json.loads(s.render(name).split('ld+json">')[1].split('</script>')[0])
     assert facts('') == {'@context': 'https://schema.org', '@type': 'Store', 'name': 'Shop'}
     assert facts('post') == {'@context': 'https://schema.org', '@type': 'Article', 'headline': 'A </script> in it',
-                             'image': 'https://example.com/_assets/a.jpg', 'keywords': ['ink']}
+                             'image': 'https://example.com/_assets/a.jpg', 'keywords': ['ink'],
+                             'thumbnailUrl': ['https://example.com/_assets/t.jpg']}
     with pytest.raises(SiteError, match='schema_org'):
         s.render('bad')
 
