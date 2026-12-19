@@ -854,3 +854,22 @@ def test_the_facts_of_a_page_are_what_it_declares(site):
                              'image': 'https://example.com/_assets/a.jpg', 'keywords': ['ink']}
     with pytest.raises(SiteError, match='schema_org'):
         s.render('bad')
+
+
+def test_the_home_says_the_site_is_a_website_by_its_title(site):
+    import json
+    s = site({'site.yaml': {'title': 'Ink', 'langs': {'it': {}}, 'schema_org': {'type': 'Store', 'name': 'Shop'}},
+              'pages/index.yaml': {'content': []}, 'pages/it/index.yaml': {'content': []},
+              'pages/post.yaml': {'content': []}}, address='https://example.com')
+
+    def facts(name):
+        html = s.render(name)
+        return json.loads(html.split('ld+json">')[1].split('</script>')[0]) if 'ld+json' in html else None
+    website = {'@context': 'https://schema.org', '@type': 'WebSite', 'name': 'Ink', 'url': 'https://example.com/'}
+    assert facts('') == [{'@context': 'https://schema.org', '@type': 'Store', 'name': 'Shop'},
+                         {**website, 'inLanguage': 'en'}]
+    assert facts('it')[1] == {**website, 'inLanguage': 'it'}
+    assert facts('post') is None
+    s = site({'site.yaml': {'title': 'Ink', 'schema_org': {'type': 'WebSite', 'name': 'Ink books'}},
+              'pages/index.yaml': {'content': []}})
+    assert facts('') == {'@context': 'https://schema.org', '@type': 'WebSite', 'name': 'Ink books'}

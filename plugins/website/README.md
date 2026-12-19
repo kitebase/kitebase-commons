@@ -334,8 +334,28 @@ schema_org:
 ```
 
 What is empty is left out, and the addresses are made whole. The `schema_org:` of `site.yaml`
-is about who the site belongs to, and stands on the home page. Say only what the page shows:
+is about who the site belongs to, and stands on the home page. The home also says that the
+site is a `WebSite` by its `title`, the name the engines show above its results; a `WebSite`
+in `schema_org:` takes its place. Say only what the page shows:
 the rest is taken for a trick, and the site pays for it.
+
+The words are those of schema.org, where every type has its page with its fields
+(`https://schema.org/Book`). The ones a site uses most:
+
+| Where | Type | For |
+|---|---|---|
+| `site.yaml` | `Organization`, `LocalBusiness` and its kinds (`Store`, `Library`, `Restaurant`...) | a company, a shop with its address and hours |
+| `site.yaml` | `Person`, with `sameAs:` its profiles elsewhere | the site of somebody |
+| a page | `Article`, `BlogPosting`, `NewsArticle` | a text with its day and author |
+| a page | `Product`, `Book`, `SoftwareApplication` | a thing for sale or to download |
+| a page | `Event` | a day, a place, a programme |
+| a page | `FAQPage`, `HowTo` | questions and answers, the steps of a task |
+| a page | `ProfilePage`, `AboutPage`, `ContactPage` | what kind of page it is |
+
+Google shows a richer result only for some of them, and only with the fields it asks
+for (https://developers.google.com/search/docs/appearance/structured-data/search-gallery);
+the others still say what the page is about. The site of devtest has a `Library` in
+`site.yaml` and a `Book` in `pages/books/[id].yaml`.
 
 The export says what it would be good to write: the pages without a `description:` or without
 a main heading (`# ...` in a text, or a `hero`), and those with the same title.

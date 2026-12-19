@@ -1116,8 +1116,8 @@ class Site:
         self.indexed = page.get('search') is not False and page.get('access') in (None, '$anonymous')
         from website.search import facts
         about = [page['schema_org']] if page.get('schema_org') else []
-        if self.at_home() and site.get('schema_org'):         # the site speaks of itself at home
-            about.append(site['schema_org'])
+        if self.at_home():                                     # the site speaks of itself at home
+            about += self.site_facts(site)
         versions = self.versions()
         first = self._name.split('/')[0]
         # Said to the search engines only between pages that are the same one
@@ -1137,6 +1137,15 @@ class Site:
     def at_home(self) -> bool:
         """Whether the page being drawn is the first one, of the site or of one of its languages."""
         return not self._name or self._name in (self.config().get('langs') or {})
+
+    def site_facts(self, site: Dict[str, Any]) -> List[Any]:
+        """What the home says of the site: its `schema_org:`, and the WebSite it is, by the
+        name the engines show above its results, unless the site declares its own."""
+        declared = site.get('schema_org') or []
+        declared = declared if isinstance(declared, list) else [declared]
+        if site.get('title') and not any(isinstance(d, dict) and d.get('type') == 'WebSite' for d in declared):
+            declared = [*declared, {'type': 'WebSite', 'name': site['title'], 'url': '/', 'inLanguage': self._lang}]
+        return declared
 
     def title(self, page: Dict[str, Any], site: Dict[str, Any]) -> str:
         """The title of the tab and of a result of a search: the page, then the site."""
