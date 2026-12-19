@@ -48,9 +48,6 @@ pages:
                   width: 20%
                 - name: name
                   width: 50%
-                # Addressing a subject, like `title` and the channels: it stays
-                # here rather than in `persons`, and it is the anchor that plugin
-                # hangs the registry data of a natural person from.
                 - name: gender
                   widget: combobox
                   choices:
@@ -171,8 +168,6 @@ pages:
                 - name: name
                   width: 55%
                 - filler:
-                # What the contact does inside the partner: the codes a command
-                # names to reach the right people (an invoice to accounts).
                 - name: functions
                   width: 40%
                 - filler:
@@ -217,7 +212,6 @@ pages:
                       fields:
                         - name: partner_id
                           label: Person
-                          help: The partner this user is, so that what is assigned to the person is theirs.
                           width: 50%
 
 views:

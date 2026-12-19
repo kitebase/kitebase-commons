@@ -1,31 +1,32 @@
-# Who operates the application: the table authentication is pointed at.
-#
-# It carries no credential column of its own — `Credentials` does, and that is
-# what lets an application authenticate against a different table instead (a
-# library's members, a portal's users) by naming it in `authentication:`
-# without either table inventing its own idea of a login.
-#
-# Deliberately minimal: authorisation — groups, permissions, what a user may
-# see — is not here. It arrives, by deep_merge, with the plugin that enforces
-# it, because a permission column nothing reads permits everything.
-
 tables:
 
   User:
     name: users
     label: "User"
     help: The people who can sign in, with the roles that say what each one can do.
+    doc: |
+      Who operates the application: the table authentication is pointed at.
+
+      It carries no credential column of its own: `Credentials` does, and that
+      is what lets an application authenticate against a different table instead
+      (a library's members, a portal's users) by naming it in `authentication:`
+      without either table inventing its own idea of a login.
+
+      Deliberately minimal: authorisation (groups, permissions, what a user may
+      see) is not here. It arrives, by deep_merge, with the plugin that enforces
+      it, because a permission column nothing reads permits everything.
     tags: [anag]
     mixins: [TimeStamp, Credentials]
     columns:
       - name: id
         type: ID
 
-      # The name for people to read; `Credentials` holds the one to log in with.
-      # Not indexed: users are found by username, and there are never enough of
-      # them for a scan to matter.
       - name: name
         type: Name
+        doc: |
+          The name for people to read; `Credentials` holds the one to log in
+          with. Not indexed: users are found by username, and there are never
+          enough of them for a scan to matter.
         index: False
 
       - name: address
@@ -36,6 +37,7 @@ tables:
         label: "Administrator"
         type: Boolean
         default: False
-        # A boolean the authentication context reads: three states would mean
-        # a user who is neither administrator nor not.
         nullable: false
+        doc: |
+          A boolean the authentication context reads: three states would mean a
+          user who is neither administrator nor not.

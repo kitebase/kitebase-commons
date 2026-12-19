@@ -16,13 +16,15 @@ tables:
         primary_key: true
         autoincrement: true
 
-      # The subject: a document (its root), or empty for a lease about no record
       - name: model
         type: String
         length: 64
         nullable: false
         default: "''"
         label: "Table"
+        doc: |
+          The subject: a document (its root), or empty for a lease about no
+          record.
 
       - name: record_id
         type: String
@@ -31,28 +33,30 @@ tables:
         default: "''"
         label: "Record"
 
-      # Who holds it: `user:<id>`, `work:<key>`, the name of a process
       - name: holder
         type: String
         length: 80
         nullable: false
         label: "Holder"
+        doc: |
+          Who holds it: `user:<id>`, `work:<key>`, the name of a process.
 
-      # For whom it shows, and the name others see
       - name: user_id
         type: Integer
         label: "User id"
+        doc: For whom it shows, and the name others see.
 
       - name: user_name
         type: String
         length: 120
         label: "User"
 
-      # What the holder is doing, in its own words: the last state, not a log
       - name: doing
         type: String
         length: 200
         label: "Doing"
+        doc: |
+          What the holder is doing, in its own words: the last state, not a log.
 
       - name: done
         type: Integer
@@ -62,12 +66,12 @@ tables:
         type: Integer
         label: "Total"
 
-      # Whether the current phase may stop, and whether someone asked it to
       - name: cancellable
         type: Boolean
         nullable: false
         default: false
         label: "Cancellable"
+        doc: Whether the current phase may stop, and whether someone asked it to.
 
       - name: cancel_requested
         type: Boolean

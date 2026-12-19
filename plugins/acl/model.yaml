@@ -21,11 +21,12 @@ tables:
         validate: acl_roles
         column_group: acl
 
-      # The user's own exceptions to the roles: `+Publisher.create` grants,
-      # `-Book.read` denies, and the denial wins (guard.py). For the narrow
-      # case: a design that needs many of them wants another role.
       - name: acl_exceptions
         label: "Access exceptions"
+        doc: |
+          The user's own exceptions to the roles: `+Publisher.create` grants,
+          `-Book.read` denies, and the denial wins (guard.py). For the narrow
+          case: a design that needs many of them wants another role.
         type: Json
         default: []
         validate: acl_exceptions

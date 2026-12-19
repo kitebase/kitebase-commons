@@ -4,11 +4,10 @@ tables:
     # Documents are linked to a partner: the key is what dms reads
     dms.links: {}
     columns:
-      # The documents of the partner the user sees, computed in the query
-      # that loads the list (model.py)
       - name: documents
         type: Integer
         virtual: true
         editable: false
         label: "Documents"
         help: "The documents linked to the partner, among those you see."
+        doc: Computed in the query that loads the list (model.py).

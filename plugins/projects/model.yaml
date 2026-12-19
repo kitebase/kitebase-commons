@@ -1,15 +1,12 @@
-# A project organizes work; it is not an order or a contract, which are
-# documents. Who works is a partner (a person), since many who work never sign
-# in: the user signed in finds theirs through `User.partner_id`.
-
 types:
 
-  # Hours as a decimal: 1:30 is 1.5, since sums, hours by rate and spent
-  # against estimated are computed on it. Two decimals are 36 seconds. Kept as
-  # spent: rounding to the half hour is a rule of the invoice, not of the
-  # record. Here until a second plugin counts hours; then it moves to common.
   Hours:
     base: Numeric
+    doc: |
+      Hours as a decimal: 1:30 is 1.5, since sums, hours by rate and spent
+      against estimated are computed on it. Two decimals are 36 seconds. Kept as
+      spent: rounding to the half hour is a rule of the invoice, not of the
+      record. Here until a second plugin counts hours; then it moves to common.
     precision: 8
     scale: 2
 
@@ -21,6 +18,10 @@ tables:
     help: |
       A piece of work with its tasks: who does what, by when. A project for a
       customer names its partner; an internal one does not.
+    doc: |
+      A project organizes work; it is not an order or a contract, which are
+      documents. Who works is a partner (a person), since many who work never
+      sign in: the user signed in finds theirs through `User.partner_id`.
     tags: [master]
     mixins: [TimeStamp]
     # An activity on the project is in the history of its partner too
@@ -50,14 +51,15 @@ tables:
           relation: manager
           backref: managed_projects
 
-      # A closed set owned by the code: the default lists show the open ones,
-      # and a cancelled project is not a finished one, in the figures as in the
-      # choice of a job to copy. Any state can follow any other.
       - name: state
         type: ShortStr
         default: "'planned'"
         nullable: False
         label: "State"
+        doc: |
+          A closed set owned by the code: the default lists show the open ones,
+          and a cancelled project is not a finished one, in the figures as in
+          the choice of a job to copy. Any state can follow any other.
         choices:
           - { value: planned, label: Planned }
           - { value: active, label: In progress }
@@ -73,20 +75,20 @@ tables:
         type: Date
         label: "Expected end"
 
-      # Only a filter: a typical job is copied as any project is, and a real
-      # one marked so keeps its state, hours and history.
       - name: is_template
         type: Boolean
         default: false
         nullable: False
         label: "Typical job"
         help: "Offered first when a new project starts as a copy; left out of the open projects."
+        doc: |
+          Only a filter: a typical job is copied as any project is, and a real
+          one marked so keeps its state, hours and history.
 
-      # The project this one was copied from, written by "Duplicate": where a
-      # piece of work came from, and where its tasks can be taken from
       - name: copied_from_id
         label: "Copied from"
         help: "The project this one was duplicated from."
+        doc: Written by "Duplicate"; where the tasks to copy are taken from.
         duplicate: false
         editable: false
         foreign_key:
@@ -99,13 +101,13 @@ tables:
         type: Markdown
         label: "Description"
 
-      # Computed in the query that loads the list (model.py)
       - name: open_tasks
         type: Integer
         virtual: true
         editable: false
         label: "Open tasks"
         help: "The tasks in a stage still to do or in progress."
+        doc: Computed in the query that loads the list (model.py), like the two below.
 
       - name: spent_hours
         type: Hours
@@ -149,13 +151,14 @@ tables:
         type: Sequence
         doc: The place of the stage in its project, the board's columns from left to right.
 
-      # Owned by the code, like a project's state: "my open tasks in every
-      # project" reads the category, not the names each project chose.
       - name: category
         type: ShortStr
         default: "'todo'"
         nullable: False
         label: "Category"
+        doc: |
+          Owned by the code, like a project's state: "my open tasks in every
+          project" reads the category, not the names each project chose.
         choices:
           - { value: todo, label: To do }
           - { value: active, label: In progress }
@@ -243,57 +246,58 @@ tables:
         type: Sequence
         doc: The order of the task in its column of the board.
 
-      # Computed in the query that loads the list (model.py)
       - name: spent_hours
         type: Hours
         virtual: true
         editable: false
         label: "Hours spent"
+        doc: Computed in the query that loads the list (model.py), like `is_open`.
 
-      # Whether its stage is one still to do or in progress: what "my tasks"
-      # filters on, without reading the stages of every project.
       - name: is_open
         type: Boolean
         virtual: true
         editable: false
         label: "Still open"
+        doc: |
+          Whether its stage is one still to do or in progress: what "my tasks"
+          filters on, without reading the stages of every project.
 
     indexes:
       - name: idx_task_board
         columns: [project_id, stage_id]
         description: "The board of a project, stage by stage"
 
-  # The hours spent: what was done, not how it was measured. A row is typed
-  # by a person, or written by code: from an activity with its start and end,
-  # or by a bridge to a system that records time. `source` names who wrote it
-  # (empty when typed) and `source_ref` the datum it came from, so a
-  # correction can be followed back.
-  #
-  # Not owned by the project: a project with hours is not deleted (the
-  # database would refuse, and says why); it is cancelled. A task deleted
-  # leaves its hours on the project.
   TimeEntry:
     name: project_time_entries
     label: "Time entry"
     help: |
       Hours spent on a project, on one of its tasks or on the project as a
       whole, by a person.
+    doc: |
+      What was done, not how it was measured. A row is typed by a person, or
+      written by code: from an activity with its start and end, or by a bridge
+      to a system that records time. `source` names who wrote it (empty when
+      typed) and `source_ref` the datum it came from, so a correction can be
+      followed back.
+
+      Not owned by the project: a project with hours is not deleted (the
+      database would refuse, and says why); it is cancelled. A task deleted
+      leaves its hours on the project.
     tags: [document]
     mixins: [TimeStamp]
     columns:
       - name: id
         type: ID
 
-      # Filled from the task when one is named (rules.py)
       - name: project_id
         label: "Project"
+        doc: Filled from the task when one is named (rules.py).
         nullable: False
         foreign_key:
           target: Project.id
           relation: project
           backref: time_entries
 
-      # Not a part of the task: deleted, it leaves its hours on the project
       - name: task_id
         label: "Task"
         foreign_key:
@@ -302,10 +306,10 @@ tables:
           relation: task
           backref: time_entries
 
-      # Left empty, the person of the user writing it (rules.py)
       - name: worker_id
         label: "Worked by"
         help: "A person, who may or may not sign in. Left empty, you."
+        doc: The person of the user writing the row, from the login context (rules.py).
         nullable: False
         foreign_key:
           target: Partner.id
@@ -318,24 +322,26 @@ tables:
         default: $op_date
         label: "Date"
 
-      # When the work started and ended, as instants for the queries. A form
-      # asks the time alone (widget `time`); the save sets the day from
-      # `date`, an end before the start being the next morning (22:00 to 02:00
-      # is four hours), and the row keeps the day it began. Known or not:
-      # hours alone will do.
       - name: start_at
         type: DateTime
         label: "Start"
+        doc: |
+          With `end_at`, when the work started and ended, as instants for the
+          queries. A form asks the time alone (widget `time`); the save sets the
+          day from `date`, an end before the start being the next morning (22:00
+          to 02:00 is four hours), and the row keeps the day it began. Known or
+          not: hours alone will do.
 
       - name: end_at
         type: DateTime
         label: "End"
 
-      # Left empty with a start and an end, their difference (rules.py)
       - name: hours
         type: Hours
         nullable: False
         label: "Hours"
+        help: "Left empty with a start and an end, their difference."
+        doc: Computed by the save (rules.py).
 
       - name: billable
         type: Boolean
@@ -347,11 +353,10 @@ tables:
         type: Text
         label: "Note"
 
-      # Who wrote the row when it was not typed (a plugin, a bridge), and the
-      # datum it came from
       - name: source
         type: ShortStr
         label: "Source"
+        doc: Who wrote the row when it was not typed (a plugin, a bridge); `source_ref` is the datum it came from.
         editable: false
 
       - name: source_ref
@@ -367,11 +372,12 @@ tables:
         columns: [worker_id, date]
         description: "The hours of a person, by day"
 
-  # One vocabulary for projects and tasks: "backend" or "urgent" mean the same
-  # on both, and one filter finds them on either.
   ProjectTag:
     name: project_tags
     label: "Project tag"
+    doc: |
+      One vocabulary for projects and tasks: "backend" or "urgent" mean the same
+      on both, and one filter finds them on either.
     mixins: [TagVocabulary]
 
   ProjectTagLink:

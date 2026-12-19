@@ -2,14 +2,15 @@ tables:
 
   TaxCode:
     columns:
-      # The nature of the electronic invoice (FatturaPA), required on a line
-      # taxed at zero. Bound to the category, not in place of it: the category
-      # is what any rule reads, the nature what the invoice says.
       - name: nature
         type: ShortStr
         length: 5
         label: "Nature"
         help: "The nature the electronic invoice asks of a line taxed at zero, N1 to N7."
+        doc: |
+          The nature of the electronic invoice (FatturaPA), required on a line
+          taxed at zero. Bound to the category, not in place of it: the category
+          is what any rule reads, the nature what the invoice says.
         choices:
           - { value: N1, label: "N1 Excluded (art. 15)" }
           - { value: N2.1, label: "N2.1 Not subject (art. 7 to 7-septies)" }

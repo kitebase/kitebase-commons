@@ -74,6 +74,10 @@ tables.TimeEntry.columns.worker_id:
   en: A person, who may or may not sign in. Left empty, you.
   it: Una persona, che può avere o no un accesso. Vuoto, tu.
 
+tables.TimeEntry.columns.hours:
+  en: Left empty with a start and an end, their difference.
+  it: Vuote, con un inizio e una fine, la loro differenza.
+
 pages.project_list:
   en: The projects open and on hold. Click one to see its tasks below and its story on the right; take a rule away to see the closed ones and the typical jobs.
   it: I progetti aperti e sospesi. Cliccane uno per vederne i compiti sotto e la storia a destra; togli una regola per vedere i chiusi e i lavori tipici.

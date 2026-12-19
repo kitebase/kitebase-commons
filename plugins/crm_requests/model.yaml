@@ -49,23 +49,23 @@ tables:
         nullable: false
         label: "Message"
 
-      # A campaign is where it came from: the site, a fair, a help desk
       - name: campaign_id
         label: "Campaign"
-        help: "Where it came from."
+        help: "Where it came from: the site, a fair, the help desk."
         foreign_key:
           target: Campaign.id
           relation: campaign
           backref: requests
 
-      # Written by the commands of the list, never by hand: a state that says
-      # opportunity is true only when there is one
       - name: state
         type: ShortStr
         default: "'new'"
         nullable: false
         editable: false
         label: "State"
+        doc: |
+          Written by the commands of the list, never by hand: a state that says
+          opportunity is true only when there is one.
         choices:
           - { value: new, label: New }
           - { value: accepted, label: Opportunity }

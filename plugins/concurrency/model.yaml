@@ -15,13 +15,14 @@ tables:
         primary_key: true
         autoincrement: true
 
-      # The root of the aggregate: the table a form opens, never a row of a
-      # collection, which shares the version of its root.
       - name: model
         type: String
         length: 64
         nullable: false
         label: "Table"
+        doc: |
+          The root of the aggregate: the table a form opens, never a row of a
+          collection, which shares the version of its root.
 
       - name: record_id
         type: String
@@ -29,12 +30,13 @@ tables:
         nullable: false
         label: "Record"
 
-      # Random and opaque: the client sends it back as it received it.
       - name: token
         type: String
         length: 32
         nullable: false
         label: "Version"
+        doc: |
+          Random and opaque: the client sends it back as it received it.
 
       - name: touched_at
         type: DateTime

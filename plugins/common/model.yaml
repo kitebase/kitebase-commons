@@ -44,13 +44,14 @@ types:
     primary_key: True
     label: "ID"
 
-  # A chain, one decision per link: `ShortStr` fixes a width, `Code` adds the
-  # index, `UpperStr` the case. A column then names the combination it wants
-  # instead of restating it, and a decision added to a link reaches everything
-  # below it, which is also how an application extends the vocabulary, by
-  # hanging its own link off the one that already says most of what it means.
   ShortStr:
     base: String
+    doc: |
+      A chain, one decision per link: `ShortStr` fixes a width, `Code` adds the
+      index, `UpperStr` the case. A column then names the combination it wants
+      instead of restating it, and a decision added to a link reaches everything
+      below it, which is also how an application extends the vocabulary, by
+      hanging its own link off the one that already says most of what it means.
     length: 32
 
   Code:

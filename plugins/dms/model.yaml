@@ -38,12 +38,13 @@ tables:
         help: "Seen only by its readers, or by the roles the installation names for it."
         editable: false
 
-  # Who sees a container, from the `readers` of its manifest: a container with
-  # readers is theirs, and the base role reaches it through these rows. Written
-  # by the rebuild and by dms_container_readers_set, never by hand.
   ContainerReader:
     name: dms_container_readers
     label: "Container reader"
+    doc: |
+      Who sees a container, from the `readers` of its manifest: a container with
+      readers is theirs, and the base role reaches it through these rows.
+      Written by the rebuild and by dms_container_readers_set, never by hand.
     generic_writes: false
     columns:
       - name: id
@@ -147,13 +148,14 @@ tables:
         label: "Original name"
         editable: false
 
-      # What the document is at a glance, sorted and filtered like any
-      # column: the extension of a file (pdf, docx), or note, or link
       - name: format
         type: String
         length: 10
         index: True
         label: "Format"
+        doc: |
+          What the document is at a glance, sorted and filtered like any column:
+          the extension of a file (pdf, docx), or note, or link.
         editable: false
 
       - name: mime
@@ -174,20 +176,15 @@ tables:
         label: "SHA-256"
         editable: false
 
-      # The values of the fields, the original name and the tags, in a row:
-      # what a word typed in the search box finds besides the title
       - name: search_text
         type: Text
         label: "Search text"
+        doc: |
+          The values of the fields, the original name and the tags, in a row:
+          what a word typed in the search box finds besides the title.
         editable: false
         hidden: true
 
-  # The types of documents and their fields: a catalog the users who manage
-  # the documents write from the interface (doctypes.py). Not an index of the
-  # disk: the catalog itself, copied to `.types.yaml` at the dms root after
-  # each change, so an archive carries the meaning of its fields. The
-  # envelopes are never touched by it: a field taken away hides its values,
-  # and they come back with its code.
   DocumentType:
     name: dms_document_types
     label: "Document type"
@@ -195,6 +192,13 @@ tables:
       What a document is, an invoice or a project, and the fields that
       describe it. A document has one type, and may change it: the fields
       with the same code keep their values.
+    doc: |
+      The types of documents and their fields: a catalog the users who manage
+      the documents write from the interface (doctypes.py). Not an index of the
+      disk: the catalog itself, copied to `.types.yaml` at the dms root after
+      each change, so an archive carries the meaning of its fields. The
+      envelopes are never touched by it: a field taken away hides its values,
+      and they come back with its code.
     display_field: label
     columns:
       - name: id
@@ -273,12 +277,14 @@ tables:
         default: 10
         label: "Order"
 
-  # The tags of the documents, from the envelopes: a tag is a path, and filters
-  # as its subtree (plugin tags). A tag no document carries is removed, unless
-  # it is proposed: the ones the application lists under `dms: proposed_tags`.
   DocumentTag:
     name: dms_tags
     label: "Document tag"
+    doc: |
+      The tags of the documents, from the envelopes: a tag is a path, and
+      filters as its subtree (plugin tags). A tag no document carries is
+      removed, unless it is proposed: the ones the application lists under
+      `dms: proposed_tags`.
     mixins: [TagVocabulary]
     generic_writes: false
     columns:
@@ -296,18 +302,19 @@ tables:
       target1: { table: Document.id, column: document_id, collection: tags, field: true }
       target2: { table: DocumentTag.id, column: tag_id, collection: documents }
 
-  # The records a document concerns: the fascicolo of a partner, of a project.
-  # The other side of the many-to-many of ActivityLink: any record of any
-  # table, with no foreign key. The document is named by its uuid, never by
-  # the row's id: the table is not an index of the disk, it is the only place
-  # a link lives, and a rebuild of the documents from the disk finds the same
-  # uuids, so the links reach them again. Never in the envelope: who links a
-  # document to a record is the database's business, the envelope says what
-  # the document is. Written only by links.py; the reindex reports a link
-  # whose document or record is gone, and never removes it.
   DocumentLink:
     name: dms_document_links
     label: "Document link"
+    doc: |
+      The records a document concerns: the fascicolo of a partner, of a project.
+      The other side of the many-to-many of ActivityLink: any record of any
+      table, with no foreign key. The document is named by its uuid, never by
+      the row's id: the table is not an index of the disk, it is the only place
+      a link lives, and a rebuild of the documents from the disk finds the same
+      uuids, so the links reach them again. Never in the envelope: who links a
+      document to a record is the database's business, the envelope says what
+      the document is. Written only by links.py; the reindex reports a link
+      whose document or record is gone, and never removes it.
     mixins: [TimeStamp]
     generic_writes: false
     columns:

@@ -78,13 +78,14 @@ tables:
         label: "Priority"
         help: "From 0 to 3 stars."
 
-      # A closed set owned by the code: what is computed on it (the board shows
-      # the open ones, the figures count the won) is the plugin's.
       - name: outcome
         type: ShortStr
         default: "'open'"
         nullable: False
         label: "Outcome"
+        doc: |
+          A closed set owned by the code: what is computed on it (the board
+          shows the open ones, the figures count the won) is the plugin's.
         choices:
           - { value: open, label: Open }
           - { value: won, label: Won }
@@ -119,13 +120,13 @@ tables:
         type: Text
         label: "Description"
 
-      # The next thing to do, computed in the query (model.py)
       - name: next_activity
         type: String
         virtual: true
         editable: false
         label: "Next activity"
         help: "The first activity still to do, by its date."
+        doc: With `next_due` and `next_state`, computed in the query (model.py).
 
       - name: next_due
         type: Date
@@ -260,13 +261,13 @@ tables:
         type: Text
         label: "Description"
 
-      # What it brought, computed in the query (model.py)
       - name: contacted
         type: Integer
         virtual: true
         editable: false
         label: "Contacted"
         help: "The partners its activities reached."
+        doc: With the four below, what the campaign brought, computed in the query (model.py).
 
       - name: to_handle
         type: Integer

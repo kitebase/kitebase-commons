@@ -1,23 +1,25 @@
-# Business partners: one table for every subject the company deals with —
-# customers, suppliers, members, contacts, addresses. What separates the roles
-# is the view, not the table. See README.md.
-#
-# Invariant: **role-specific columns are always nullable in the schema**, and
-# requiredness belongs to the view as a reactive `required` — a NOT NULL column
-# of one role would stop every other role from being created.
-#
-# Deliberately not here: a registry-wide `code`, the registry data of a natural
-# person (in `persons`), a `merged_into` pointer. README.md says why.
-
 tables:
 
   Partner:
     name: partners
     label: "Partner"
     help: |
-      Any subject the company deals with. Roles (customer, supplier, member…)
-      are held in `roles` as a set of codes, so one subject can be several
-      things at once without being entered twice.
+      Any subject the company deals with: customers, suppliers, members, and the
+      contacts and addresses that hang off them. One subject can hold several
+      roles at once, so it is never entered twice.
+    doc: |
+      One table for every subject: what separates the roles is the view, not the
+      table. Role-specific columns are always nullable, and requiredness belongs
+      to the view as a reactive `required`: a NOT NULL column of one role would
+      stop every other role from being created.
+
+      The main address and the primary channels are inline, so they are
+      searched, exported and printed without a join; further ones are child rows
+      with a `usage`, which already carry a full address, a name and channels of
+      their own. That is why there is no address table.
+
+      Deliberately not here: a registry-wide `code`, the registry data of a
+      natural person (in `persons`), a `merged_into` pointer. README.md says why.
     tags: [master]
     mixins: [TimeStamp, Archivable]
 
@@ -26,85 +28,85 @@ tables:
       - name: id
         type: ID
 
-      # `person` | `organization`. A closed set owned by the code, and the one
-      # discriminator everything shares.
-      #
-      # Write the test on the person side, `kind == 'person'`, so kinds added
-      # later (public body, group) fall among the non-persons. A sole trader is
-      # a `person`. Legal form is not a value here — it is a property *of* an
-      # organization, and gets its own column.
-      #
-      # Nullable because a child row that is only an address is neither; the
-      # view makes it required on `parent_id == null`.
       - name: kind
         type: ShortStr
         label: "Kind"
+        help: "A sole trader is a person."
+        doc: |
+          A closed set owned by the code, and the one discriminator everything
+          shares. Write the test on the person side, `kind == 'person'`, so kinds
+          added later (public body, group) fall among the non-persons. Legal form
+          is not a value here: it is a property of an organization, a column of
+          its own. Nullable because a child row that is only an address is
+          neither; the view makes it required on a top-level row.
 
-      # Official designation, and the display field everywhere. For a person it
-      # is "Surname, Given": the comma is what makes composing and decomposing
-      # both possible, which is why the parts are not separate columns.
       - name: name
         type: Name
         label: "Name"
+        help: "For a person, Surname, Given: the comma separates the two."
+        doc: |
+          The display field everywhere. One column for a person too: the comma
+          makes composing and decomposing both possible.
 
-      # Shop sign, when it differs from the registered name. Searchable, never
-      # the display: whoever types "Riverside Hardware" is shown "Smith, John".
       - name: trade_name
         type: String
         label: "Trade name"
+        help: |
+          The shop sign, when it differs from the registered name. It is found
+          by a search, and the subject is still shown by its name.
 
       - name: title
         type: ShortStr
         label: "Title"
-        help: "Mr., Mrs., Dr. — free text, suggestions come from the view"
+        help: "Mr., Mrs., Dr.: free text."
 
-      # Part of addressing someone, like `title` and the channels below — which
-      # is why it is here and not in `persons`.
-      #
-      # `M` and `F` are the values the code knows: agreement in correspondence,
-      # and the tax codes built from one of the two. Write the test on that side
-      # so the others land where a rule written before them expects. `N` is not
-      # the same as empty — asked and declined, against never asked.
       - name: gender
         type: UpperStr
         length: 1
         label: "Gender"
-        help: "M male, F female, O other, N not declared"
+        help: "Not declared means asked and declined; leave it empty when it was never asked."
+        doc: |
+          Part of addressing someone, like `title` and the channels, which is
+          why it is here and not in `persons`. `M` and `F` are the values the
+          code knows (agreement in correspondence, the tax codes built from one
+          of the two): write the test on that side, so the other values land
+          where a rule written before them expects.
 
-      # The codes of the roles held, rows of PartnerRole: a list here and on
-      # the wire, stored as ",C,S," (ShortSet, a CodeSet). A view filters on one with
-      # `roles: [has, C]`, which never matches inside ",CO,". The form and the
-      # filters pick the codes from `partner_roles`, in PartnerRole's order.
-      #
-      # Not indexed: a LIKE with a leading wildcard would not use the index.
       - name: roles
         type: ShortSet
         label: "Roles"
+        help: "What the subject is for the company, such as customer or supplier. It can be several things at once."
+        doc: |
+          The codes of PartnerRole rows, stored as ",C,S,". A view filters on
+          one with `roles: [has, C]`, which never matches inside ",CO,". Not
+          indexed: a LIKE with a leading wildcard would not use the index.
         choices_endpoint: partner_roles
         validate: partner_roles
 
-      # The functions of a contact inside its partner, rows of PartnerFunction:
-      # technical office, accounts, warehouse. A set, like `roles`, because one
-      # person may be the technical office and the warehouse at once. What a
-      # command reads to address a document to the right people (`smtp` sends
-      # an invoice to the contacts holding ADM). Meaningful on a contact; the
-      # column is on the table because a contact is a row of it.
       - name: functions
         type: ShortSet
         label: "Functions"
+        help: |
+          What a contact does inside its partner, such as technical office,
+          accounts or warehouse: a document is sent to the contacts holding the
+          right function. One person may hold several.
+        doc: |
+          The codes of PartnerFunction rows, a set like `roles`. What a command
+          reads to address a document (`smtp` sends an invoice to the contacts
+          holding ADM). Meaningful on a contact; the column is on the table
+          because a contact is a row of it.
         choices_endpoint: partner_functions
         validate: partner_functions
 
-      # Parent subject, for rows that hang off another one: a contact person, a
-      # delivery address, a billing address. Qualified by `usage` below.
-      # A child row is a *part* of its parent: a contact or an address means
-      # nothing without the subject it hangs off, so it goes when the subject
-      # goes. In practice a master is archived and never deleted, so what this
-      # really governs is the row deleted from the collection grid — which is a
-      # real delete, on a table that is Archivable for its masters. The verb
-      # belongs to the node, not to the table.
       - name: parent_id
         label: "Belongs to"
+        doc: |
+          A child row (a contact, a delivery or billing address, qualified by
+          `usage`) is a part of its parent and goes when the parent goes. A
+          master is archived and never deleted, so what this really governs is
+          the row deleted from the collection grid: a real delete, on a table
+          that is Archivable for its masters. The verb belongs to the node, not
+          to the table.
         foreign_key:
           target: Partner.id
           owned: true
@@ -113,39 +115,34 @@ tables:
           relation: parent
           backref: children
 
-      # What a child row is, relative to its parent:
-      #   contact | invoice | delivery | operational
-      # Empty for top-level subjects. Kept apart from `kind` because the two
-      # answer different questions: what the row *is*, against how it is *used*.
-      # A plain column and not a registry — the code branches on these values,
-      # and the view offers them as a fixed choice.
       - name: usage
         type: ShortStr
         label: "Usage"
+        doc: |
+          What a child row is, relative to its parent: contact, invoice,
+          delivery, operational; empty for a top-level subject. Apart from
+          `kind` because the two answer different questions: what the row is,
+          against how it is used. A plain column and not a registry: the code
+          branches on these values, and the view offers them as a fixed choice.
 
-      # Identify the subject the way the name does, which is why they are here
-      # and not in a fiscal plugin; what is country-specific is validation, and
-      # a plugin adds that without owning the column.
-      #
-      # Neither is unique — foreign subjects, private individuals, and genuine
-      # duplicates until someone unifies them. Indexed, and they are what the
-      # duplicate warning is built on.
       - name: vat_number
         type: UpperCode
         label: "VAT number"
+        doc: |
+          It identifies the subject the way the name does, which is why it is
+          here and not in a fiscal plugin: what is country-specific is
+          validation, and a plugin adds it without owning the column. Not
+          unique (foreign subjects, private individuals, genuine duplicates
+          until someone unifies them); the duplicate warning is built on it.
 
       - name: tax_code
         type: UpperCode
         label: "Tax code"
+        doc: "Here and not unique for the same reasons as `vat_number`."
 
-      # Main address inline; further addresses are child rows with a `usage`.
-      # That is why there is no address table: a child row already carries a
-      # full address, a name and its own channels.
       - name: address
         type: Address
 
-      # Primary channels inline — searched, exported and printed without a join.
-      # Further ones are child rows, same as addresses.
       - name: email
         type: Email
         label: "Email"
@@ -166,18 +163,17 @@ tables:
         type: Markdown
         label: "Notes"
 
-  # The application writes its roles: today a seed of its own at startup (the
-  # demo's kite.py), since a plugin cannot yet ship the rows of its tables.
-  # A role is never deleted once used: a dropped row would leave its code
-  # inside the `roles` of existing partners with nothing left to name it.
   PartnerRole:
     name: partner_roles
     display_field: label
     label: "Partner role"
-    help: |
-      The roles a partner may hold. Each row's code is what is stored inside
-      `Partner.roles`: this table is the vocabulary that views, domains and
-      defaults are written against.
+    help: "The roles a partner may hold, such as customer, supplier or member."
+    doc: |
+      The vocabulary of `Partner.roles`: views, domains and defaults are written
+      against its codes. The application writes its roles, today with a seed of
+      its own at startup (the demo's kite.py), since a plugin cannot yet ship the
+      rows of its tables. A role is never deleted once used: its code would stay
+      inside the `roles` of existing partners with nothing left to name it.
     tags: [reference]
 
     columns:
@@ -190,27 +186,29 @@ tables:
         type: Description
         label: "Label"
 
-      # Set by the installation, from the UI: numbers picked by two plugins
-      # would collide with nothing to arbitrate them, and a reordering made
-      # from the UI must never be overwritten.
       - name: sequence
         type: Integer
         label: "Sequence"
         default: 0
         nullable: false
         help: "Display order; also decides which role wins when two would fill the same field"
+        doc: |
+          Set by the installation, from the UI: numbers picked by two plugins
+          would collide with nothing to arbitrate them, and a reordering made
+          from the UI must never be overwritten.
 
-  # What a contact does inside its partner. Like PartnerRole, the values are
-  # the business's: the application seeds its own, the user adds more from the
-  # UI, and a function in use is never deleted.
   PartnerFunction:
     name: partner_functions
     display_field: label
     label: "Contact function"
     help: |
-      The functions a contact may hold inside its partner: technical office,
-      accounts, warehouse. Each row's code is what is stored inside
-      `Partner.functions`, and what a command names to reach the right people.
+      The functions a contact may hold inside its partner, such as technical
+      office, accounts or warehouse.
+    doc: |
+      The vocabulary of `Partner.functions`, and what a command names to reach
+      the right people. Like PartnerRole, the values are the business's: the
+      application seeds its own, the user adds more from the UI, and a function
+      in use is never deleted.
     tags: [reference]
 
     columns:
@@ -230,20 +228,19 @@ tables:
         nullable: false
         help: "Display order"
 
-  # The person a user is. Here and not in `users`, which knows nothing of
-  # partners: an application of users alone keeps working. Whatever counts
-  # people at work (the assignee of a task, who logged the hours) points at a
-  # partner, since many who work never sign in; "mine" is then the partner of
-  # the user signed in, which user.py puts in the login context.
-  #
-  # Unique, since a person has one login at most; empty for a user that is no
-  # one (an administrator, a service account). Deleting the partner empties it,
-  # which is what a foreign key that owns nothing does.
   User:
     columns:
       - name: partner_id
         label: "Person"
         help: "The partner this user is, so that what is assigned to the person is theirs."
+        doc: |
+          Here and not in `users`, which knows nothing of partners: an
+          application of users alone keeps working. Whatever counts people at
+          work (the assignee of a task, who logged the hours) points at a
+          partner, since many who work never sign in; "mine" is the partner of
+          the user signed in, which user.py puts in the login context. Unique,
+          since a person has one login at most; empty for a user that is no one
+          (an administrator, a service account).
         unique: true
         foreign_key:
           target: Partner.id
