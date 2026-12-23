@@ -43,6 +43,7 @@ plugins/            the shared root: one directory per subject, each a plugin
   dms/                documents across the filesystem, indexed in the database
   dms_partners/       the documents of a partner
   blog/               posts written as notes of the documents
+  gateway/            APIs in the shape of whoever calls them, over the operations
   website/            pages with the application's data, for the people it serves
   office/             users, printing, mail and the tables browser, together
 demo/               reference app: the office plugins together

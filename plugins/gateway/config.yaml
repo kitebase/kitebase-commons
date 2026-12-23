@@ -1,0 +1,9 @@
+# The doors for whoever does not speak kitebase: a terminal, another program,
+# a service that calls. `gateways:` in a plugin or in the application declares
+# their paths and what each one runs. See README.md.
+name: gateway
+version: 0.1.0
+description: APIs in the shape of whoever calls them, declared in YAML over the operations
+license: MIT
+author: "Claudio Driussi"
+url: https://claudiodriussi.it
