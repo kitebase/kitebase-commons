@@ -1,0 +1,5 @@
+# secrets/services.yaml: the keys of the services the application asks (the
+# plugin gateway, `services:`), one per name. Copy it into secrets/ with the
+# rest of this folder. This one is of the made up supplier of
+# scripts/service_local.py: it opens nothing.
+supplier: demo-key

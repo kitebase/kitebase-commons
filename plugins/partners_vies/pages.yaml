@@ -1,0 +1,17 @@
+# The button inside the VAT number: it fills the draft, the person saves.
+pages:
+  partner_form:
+    content:
+      layout:
+        - id: identity
+          columns:
+            - id: left
+              fields:
+                - name: vat_number
+                  width: 28%
+                  buttons:
+                    - id: vies
+                      label: Name and address from the VAT number
+                      icon: search-check
+                      endpoint: partner_from_vat
+                      proposal: true

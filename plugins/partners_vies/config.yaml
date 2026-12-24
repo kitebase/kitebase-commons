@@ -1,0 +1,10 @@
+# What the European Commission knows of a VAT number (VIES): whether it is valid
+# and, for the countries that say it, the name and the address it belongs to.
+# A bridge: partners does not know the network, gateway does not know partners.
+name: partners_vies
+version: 0.0.1
+description: The name and the address of a partner from its European VAT number
+license: MIT
+author: "Claudio Driussi"
+url: https://claudiodriussi.it
+depends_on: [gateway, partners]

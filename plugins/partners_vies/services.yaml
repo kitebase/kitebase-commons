@@ -1,0 +1,11 @@
+# https://ec.europa.eu/taxation_customs/vies: public, no key. A country that
+# gives only the validity (Germany) answers `---` for name and address.
+services:
+  vies:
+    label: VIES
+    url: https://ec.europa.eu/taxation_customs/vies/rest-api
+    requests:
+      vies_vat:
+        access: Partner.read
+        path: /ms/{country}/vat/{number}
+        columns: { valid: isValid, outcome: userError, name: name, address: address }

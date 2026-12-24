@@ -1,0 +1,8 @@
+# The service scripts/service_local.py runs and asks: a made up supplier on this
+# machine, to try a key, a POST and what goes wrong without a real account.
+name: demo_services
+version: 0.0.1
+description: "Demo: a supplier with an API, on this machine"
+license: MIT
+author: "Claudio Driussi"
+depends_on: [gateway, products]

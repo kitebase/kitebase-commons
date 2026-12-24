@@ -1,0 +1,21 @@
+services:
+  supplier:
+    label: The demo supplier
+    url: http://localhost:8399/v1
+    timeout: 2
+    key: { header: X-Api-Key }          # secrets/services.yaml, `supplier:`
+    requests:
+      supplier_stock:
+        access: Product.read
+        path: /stock
+        query: { q: $text }
+        rows: result.items
+        columns: { code: partNumber, name: title, qty: quantity, price: prices.0.amount }
+      supplier_order:
+        access: Product.read
+        method: POST
+        path: /orders
+        body: { lines: [{ part: $code, qty: $qty }] }
+      supplier_part:
+        access: Product.read
+        path: /parts/{code}
