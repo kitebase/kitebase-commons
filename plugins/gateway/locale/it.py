@@ -13,6 +13,8 @@ register_translations('it', {
     'Not done': 'Non eseguito',
     'The operation failed ({id})': "L'operazione non è riuscita ({id})",
     'The request could not be answered': 'Non è stato possibile rispondere alla richiesta',
+    'The key is missing or not valid': 'La chiave manca o non è valida',
+    'The signature is missing or not valid': 'La firma manca o non è valida',
     'A value of the request is not valid': 'Un valore della richiesta non è valido',
     '{service}: the key of the service is missing or not valid':
         '{service}: la chiave del servizio manca o non è valida',

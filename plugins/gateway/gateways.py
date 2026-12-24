@@ -6,12 +6,14 @@ door as any other (`app.call`): the permissions, the context and the log are
 the ones of that door, and a gateway reads no data by itself.
 
 What the caller sends arrives from the query string, a form or a JSON object,
-and goes where the declaration says `$name`. A value takes the place of a whole
+and goes where the declaration says `$name`, or `$order.customer.name` inside a
+JSON. A value takes the place of a whole
 string and is a plain value or a file, never a piece of a query.
 """
 import json
 import logging
 import re
+from dataclasses import replace
 from typing import Any, Dict, List, Union
 
 import kitebase.utils
@@ -29,12 +31,13 @@ from gateway.strategies import IDENTITIES, REPLIES
 log = logging.getLogger('kitebase')
 
 ROOT = 'gateways'
-GATEWAY_KEYS = frozenset({'prefix', 'identity', 'reply', 'token_hours', 'routes'})
+GATEWAY_KEYS = frozenset({'prefix', 'identity', 'reply', 'token_hours', 'key', 'signature',
+                          'routes'})
 ROUTE_KEYS = frozenset({'method', 'operation', 'params', 'value', 'answer', 'identity',
                         'reply'})
 DEFAULTS = {'identity': 'terminal_token', 'reply': 'command'}
 
-_PLACEHOLDER = re.compile(r'\$([A-Za-z_]\w*)(\??)')
+_PLACEHOLDER = re.compile(r'\$([A-Za-z_]\w*(?:\.\w+)*)(\??)')
 
 
 def declared(app: Any) -> Dict[str, Dict[str, Any]]:
@@ -73,6 +76,19 @@ def received(request: WebRequest) -> Dict[str, Any]:
     return values
 
 
+def _value(name: str, values: Dict[str, Any]) -> Any:
+    """The value received under a name, or under the path of a nested one."""
+    if name in values:
+        return values[name]
+    found: Any = values
+    for step in name.split('.'):
+        if isinstance(found, list):
+            found = found[int(step)] if step.isdecimal() and int(step) < len(found) else None
+        else:
+            found = found.get(step) if isinstance(found, dict) else None
+    return found
+
+
 def fill(declaration: Any, values: Dict[str, Any]) -> Any:
     """The declaration with every `$name` replaced by the value received;
     `$name?` may be missing, and is None then."""
@@ -83,7 +99,7 @@ def fill(declaration: Any, values: Dict[str, Any]) -> Any:
     named = _PLACEHOLDER.fullmatch(declaration) if isinstance(declaration, str) else None
     if not named:
         return declaration
-    value = values.get(named[1])
+    value = _value(named[1], values)
     if value is None or value == '':
         if named[2]:
             return None
@@ -123,6 +139,8 @@ def _run(app: Any, gateway: Dict[str, Any], request: WebRequest) -> Union[Dict[s
 
     identity = route.get('identity', gateway['identity'])
     context = IDENTITIES[identity].identify(app, gateway, request)
+    if IDENTITIES[identity].body_only:
+        request = replace(request, query={})
     if context is None:
         raise ValueError(f"'{identity}' knows nobody, and an operation runs as somebody")
     set_locale(context.get('locale') or app.plugins.config.get('locale', 'en'))
@@ -175,6 +193,12 @@ def check(app: Any) -> List[Dict[str, Any]]:
             wrong(f'{name}.identity', f"no identity '{gateway['identity']}': one of {', '.join(IDENTITIES)}")
         if gateway['reply'] not in REPLIES:
             wrong(f'{name}.reply', f"no reply '{gateway['reply']}': one of {', '.join(REPLIES)}")
+        named = [gateway['identity'], *(r.get('identity') for r in gateway['routes'].values()
+                                        if isinstance(r, dict))]
+        for who in dict.fromkeys(n for n in named if n in IDENTITIES):
+            for key, message in (IDENTITIES[who].check or (lambda _gateway: ()))(gateway):
+                # The secrets are of the installation, the rest of the declaration
+                wrong(f'{name}.{key}', message, 'warning' if key == 'identity' else 'error')
         for path, route in gateway['routes'].items():
             at = f'{name}.routes.{path}'
             if not isinstance(route, dict):
@@ -201,6 +225,8 @@ def check(app: Any) -> List[Dict[str, Any]]:
                 wrong(f'{at}.operation', f"no operation '{operation}'")
             elif who == 'none':
                 wrong(at, 'an operation runs as somebody: identity none is for answer:')
+            elif who in IDENTITIES and IDENTITIES[who].body_only and route.get('method') != 'POST':
+                wrong(f'{at}.method', f'{who} vouches for a body: method: POST')
             elif operation == 'query' and not route.get('value'):
                 wrong(at, 'value: is missing, the field of the row to answer')
     return issues

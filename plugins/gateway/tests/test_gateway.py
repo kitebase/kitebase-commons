@@ -12,49 +12,10 @@ the declaration is named by `check`.
     (cd server && uv run pytest -q ../commons/plugins/gateway/tests)
 """
 import copy
-import io
 
 import pytest
 
-import kitebase.server_utils as srv
-
 from conftest import GATEWAYS, by
-
-SECRET = 'a-secret-for-the-gateways-long-enough'
-
-@pytest.fixture(params=['flask', 'fastapi'])
-def ask(app, request):
-    """ask(method, path, query=, form=, json=, token=, files=) -> (status, body)"""
-    if request.param == 'flask':
-        from flask import Flask
-        host = Flask(__name__)
-        srv.register_flask(host, app, app.plugins, SECRET)
-        client = host.test_client()
-    else:
-        pytest.importorskip('httpx')            # what the test client of FastAPI is made of
-        from fastapi import FastAPI
-        from fastapi.testclient import TestClient
-        host = FastAPI()
-        srv.register_fastapi(host, app, app.plugins, SECRET)
-        client = TestClient(host)
-
-    def send(method, path, query=None, form=None, json=None, token=None, files=None):
-        if files:           # name -> a field, or (bytes, filename)
-            fields = {k: v for k, v in files.items() if isinstance(v, str)}
-            sent = {k: v for k, v in files.items() if not isinstance(v, str)}
-            r = client.post(path, data={**fields, **{k: (io.BytesIO(b), n) for k, (b, n) in sent.items()}}) \
-                if request.param == 'flask' else \
-                client.post(path, data=fields, files={k: (n, b) for k, (b, n) in sent.items()})
-            return r.status_code, (r.get_json() if request.param == 'flask' else r.json())
-        r = client.open(path, method=method, query_string=query, data=form, json=json,
-                        headers={'Authorization': f'Bearer {token}'} if token else {}) \
-            if request.param == 'flask' else \
-            client.request(method, path, params=query, data=form, json=json,
-                           headers={'Authorization': f'Bearer {token}'} if token else {})
-        if not r.headers['content-type'].startswith('application/json'):
-            return r.status_code, (r.data if request.param == 'flask' else r.content)
-        return r.status_code, (r.get_json() if request.param == 'flask' else r.json())
-    return send
 
 
 @pytest.fixture
@@ -155,7 +116,7 @@ def test_a_failure_does_not_tell_the_inside_of_the_server(ask, token):
 
 def test_a_gateway_without_a_prefix_is_not_open(app):
     from gateway.gateways import bases
-    assert sorted(bases(app)) == ['/api/others', '/api/v1']
+    assert '' not in bases(app) and len(bases(app)) == len(GATEWAYS['gateways']) - 1
 
 
 @pytest.fixture

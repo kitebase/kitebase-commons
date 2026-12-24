@@ -5,6 +5,7 @@ One application for the whole run: the modules of a plugin are imported once
 per process, and what they register belongs to the first that loads them.
 """
 import importlib.util
+import io
 import json
 import os
 import sys
@@ -18,6 +19,7 @@ import pytest
 import yaml
 
 import kitebase.plugins
+import kitebase.server_utils as srv
 import kitebase.source
 import kitebase.utils
 from kitebase.transforms import hash_password
@@ -44,6 +46,15 @@ def by(table, column):
         'filters': {'conditions': [{column: '$param1'}]}}}
 
 
+PAID = {'method': 'POST', 'operation': 'bench_total',
+        'params': {'a': '$order.lines.0.qty', 'b': 2, 'note': '$order.note?'}}
+
+# secrets/gateways.yaml: the shop changes its key, so it has two; one user is gone
+CALLERS = {'shop': {'desk': ['the-new-key-of-the-shop', 'the-old-key-of-the-shop'],
+                    'nobody': 'the-key-of-who-left'},
+           'bearer': {'desk': 'the-key-of-the-bearer'},
+           'hooks': {'desk': 'the-secret-of-the-hooks'}, 'plainhooks': {'desk': 'the-plain-secret'}}
+
 GATEWAYS = {'gateways': {
     'terminals': {'prefix': '/api/v1', 'routes': {
         'part': {'operation': 'query', 'params': by('Part', 'code'), 'value': 'title'},
@@ -57,6 +68,17 @@ GATEWAYS = {'gateways': {
         'status': {'identity': 'none', 'answer': {'version': '1'}}}},
     'others': {'prefix': '/api/others', 'routes': {
         'part': {'operation': 'query', 'params': by('Part', 'code'), 'value': 'title'}}},
+    'shop': {'prefix': '/api/shop', 'identity': 'api_key', 'routes': {
+        'part': {'operation': 'query', 'params': by('Part', 'code'), 'value': 'title'},
+        'vault': {'operation': 'query', 'params': by('Vault', 'title'), 'value': 'title'}}},
+    'bearer': {'prefix': '/api/bearer', 'identity': 'api_key',
+               'key': {'header': 'Authorization', 'prefix': 'Bearer'}, 'routes': {
+                   'part': {'operation': 'query', 'params': by('Part', 'code'), 'value': 'title'}}},
+    'hooks': {'prefix': '/hooks/stamped', 'identity': 'signed_body',
+              'signature': {'header': 'X-Signature', 'prefix': 'sha256=', 'timestamp': 'X-Timestamp'},
+              'routes': {'paid': PAID}},
+    'plainhooks': {'prefix': '/hooks/plain', 'identity': 'signed_body',
+                   'signature': {'header': 'X-Mac', 'encoding': 'base64'}, 'routes': {'paid': dict(PAID)}},
     'closed': {'routes': {'status': {'identity': 'none', 'answer': {}}}},
 }}
 
@@ -87,7 +109,7 @@ def bench_sheet(data):
 @endpoint('bench_total', access='bench.use')
 def bench_total(data):
     who = kitebase.context.current()['username']
-    return {'status': 'success', 'data': int(data['a']) + data['b'], 'message': f'for {who}'}
+    return {'status': 'success', 'data': int(data['a']) + data['b'], 'message': f'for {who}{data.get("note") or ""}'}
 
 
 @endpoint('bench_broken', access='bench.use')
@@ -203,6 +225,8 @@ def app(tmp_path_factory, vendor):
     for name, content in {'config': {'name': 'bench', 'depends_on': ['gateway', 'acl', 'users']},
                           'model': BENCH_MODEL, 'acl': BENCH_ACL, 'gateways': GATEWAYS, 'services': services(vendor.url)}.items():
         (bench / f'{name}.yaml').write_text(yaml.safe_dump(content), encoding='utf-8')
+    (root / 'secrets').mkdir()
+    (root / 'secrets' / 'gateways.yaml').write_text(yaml.safe_dump(CALLERS), encoding='utf-8')
     (bench / 'endpoints.py').write_text(BENCH_ENDPOINTS, encoding='utf-8')
     (root / 'config.yaml').write_text(yaml.safe_dump({
         'name': 'bench',
@@ -231,3 +255,45 @@ def app(tmp_path_factory, vendor):
         yield db
     finally:
         os.chdir(cwd)
+
+
+SECRET = 'a-secret-for-the-gateways-long-enough'
+
+
+@pytest.fixture(params=['flask', 'fastapi'])
+def ask(app, request):
+    """ask(method, path, query=, form=, json=, token=, files=, headers=, body=) -> (status, body)"""
+    if request.param == 'flask':
+        from flask import Flask
+        host = Flask(__name__)
+        srv.register_flask(host, app, app.plugins, SECRET)
+        client = host.test_client()
+    else:
+        pytest.importorskip('httpx')            # what the test client of FastAPI is made of
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+        host = FastAPI()
+        srv.register_fastapi(host, app, app.plugins, SECRET)
+        client = TestClient(host)
+
+    def send(method, path, query=None, form=None, json=None, token=None, files=None,
+             headers=None, body=None):
+        headers = {**(headers or {}), **({'Authorization': f'Bearer {token}'} if token else {})}
+        if files:           # name -> a field, or (bytes, filename)
+            fields = {k: v for k, v in files.items() if isinstance(v, str)}
+            sent = {k: v for k, v in files.items() if not isinstance(v, str)}
+            r = client.post(path, data={**fields, **{k: (io.BytesIO(b), n) for k, (b, n) in sent.items()}},
+                            headers=headers) \
+                if request.param == 'flask' else \
+                client.post(path, data=fields, files={k: (n, b) for k, (b, n) in sent.items()},
+                            headers=headers)
+            return r.status_code, (r.get_json() if request.param == 'flask' else r.json())
+        r = client.open(path, method=method, query_string=query, json=json, headers=headers,
+                        data=form if body is None else body) \
+            if request.param == 'flask' else \
+            client.request(method, path, params=query, data=form, json=json, content=body,
+                           headers=headers)
+        if not r.headers['content-type'].startswith('application/json'):
+            return r.status_code, (r.data if request.param == 'flask' else r.content)
+        return r.status_code, (r.get_json() if request.param == 'flask' else r.json())
+    return send

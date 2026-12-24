@@ -1,0 +1,7 @@
+# What the programs that call may do: each has a user of its own with one of these
+roles:
+  demo.shop:
+    # the labels are those of what a product points to
+    grants: [Product.read, ProductCategory.label, UoM.read, TaxCode.label, crm_requests.send]
+  demo.forms:
+    grants: [crm_requests.send]

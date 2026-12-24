@@ -1,0 +1,8 @@
+# secrets/gateways.yaml: the secrets of who calls the application (the plugin
+# gateway), by gateway and by user. Copy it into secrets/ with the rest of this
+# folder. These two are for the scripts of the demo; a real one is made with
+#     python -c "import secrets; print(secrets.token_urlsafe(32))"
+shop:
+  webshop: demo-key-of-the-shop
+forms:
+  formservice: demo-secret-of-the-forms

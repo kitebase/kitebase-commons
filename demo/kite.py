@@ -44,6 +44,8 @@ def seed(app, model):
                 mail_accounts=["office"],
             ))
 
+        seed_callers(session, model)
+
         # The role codes belong to the application: the Customers and Suppliers
         # views filter on C and S and stamp them on what is added there.
         if not session.query(model.PartnerRole).first():
@@ -91,6 +93,17 @@ def seed(app, model):
         seed_time(session, model)
         seed_site(app, session, model)
         session.commit()
+
+
+def seed_callers(session, model):
+    """The users of the programs that call the gateways of demo_gateways, each
+    while it is missing. Nobody logs in with them: their password is random."""
+    import secrets
+    for username, name, role in (("webshop", "Online shop", "demo.shop"),
+                                 ("formservice", "Form service", "demo.forms")):
+        if not session.query(model.User).filter_by(username=username).first():
+            session.add(model.User(name=name, username=username, password=secrets.token_urlsafe(32),
+                                   email=f"{username}@example.com", roles=[role]))
 
 
 def seed_crm(session, model):

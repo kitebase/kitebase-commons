@@ -1,0 +1,35 @@
+gateways:
+  # GET /api/shop/product?code=... and POST /api/shop/request, X-Api-Key: ...
+  shop:
+    prefix: /api/shop
+    identity: api_key               # secrets/gateways.yaml, `shop:`
+    routes:
+      product:
+        operation: query
+        params:
+          format: records
+          query:
+            table: Product
+            select: [name]
+            filters: { conditions: [{ code: $code }] }
+            limit: 1
+        value: name
+      request:
+        method: POST
+        operation: crm_request_send
+        params: { name: $name, email: "$email?", message: $message, campaign: Online shop }
+
+  # POST /hooks/forms/submitted, with the answers inside the JSON
+  forms:
+    prefix: /hooks/forms
+    identity: signed_body           # secrets/gateways.yaml, `forms:`
+    signature: { header: X-Signature, prefix: "sha256=", timestamp: X-Timestamp }
+    routes:
+      submitted:
+        method: POST
+        operation: crm_request_send
+        params:
+          name: $submission.contact.name
+          email: "$submission.contact.email?"
+          message: $submission.answers.0.text
+          campaign: Survey

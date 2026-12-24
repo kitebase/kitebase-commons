@@ -1,0 +1,9 @@
+# The two ways another program calls the demo: the shop with a key, the service
+# that hosts a form with a signature. scripts/gateway_key.py and
+# scripts/gateway_webhook.py play them.
+name: demo_gateways
+version: 0.0.1
+description: "Demo: an API with a key and a signed webhook"
+license: MIT
+author: "Claudio Driussi"
+depends_on: [gateway, products, crm_requests, acl]
