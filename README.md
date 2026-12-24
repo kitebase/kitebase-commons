@@ -31,6 +31,7 @@ plugins/            the shared root: one directory per subject, each a plugin
   reports/            printing through AndRep
   smtp/               outgoing mail, with the log of what was sent
   partners/           one subject table for every business partner, roles as a set
+  partners_vies/      the name and the address of a partner from its VAT number
   persons/            the natural person facet of Partner, opt-in
   products/           products, units of measure, a tree of categories
   taxes/              tax codes, rate, category, legal reference
@@ -43,7 +44,7 @@ plugins/            the shared root: one directory per subject, each a plugin
   dms/                documents across the filesystem, indexed in the database
   dms_partners/       the documents of a partner
   blog/               posts written as notes of the documents
-  gateway/            APIs in the shape of whoever calls them, over the operations
+  gateway/            APIs in the shape of whoever calls, and the services we call
   website/            pages with the application's data, for the people it serves
   office/             users, printing, mail and the tables browser, together
 demo/               reference app: the office plugins together
@@ -164,6 +165,11 @@ which is told where this app is and needs to know nothing else:
 pnpm build:app /path/to/commons/demo                              # localhost:8301/admin/
 KITEBASE_APP_ROOT=/path/to/commons/demo pnpm --filter shell dev   # localhost:5301
 ```
+
+`demo/scripts/` plays the programs around the application: a supplier it asks, a shop
+that calls it with a key, a service that sends a signed webhook. Copy
+`secrets.example/` into `secrets/` first; what each one shows is in the README of
+[gateway](plugins/gateway/README.md#trying-it).
 
 ## The documents app
 
