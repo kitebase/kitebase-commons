@@ -1,9 +1,10 @@
 # The doors for whoever does not speak kitebase: a terminal, another program,
 # a service that calls. `gateways:` in a plugin or in the application declares
-# their paths and what each one runs. See README.md.
+# their paths and what each one runs. And the other way: `services:` declares
+# the APIs of others, each request an operation of kitebase. See README.md.
 name: gateway
 version: 0.1.0
-description: APIs in the shape of whoever calls them, declared in YAML over the operations
+description: APIs in the shape of whoever calls them, and the APIs of others as operations
 license: MIT
 author: "Claudio Driussi"
 url: https://claudiodriussi.it

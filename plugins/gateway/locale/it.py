@@ -13,4 +13,19 @@ register_translations('it', {
     'Not done': 'Non eseguito',
     'The operation failed ({id})': "L'operazione non è riuscita ({id})",
     'The request could not be answered': 'Non è stato possibile rispondere alla richiesta',
+    'A value of the request is not valid': 'Un valore della richiesta non è valido',
+    '{service}: the key of the service is missing or not valid':
+        '{service}: la chiave del servizio manca o non è valida',
+    '{service} answered with too much data': '{service} ha risposto con troppi dati',
+    '{service} answered something that is not JSON': '{service} ha risposto con qualcosa che non è JSON',
+    '{service} has nothing for this request': '{service} non ha niente per questa richiesta',
+    '{service} has had too many requests: try again later':
+        '{service} ha ricevuto troppe richieste: riprovare più tardi',
+    '{service} does not accept the key of this application':
+        "{service} non accetta la chiave di questa applicazione",
+    '{service} did not answer within {n} seconds': '{service} non ha risposto entro {n} secondi',
+    '{service} is not reachable now': '{service} non è raggiungibile in questo momento',
+    '{service} did not accept the request ({said})': '{service} non ha accettato la richiesta ({said})',
+    '{service} answered in a form that is not the expected one':
+        '{service} ha risposto in una forma diversa da quella attesa',
 })
