@@ -443,6 +443,10 @@ website:
     origins: [https://www.example.com]         # where the exported one is served
 ```
 
+When the proxy of the site can pass a path to that server, `url: /site` is enough: the
+form is sent to the host the page is on, and there are no origins to list. The proxy
+keeps the `Host` and passes `/site/_form/` alone, as above.
+
 To try it, export, and serve the folder with `python3 -m http.server`: the page is on
 `http://localhost:8000`, to be listed among the origins as the browser shows it:
 `http://127.0.0.1:8000` is another one. What is refused is in the log of the server,

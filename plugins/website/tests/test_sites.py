@@ -95,6 +95,18 @@ def test_an_export_is_at_the_root_of_the_domain_of_its_site(app, tmp_path):
         (tmp_path / 'out/contact/index.html').read_text(encoding='utf-8')
 
 
+def test_a_form_may_be_sent_to_the_domain_of_the_site(app, tmp_path):
+    """A path in place of an address: the proxy of each domain passes it on."""
+    app.plugins.config['website']['forms'] = {'url': '/sites'}
+    with routes.choose(app, 'garage'):
+        report = export.export_site(app, tmp_path / 'out')
+    assert 'action="/sites/garage/_form/garage"' in \
+        (tmp_path / 'out/contact/index.html').read_text(encoding='utf-8')
+    assert not [w for w in report.warnings if '_form' in w or 'forms' in w]
+    sent = {'host': 'www.garage.example.org', 'origin': GARAGE}
+    assert get(app, 'garage/_form/garage', **sent).status == 200
+
+
 @pytest.mark.parametrize('name, said', [(None, 'which site'), ('nowhere', "no site 'nowhere'")])
 def test_a_command_is_told_the_names(app, name, said):
     with pytest.raises(SiteError, match=said) as e:

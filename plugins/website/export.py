@@ -34,7 +34,7 @@ from kitebase.media import sanitize_name, serve
 
 from website import feed, search
 from website.engine import PageNotFound, Site, SiteError
-from website.routes import ASSETS, LOGIN_PAGE, SCRIPTS, build_site, choose, options, visitor
+from website.routes import ASSETS, FORMS, LOGIN_PAGE, SCRIPTS, build_site, choose, options, visitor
 
 MANIFEST = '.website-export.json'
 # In place of where the API is mounted: an address no page could have written.
@@ -179,6 +179,9 @@ class Export:
     def address(self, url: str, page: str, shown: bool) -> str:
         """An address of the site as it is in the folder; any other as it was."""
         base = self.site.base
+        # Where a form is sent is no page, on the host of the site as on another
+        if self.site.forms_at and url.startswith(f'{self.site.forms_at}/{FORMS}'):
+            return url
         if url.startswith(MEDIA):
             return self.copied(url, page) or ''
         if shown and re.match(r'(https?:)?//', url):
