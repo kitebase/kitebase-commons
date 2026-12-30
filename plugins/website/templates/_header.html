@@ -17,7 +17,8 @@
     {%- elif frame.header != 'top' %} site-header-sticky sticky top-0 z-10{% endif %}
   {%- endif %}">
   <div class="flex items-center justify-between px-4 py-3 {{ 'lg:h-full lg:flex-col lg:items-stretch lg:justify-start lg:gap-6 lg:py-8' if side else 'mx-auto max-w-wide ' ~ look.header_align }}">
-    <a href="{{ url(home) }}" class="role-heading{{ ' lg:px-3 lg:text-xl' if side else ' lg:text-2xl' if frame.header_align == 'center' }}">{{ site.get('title', '') }}</a>
+    <a href="{{ url(home) }}" class="role-heading{{ ' lg:px-3 lg:text-xl' if side else ' lg:text-2xl' if frame.header_align == 'center' }}{{ ' flex items-center gap-3' if site.get('logo') }}">
+      {%- if site.get('logo') %}<img src="{{ url(site.logo) }}" alt="" class="max-h-9 w-auto">{% endif %}{{ site.get('title', '') }}</a>
     <button type="button" popovertarget="site-menu" aria-label="{{ _('Menu') }}" class="-mr-2 rounded-soft p-2 hover:bg-current/10 lg:hidden">{{ icon('menu', 'size-6') }}</button>
     <nav id="site-menu" popover aria-label="{{ _('Menu') }}" class="site-menu {{ look.nav_mobile }} {{ look.header_tone }} role-ui text-sm backdrop:bg-veil {{ 'lg:grow' if side }}{{ ' lg:bg-transparent lg:text-inherit' if over }}">
       <div class="flex items-center justify-between px-4 py-3 lg:hidden">

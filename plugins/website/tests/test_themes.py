@@ -168,6 +168,12 @@ def test_a_theme_chooses_the_frame_and_a_wrong_choice_is_named(load):
     assert 'frame.nav:' in said and 'frame.logo:' in said and 'frame.footer:' in said
 
 
+def test_a_site_with_a_logo_shows_it_beside_its_title(framed):
+    html = framed({}, [], logo='/_assets/mark.svg')
+    assert re.search(r'<img src="[^"]*_assets/mark\.svg" alt=""[^>]*>Library</a>', html)
+    assert '<img' not in framed({}, [])
+
+
 def test_the_header_lies_on_the_hero_only_when_the_page_opens_with_its_image(framed):
     hero = {'type': 'hero', 'title': 'a', 'image': '/a.jpg'}
     assert 'absolute' in header_of(framed({'header': 'overlay'}, [hero]))

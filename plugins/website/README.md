@@ -116,6 +116,9 @@ site/
 The menu, in `site.yaml`: an item is `{label, href}` or `{label, children}`;
 `footer_links` is written the same way.
 
+`logo: /_assets/logo.svg` is a picture beside the title in the header, at its own size up to
+36 pixels tall: it has to read on the header's own fill (`header_tone`).
+
 `icon: /_assets/favicon.svg` is the picture in the tab of the browser, an SVG or a PNG of
 yours; without it there is the one of kitebase.
 
