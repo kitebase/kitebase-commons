@@ -363,6 +363,51 @@ the others still say what the page is about. The site of devtest has a `Library`
 The export says what it would be good to write: the pages without a `description:` or without
 a main heading (`# ...` in a text, or a `hero`), and those with the same title.
 
+### Reading the texts again
+
+A page has three questions to answer, and each has who answers it. *Did I say what I meant to?*
+is what this command looks at. *Did I say it well?* is for a reader, a person or an AI. *Does
+anybody look for it?* only a search engine knows (Google Search Console).
+
+```bash
+uv run kitebase run website-review                 # --site bakery, where there are many
+```
+
+It draws the site as the export does and writes nothing; the export says only how many pieces
+of advice there are, and is never stopped by one. The page says what it is about, in the words
+somebody would type to find it:
+
+```yaml
+title: Paper by weight and size
+keyphrase: writing paper
+```
+
+`keyphrase:` is for this command only and is not in the page the public reads. Its words have
+to be together, in any order, in the title, the description, the main heading and the first
+paragraph. A plural is found, a synonym is not, and words of one or two letters are not asked
+for. Two or three words are enough, others for each page. Where they would sound forced, leave
+the text as it is.
+
+The rest are limits, for the site in `site.yaml` and for a page over them:
+
+```yaml
+review:
+  sentence: 25        # words in a sentence, 30 by default
+  paragraph: false    # not looked at
+```
+
+| | Says when | By default |
+|---|---|---|
+| `title`, `description` | a search would cut them, in characters | 65, 160 |
+| `sentence`, `paragraph` | they are longer, in words | 30, 120 |
+| `section` | there are more words with no heading between them | 300 |
+| `words` | the page has fewer | off; 100 with `true` |
+| `images` | a picture has no alternative text | on |
+| `keyphrase` | the key phrase is missing somewhere | on |
+
+`review: false` on a page leaves it alone, as a list of versions wants. The pages kept out of
+the search engines are not read.
+
 There is no score to reach. A page that answers a question somebody has, with a title that
 says which, does more than any of this.
 

@@ -34,6 +34,7 @@ from kitebase.media import sanitize_name, serve
 
 from website import feed, search
 from website.engine import PageNotFound, Site, SiteError
+from website.review import Advice, review, told
 from website.routes import ASSETS, FORMS, LOGIN_PAGE, SCRIPTS, build_site, choose, options, visitor
 
 MANIFEST = '.website-export.json'
@@ -58,13 +59,17 @@ class Report:
     unchanged: int = 0
     left_out: List[str] = field(default_factory=list)       # pages the visitor may not see
     warnings: List[str] = field(default_factory=list)
+    advice: List[Advice] = field(default_factory=list)      # what website-review says
 
     def __str__(self) -> str:
         lines = [f"{self.pages} pages; {len(self.written)} files written, "
                  f"{self.unchanged} unchanged, {len(self.removed)} removed"]
         if self.left_out:
             lines.append(f"left out, not for the visitor: {', '.join(self.left_out)}")
-        return '\n'.join(lines + [f"warning: {w}" for w in self.warnings])
+        lines += [f"warning: {w}" for w in self.warnings]
+        if self.advice:
+            lines.append(f"{len(self.advice)} pieces of advice on the texts: website-review says them")
+        return '\n'.join(lines)
 
 
 class Export:
@@ -135,6 +140,7 @@ class Export:
             return None
         if self.site.indexed and not turn and name != '404':
             self.indexed[name] = html
+            self.report.advice += review(name, html, self.site.review, self.site.keyphrase)
         self.seen[key] = path = self.path_of(key)
         self.report.pages += 1
         self.add(path, self.relinked(html, name or 'index').encode('utf-8'))
@@ -305,19 +311,34 @@ def export_site(app: Any, out: Any, base: Optional[str] = None) -> Report:
     application is open, with its database; a page that cannot be built stops the
     export before anything is written."""
     out = Path(out)
-    path, address = published(options(app)['url'], base)
-    site = build_site(app, path, MEDIA, static=True, address=address)
+    site = static_site(app, base)
     if out.resolve().is_relative_to(site.root.resolve()):
         raise SiteError(f"{out} is inside the folder of the site itself")
     written_before(out)
+    export = drawn(app, site)
+    export.write(out)
+    return export.report
+
+
+def review_site(app: Any) -> Report:
+    """Draw the site as an export does and write nothing: its report, with the advice."""
+    return drawn(app, static_site(app)).report
+
+
+def static_site(app: Any, base: Optional[str] = None) -> Site:
+    path, address = published(options(app)['url'], base)
+    return build_site(app, path, MEDIA, static=True, address=address)
+
+
+def drawn(app: Any, site: Site) -> Export:
+    """The export of a site, all in memory."""
     if app.media._key is None:
         # No server signed anything here: what this key signs is read back below.
         app.media.set_signing_key(secrets.token_hex(32))
     export = Export(app, site)
     with kitebase.context.use(visitor()):
         export.run()
-    export.write(out)
-    return export.report
+    return export
 
 
 def _arguments(parser: Any) -> None:
@@ -335,3 +356,21 @@ def website_export(app: Any, args: Any) -> Report:
             return export_site(app, args.folder, args.base)
     except SiteError as e:
         raise SystemExit(f'Nothing exported: {e}') from e
+
+
+def _review_arguments(parser: Any) -> None:
+    parser.add_argument('--site', help='where there are many sites, the name of the one to read')
+
+
+@command('website-review', arguments=_review_arguments, database=True)
+def website_review(app: Any, args: Any) -> str:
+    """Say what to look at again in the texts of the site, and write nothing."""
+    try:
+        with choose(app, args.site):
+            report = review_site(app)
+    except SiteError as e:
+        raise SystemExit(f'Nothing reviewed: {e}') from e
+    lines = [f'warning: {w}' for w in report.warnings]
+    if report.advice:
+        lines.append(told(sorted(report.advice, key=lambda a: a.page)))
+    return '\n'.join(lines) or f'{report.pages} pages, nothing to say'

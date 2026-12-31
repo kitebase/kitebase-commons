@@ -117,7 +117,7 @@ Fetch = Callable[[Dict[str, Any], int, Optional[int]], Optional[Tuple[List[Dict[
 # What any widget may carry besides its schema: the engine reads them.
 ENGINE_KEYS = {'type', 'id', 'access'}
 PAGE_KEYS = {'title', 'description', 'theme', 'lang', 'frame', 'access', 'record', 'content',
-             'aside', 'image', 'feed', 'search', 'schema_org'}
+             'aside', 'image', 'feed', 'search', 'schema_org', 'keyphrase', 'review'}
 NAME = re.compile(r'^[a-z0-9][a-z0-9_-]*$')
 # A page that answers every name of its folder: pages/books/[id].yaml.
 PARAMETER = re.compile(r'^\[([a-z_][a-z0-9_]*)\]$')
@@ -735,6 +735,8 @@ class Site:
         self.ask = ask              # ask(endpoint, params): its data, None if refused
         self._name = ''
         self.indexed = True         # whether the page drawn last is for the search engines
+        self.review: Tuple[Any, ...] = ()       # its `review:`, after the site's (review.py)
+        self.keyphrase: Any = None
         self._turns: Dict[str, int] = {}
         self._lang = 'en'
         self._words: Dict[str, Any] = {}
@@ -1114,6 +1116,7 @@ class Site:
         choices = {n: chosen.get(n, prop.default) for n, prop in FRAME.items()}
         # What depends on who is looking is not for who looks for everybody
         self.indexed = page.get('search') is not False and page.get('access') in (None, '$anonymous')
+        self.review, self.keyphrase = (site.get('review'), page.get('review')), page.get('keyphrase')
         from website.search import facts
         about = [page['schema_org']] if page.get('schema_org') else []
         if self.at_home():                                     # the site speaks of itself at home

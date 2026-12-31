@@ -81,8 +81,9 @@ def site(tmp_path, monkeypatch):
         (root / 'assets/site.css').write_text('body {}', encoding='utf-8')
         (root / 'site.yaml').write_text(yaml.safe_dump(config), encoding='utf-8')
 
-    return SimpleNamespace(root=root, out=out, rows=rows, make=make, said=said,
-                           run=lambda base=None: export.export_site(SimpleNamespace(media=media), out, base))
+    app = SimpleNamespace(media=media)
+    return SimpleNamespace(root=root, out=out, rows=rows, make=make, said=said, app=app,
+                           run=lambda base=None: export.export_site(app, out, base))
 
 
 def files(out):
@@ -253,3 +254,16 @@ def test_the_picture_of_the_facts_is_a_file_too(site):
     html = (site.out / 'books/1/index.html').read_text(encoding='utf-8')
     found = re.search(r'"image": "https://example.com/library/(_media/[^"]+)"', html)
     assert (site.out / found.group(1)).read_bytes() == b'a picture'
+
+
+def test_the_advice_on_the_texts_is_counted_and_nothing_is_written_to_say_it(site):
+    book = {**PAGES['books/[id]'], 'keyphrase': '{record.title} novel'}
+    site.make({**PAGES, 'books/[id]': book, 'about': {**PAGES['about'], 'review': False},
+               'hidden': {'search': False, 'content': []}})
+    report = export.review_site(site.app)
+    assert not site.out.exists()
+    assert {a.page for a in report.advice if a.rule == 'keyphrase'} == {f'books/{i}' for i in range(1, 6)}
+    assert any(a.text.startswith("'Book 3 novel' is not in the ") for a in report.advice)
+    assert not any(a.page in ('about', 'hidden') for a in report.advice)
+    said = str(site.run())
+    assert f'{len(report.advice)} pieces of advice' in said and 'novel' not in said
