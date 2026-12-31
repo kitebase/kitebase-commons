@@ -8,12 +8,19 @@ properties:
   - {name: columns, type: number, default: 3, description: Columns where there is room; two where it is narrow}
   - name: ratio
     type: select
-    description: The proportion of the thumbnails, cropped to fill it
+    description: The proportion of the thumbnails
     default: square
     options:
       square: aspect-square
       wide: aspect-video
       portrait: aspect-[3/4]
+  - name: fit
+    type: select
+    description: "How an image of another proportion sits in its thumbnail: cropped to fill it, or whole, as a screenshot wants"
+    default: cover
+    options:
+      cover: object-cover
+      contain: object-contain bg-surface p-2
   - {use: gap, default: tight}
   - {use: radius}
   - name: images

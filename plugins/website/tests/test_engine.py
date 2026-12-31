@@ -27,6 +27,7 @@ says so when the site reads no data.
     (cd server && uv run pytest -q ../commons/plugins/website/tests)
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -597,6 +598,14 @@ def a_gallery(**extra):
     return {'type': 'gallery', 'images': {
         'from': {'endpoint': 'dms_documents', 'params': {'tag': 'Site/Gallery'}},
         'item': {'src': '{url}', 'thumb': '{thumb}', 'alt': '{title}'}, **extra}}
+
+
+def test_a_gallery_crops_its_thumbnails_unless_told_to_show_them_whole(site):
+    images = [{'src': '/a.png'}]
+    drawn = lambda **extra: re.search(r'<img src="[^"]*a\.png".*?>', site({'pages/index.yaml': {
+        'content': [{'type': 'gallery', 'images': images, **extra}]}}).render(''), re.S).group()
+    assert 'object-cover' in drawn()
+    assert 'object-contain' in drawn(fit='contain') and 'object-cover' not in drawn(fit='contain')
 
 
 def test_a_gallery_shows_the_images_of_its_source(site):

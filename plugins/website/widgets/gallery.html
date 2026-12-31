@@ -4,7 +4,7 @@
     <li>
       <a href="{{ image.src }}" data-caption="{{ image.caption or '' }}" class="block overflow-hidden {{ v.radius }}">
         <img src="{{ image.thumb or image.src }}" alt="{{ image.alt or '' }}" loading="lazy" decoding="async"
-          class="w-full object-cover transition hover:scale-105 {{ v.ratio }}">
+          class="w-full transition hover:scale-105 {{ v.fit }} {{ v.ratio }}">
       </a>
     </li>
     {% endfor %}
