@@ -70,8 +70,12 @@ def _token() -> str:
 
 
 def _where(table, roots: Iterable[Root]):
-    return or_(*[and_(table.c.model == model, table.c.record_id == key)
-                 for model, key in roots])
+    """One condition per model: SQLite refuses an OR of a thousand terms."""
+    keys: Dict[str, List[str]] = {}
+    for model, key in roots:
+        keys.setdefault(model, []).append(key)
+    return or_(*[and_(table.c.model == model, table.c.record_id.in_(found))
+                 for model, found in keys.items()])
 
 
 # ── Opening and saving a document ─────────────────────────────────────────────

@@ -150,6 +150,16 @@ def test_a_loan_is_not_part_of_the_book(app):
     assert marker(app) == tree['$version']
 
 
+def test_a_write_may_touch_more_documents_than_an_or_can_hold(app):
+    """SQLite refuses an expression a thousand terms deep: an import writes more."""
+    from concurrency.markers import touched
+    tree = open_book()
+    with app.get_session() as s:
+        touched(s, [(model, key) for model in ('Author', 'Book') for key in range(1, 1501)])
+        s.commit()
+    assert marker(app) != tree['$version']
+
+
 def test_a_bulk_write_names_what_it_touched(app):
     from concurrency.markers import touched   # importable once the plugin is loaded
     tree = open_book()
