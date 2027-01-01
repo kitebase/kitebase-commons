@@ -2,6 +2,7 @@
 # of the visitor (plugins/demo_site/acl.yaml), not here.
 title: Products
 description: Paper, pens and binding, the things we keep on the shelf.
+keyphrase: paper, pens and binding
 
 content:
   - type: section

@@ -62,6 +62,7 @@ def test_a_page_with_little_text_is_said_only_when_asked():
 def test_pictures_without_an_alternative_text():
     said = rules('<img src="/a/b.png?w=3" alt=""><img src="c.png"><img src="d.png" alt="A rake"><img alt="">')
     assert said == {'images': 'no alternative text: b.png, c.png'}
+    assert rules('<img src="https://example.org/480/720">')['images'].endswith(': https://example.org/480/720')
 
 
 def test_the_limits_of_the_site_and_of_the_page_over_them():

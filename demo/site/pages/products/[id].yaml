@@ -2,6 +2,7 @@
 # not published answers as one that does not exist.
 title: "{record.name}"
 description: "{record.name}, {record.category}, sold by: {record.unit}."
+keyphrase: "{record.name}"
 image: "{record.photo}"
 schema_org:
   type: Product

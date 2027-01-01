@@ -110,7 +110,9 @@ class _Reader(HTMLParser):
         elif tag == 'img':
             # With no address it is a frame a script fills
             if said.get('src') and not (said.get('alt') or '').strip():
-                self.text.images.append(str(said['src']).split('?')[0].rsplit('/', 1)[-1])
+                # Of another site the last part may say nothing (.../480/720)
+                address = str(said['src']).split('?')[0]
+                self.text.images.append(address if '://' in address else address.rsplit('/', 1)[-1])
         elif tag == 'br':
             self.said.append(' ')
         elif tag in BLOCKS:
