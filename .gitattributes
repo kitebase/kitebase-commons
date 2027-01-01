@@ -1,2 +1,5 @@
+# LF on every system, whatever the git of the machine is set to
+* text=auto eol=lf
+
 # AndRep templates are JSON
 *.arjson linguist-language=JSON
