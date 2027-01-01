@@ -20,6 +20,7 @@ import importlib.util
 import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -227,6 +228,20 @@ def test_a_widget_of_the_site_draws_its_endpoint(app):
     html = get(app, 'figures').body
     assert '<dt>shelves</dt><dd>4</dd>' in html and '<dt>asked</dt><dd>5</dd>' in html
     assert f'@source "{app.plugins.app_root / "site" / "widgets"}";' in css_input(app)
+
+
+def test_the_tailwind_of_the_client_is_the_one_this_system_runs(tmp_path, monkeypatch):
+    """npm writes a shell script and a .cmd side by side: Windows runs the second."""
+    from website import css
+    monkeypatch.delenv('KITEBASE_TAILWIND', raising=False)
+    monkeypatch.setattr(css.shutil, 'which', lambda name: None)
+    programs = tmp_path / 'client' / 'node_modules' / '.bin'
+    programs.mkdir(parents=True)
+    for name in ('tailwindcss', 'tailwindcss.cmd'):
+        (programs / name).write_text('', encoding='utf-8')
+    bench = SimpleNamespace(plugins=SimpleNamespace(app_root=tmp_path / 'apps' / 'shop'))
+    wanted = 'tailwindcss.cmd' if os.name == 'nt' else 'tailwindcss'
+    assert css.find_tailwind(bench) == programs / wanted
 
 
 def test_an_endpoint_not_granted_shows_the_empty_text(app):

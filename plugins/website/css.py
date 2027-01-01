@@ -35,8 +35,10 @@ def find_tailwind(app: Any) -> Path:
     # Beside the application, or beside the kitebase it runs on: a workstation has
     # the client next to both, or to the second only.
     library = Path(kitebase.__file__).resolve().parent
+    # npm writes the program twice: Windows runs the .cmd, not the shell script.
+    program = 'tailwindcss.cmd' if os.name == 'nt' else 'tailwindcss'
     for parent in [app.plugins.app_root, *app.plugins.app_root.parents, *library.parents]:
-        candidate = parent / 'client' / 'node_modules' / '.bin' / 'tailwindcss'
+        candidate = parent / 'client' / 'node_modules' / '.bin' / program
         if candidate.exists():
             return candidate
     raise RuntimeError(
@@ -72,7 +74,7 @@ def build_css(app: Any, tailwind: Optional[Path] = None) -> Path:
     # `tailwindcss` from there, wherever the application is.
     cwd = tailwind.parent.parent.parent if 'node_modules' in tailwind.parts else None
     subprocess.run([str(tailwind), '-i', '-', '-o', str(out), '--minify'],
-                   input=css_input(app), text=True, cwd=cwd, check=True)
+                   input=css_input(app), encoding='utf-8', cwd=cwd, check=True)
     return out
 
 
