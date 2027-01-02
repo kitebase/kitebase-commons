@@ -1,0 +1,5 @@
+# What every slide carries. A presentation may change a word of it: `with: {footer: ...}`.
+type: deck
+title: true
+logo: /_assets/kitebase.svg
+footer: kitebase.org

@@ -46,6 +46,7 @@ plugins/            the shared root: one directory per subject, each a plugin
   blog/               posts written as notes of the documents
   gateway/            APIs in the shape of whoever calls, and the services we call
   website/            pages with the application's data, for the people it serves
+  webslides/          presentations written as pages of the site
   office/             users, printing, mail and the tables browser, together
 demo/               reference app: the office plugins together
 documents/          the document archive (dms) on its own

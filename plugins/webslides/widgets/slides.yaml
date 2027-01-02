@@ -1,0 +1,21 @@
+name: Slides in Markdown
+category: slides
+description: >-
+  Several slides in one text, divided by a line `---`. A line `Detail:` at the top of one
+  makes it a further look at the slide before, and what follows a line `Note:` is the
+  speaker's and never in the page.
+endpoint: webslides_split
+properties:
+  - {name: text, type: markdown, required: true, description: The slides}
+  - {use: tone, default: none}
+example:
+  type: slides
+  text: |
+    ## One slide
+    - with its points
+
+    Note: what to say about it
+
+    ---
+
+    ## And the next

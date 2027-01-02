@@ -1,0 +1,11 @@
+name: Deck
+category: slides
+description: >-
+  What every slide of a presentation carries, in its margins: written once, at the top of
+  the page. A cover and a slide with `full` go without.
+properties:
+  - {name: title, type: boolean, default: false, description: "The title of each slide goes up in the header, and leaves its room to the content"}
+  - {name: header, type: text, description: "A text at the top, on the right when the title is there"}
+  - {name: logo, type: image, description: At the top right}
+  - {name: footer, type: text}
+  - {name: number, type: boolean, default: true, description: "The number of the slide, at the bottom right"}

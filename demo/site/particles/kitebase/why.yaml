@@ -1,0 +1,30 @@
+- type: slides
+  text: |
+    ## The same field, five times
+
+    - in the table
+    - in the model
+    - in the endpoint
+    - in the form
+    - in the list
+
+    Then the customer asks for one more.
+
+    Note: The time goes in keeping the five in step, not in what the customer asked for.
+
+    ---
+
+    ## Said once
+
+    ```yaml
+    tables:
+      Customer:
+        columns:
+          - { name: id, type: ID }
+          - { name: name, type: Description }
+          - { name: credit_limit, type: Money }
+    ```
+
+    The table, the API, the list and the form follow.
+
+    Note: Add a column here, and show it in the list.

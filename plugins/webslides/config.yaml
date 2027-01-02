@@ -1,0 +1,11 @@
+# A presentation is a page of the site drawn full screen, one slide at a time: the same
+# widgets and themes, no other program. `webslides-pdf` prints it.
+#
+# See README.md.
+name: webslides
+version: 0.1.0
+description: Presentations written as pages of the site, one slide at a time
+license: MIT
+author: "Claudio Driussi"
+url: https://claudiodriussi.it
+depends_on: [website]

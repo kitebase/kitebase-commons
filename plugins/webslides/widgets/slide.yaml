@@ -1,0 +1,27 @@
+name: Slide
+category: slides
+description: >-
+  One slide of a page with `frame: slides`: a title, a text and a grid whose cells fill
+  the height that is left.
+properties:
+  - {name: title, type: text}
+  - {name: text, type: markdown, description: "The text; one that opens with a # title stands in the middle"}
+  - {name: columns, type: number, default: 2, description: "Columns of the grid; a cell alone has it all"}
+  - name: items
+    type: list
+    description: The cells of the grid, as in a bento
+    of:
+      - {name: span, type: number, default: 1, description: Columns the cell spans}
+      - {name: rows, type: number, default: 1, description: Rows the cell spans}
+      - {name: content, type: widgets, description: "The widgets in the cell; an image alone fills it, whole, or cropped when it has a ratio"}
+  - {use: tone, default: none}
+  - {name: image, type: image, description: "A picture behind the slide, veiled"}
+  - {name: full, type: boolean, default: false, description: "The grid to the edges of the screen, with no margins, header or footer"}
+  - {name: detail, type: boolean, default: false, description: "A further look at the slide before it, reached going down and skipped going on"}
+  - {name: notes, type: markdown, description: What the speaker reads; never in the page}
+example:
+  type: slide
+  title: Two things side by side
+  items:
+    - content: [{type: richtext, text: "- a list\n- of points"}]
+    - content: [{type: card, icon: zap, title: A widget, text: Any of them., tone: primary}]

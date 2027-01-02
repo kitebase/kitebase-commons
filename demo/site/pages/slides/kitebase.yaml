@@ -1,0 +1,17 @@
+# A presentation (webslides), a chapter to a particle. On paper:
+#   uv run kitebase run webslides-pdf slides/kitebase
+title: Kitebase in 10 minutes
+description: What kitebase is, how an application is made with it, and what is already there.
+frame: slides
+theme: kite
+content:
+  - {include: deck, with: {header: Kitebase in 10 minutes}}
+  - type: slide
+    tone: primary
+    text: |
+      # Kitebase in 10 minutes
+      Management applications, declared once
+    notes: Who has written a management application here? And how many times the same field?
+  - include: kitebase/why
+  - include: kitebase/how
+  - include: kitebase/what

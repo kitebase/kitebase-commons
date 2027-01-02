@@ -1,0 +1,29 @@
+- type: slide
+  title: Made of plugins
+  columns: 3
+  items:
+    - content: [{type: card, icon: puzzle, title: A plugin adds, text: "A column in the table of another, without touching its files."}]
+    - content: [{type: card, icon: layers, title: They merge, text: "The application is what comes out of all of them together."}]
+    - content: [{type: card, icon: search, title: It stays readable, text: "The inspector says who wrote a column, and where."}]
+- type: slides
+  text: |
+    Detail:
+    ## A column more, from another plugin
+
+    ```yaml
+    # demo_site/model.yaml
+    tables:
+      Product:
+        columns:
+          - { name: photo, type: Image, root: products }
+          - { name: published, type: Boolean, default: false }
+    ```
+
+    `Product` belongs to the plugin `products`, which knows nothing of the site.
+
+    Note: This is the demo itself, the photos in the shop are in this column.
+- type: slide
+  detail: true
+  title: Who wrote it, and where
+  items:
+    - {content: [{type: image, src: /_assets/inspector.png, alt: A column of the partners in the inspector}]}

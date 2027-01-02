@@ -35,3 +35,4 @@ footer_links:
   - label: This demo
     children:
       - {label: Try the admin, href: /admin/}
+      - {label: Kitebase in 10 minutes, href: /slides/kitebase}

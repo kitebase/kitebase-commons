@@ -1,0 +1,26 @@
+- type: slide
+  title: What is already there
+  columns: 5
+  items:
+    - span: 2
+      content:
+        - type: richtext
+          text: |
+            - partners and products
+            - CRM, projects, activities
+            - a document archive
+            - printing and mail
+            - roles and permissions
+            - a site over the same data
+    - {span: 3, content: [{type: image, src: /_assets/partners.png, alt: The list of the partners with the activities of one}]}
+  notes: The list belongs to one plugin, the columns beside it to others.
+- type: slide
+  full: true
+  detail: true
+  items:
+    - content: [{type: image, src: /_assets/partners.png, ratio: wide, alt: The list of the partners}]
+- type: slides
+  tone: primary
+  text: |
+    # Try it
+    This page is one of its plugins. [The admin](/admin/) is next door.

@@ -1,0 +1,7 @@
+# The presentation is of kitebase and not of the company: the two blues of its logo.
+extends: default
+brand: "#2563eb"
+accent: "#1e40af"
+neutral: slate
+shape: soft
+depth: soft

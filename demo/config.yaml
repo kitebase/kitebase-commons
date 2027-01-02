@@ -24,7 +24,7 @@ author: "Claudio Driussi"
 plugins:
   - path: ../plugins
     include: [office, persons, partners, activities, crm, crm_requests, projects, dms_partners,
-              products, taxes_products, taxes_it, acl, website, blog, gateway,
+              products, taxes_products, taxes_it, acl, website, webslides, blog, gateway,
               partners_vies]
   - plugins
 

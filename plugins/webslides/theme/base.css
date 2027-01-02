@@ -1,0 +1,73 @@
+/* A slide is 60rem by 33.75rem, and on its page a rem is the piece of the screen that
+   makes it fit: everything in it keeps its proportions on a laptop and on a projector.
+   That is the 960 by 540 points of the office programs, 16 of them to the rem. */
+:root:has(.slides) { font-size: min(100vw / 60, 100dvh / 33.75); scroll-behavior: auto; }
+.slides { counter-reset: slide; }
+.slide { position: relative; display: flex; flex-direction: column; gap: 1.25rem; width: 60rem; height: 33.75rem; margin: 0 auto; padding: 2.75rem 3.5rem; overflow: hidden; font-size: 1.5rem; line-height: 1.4; break-after: page; break-inside: avoid; counter-increment: slide; counter-reset: detail; }
+.slide[data-detail] { counter-increment: detail; counter-reset: none; }
+.slide:last-child { break-after: auto; }
+.slide-text { font-size: 1.5rem; }
+.slide-text h1 { font-size: 3.75rem; line-height: 1.1; }
+.slide-text h2 { font-size: 2.25rem; margin: 0 0 0.6em; }
+.slide-text h3 { font-size: 1.75rem; }
+.slide-text > :first-child { margin-top: 0; }
+.slide .site-richtext li { margin: 0.35em 0; }
+.slide .site-richtext code { color: var(--color-fg); }
+.slide-text pre { font-size: 1.1rem; line-height: 1.45; padding: 1em 1.25em; background: var(--color-surface-muted); color: var(--color-fg); @apply rounded-soft; }
+.slide-text pre code { padding: 0; background: none; font-size: inherit; }
+/* A text that opens with the title of all is a cover, or opens a chapter. */
+.slide-cover { justify-content: center; text-align: center; }
+
+.slide-grid { flex: 1; min-height: 0; display: grid; gap: 1.5rem; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
+/* The widgets are made for who reads at a desk: their small texts grow in a cell. */
+.slide-cell { grid-column: span var(--span); grid-row: span var(--rows); min-height: 0; min-width: 0; --text-sm: 1.15rem; --text-lg: 1.5rem; }
+.slide-cell > .site-richtext > :first-child { margin-top: 0; }
+.slide-cell > figure:only-child { height: 100%; display: flex; flex-direction: column; }
+.slide-cell > figure:only-child img { flex: 1; min-height: 0; aspect-ratio: auto; }
+.slide-cell > figure:only-child img.h-auto { object-fit: contain; }
+
+/* The margins: the header and the footer lie in the room the slide keeps around it. */
+.slide-header, .slide-footer, .slide::after { position: absolute; font-size: 0.9rem; line-height: 1.5rem; }
+.slide-header { top: 1.35rem; left: 3.5rem; right: 3.5rem; display: flex; align-items: center; justify-content: space-between; }
+.slide-header img { height: 1.5rem; width: auto; margin-left: auto; }
+.slide-header span, .slide-footer, .slide::after { opacity: 0.65; }
+.slide-footer { bottom: 0.7rem; left: 3.5rem; right: 8rem; }
+.slide::after { bottom: 0.7rem; right: 1.25rem; }
+.slide-cover::after, .slide[data-full]::after, .slides-unnumbered .slide::after { display: none; }
+
+/* The title of each slide up in the header, be it of the widget or the first of a text. */
+.slides-titled .slide:not(.slide-cover, [data-full]) { padding-top: 4.25rem; }
+.slides-titled .slide-header { justify-content: flex-end; gap: 1rem; }
+.slides-titled .slide-header img { margin-left: 0; }
+.slides-titled .slide:not([data-full]) > h2, .slides-titled .slide:not([data-full]) > .slide-text:first-child > h2:first-child { position: absolute; top: 1rem; left: 3.5rem; max-width: 38rem; margin: 0; font-size: 1.6rem; line-height: 2.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slides-titled .slide:not([data-full]) > .slide-text:first-child > h2:first-child + * { margin-top: 0; }
+
+.slide[data-full] { padding: 0; gap: 0; }
+.slide[data-full] > :not(.slide-grid) { margin: 2rem 3.5rem; }
+.slide[data-full] .slide-grid { gap: 0; }
+.slide[data-full] .slide-cell > figure:only-child img { border-radius: 0; }
+
+/* Without the script the slides are one under the other, and so they are on paper. */
+@media screen {
+  :root[data-slides] body { height: 100dvh; overflow: hidden; display: grid; place-content: center; }
+  :root[data-slides] .slide:not([data-current]) { display: none; }
+  /* The number is in the bar, and in the slide when the bar goes. */
+  :root[data-idle] .slide::after { content: attr(data-number); }
+  :root[data-idle] .slides-bar:not(:focus-within) { opacity: 0; }
+}
+/* On a ground of its own: it lies on a slide of any colour, or on the room around it. */
+.slides-bar { position: fixed; right: 0.75rem; bottom: 0.5rem; display: flex; align-items: center; gap: 0.3em; padding: 0 0.4em; font-size: max(0.75rem, 14px); background: var(--color-surface); color: var(--color-fg); border-radius: 0.5em; opacity: 0.6; transition: opacity 0.2s; }
+.slides-bar:hover, .slides-bar:focus-within { opacity: 1; }
+.slides-bar[hidden] { display: none; }
+.slides-bar button { padding: 0.35em; cursor: pointer; }
+.slides-bar button:disabled { opacity: 0.25; cursor: default; }
+.slides-bar button[hidden] { display: none; }
+.slides-bar svg { width: 1.3em; height: 1.3em; }
+
+@media print {
+  :root:has(.slides) { font-size: calc(13.333in / 60); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  :root[data-no-details] .slide[data-detail], .slides-bar { display: none; }
+  .slide { width: 100%; }
+  .slide::after { content: counter(slide); }
+  .slide[data-detail]::after { content: counter(slide) "." counter(detail); }
+}
