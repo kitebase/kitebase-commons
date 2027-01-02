@@ -23,7 +23,6 @@ types:
       - name: updated_by_id
         label: "Updated by"
         default: $user_id
-        onupdate: $user_id
         editable: false
         deferred: True
         query_rank: more

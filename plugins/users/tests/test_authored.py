@@ -75,3 +75,28 @@ def test_an_import_says_who_wrote_what_it_brings(app):
         s.add(page)
         s.commit()
         assert (page.created_by_id, page.updated_by_id) == (2, 1)
+
+
+def test_a_change_of_the_system_has_no_author_unless_it_says_one(app):
+    key = create(app, ANN)
+    kitebase.context.replace({})
+    for told, last in (({}, None), ({'updated_by_id': 2}, 2)):
+        with app.get_session() as s:
+            page = s.get(app.models['Page'], key)
+            page.title = f'By {last}'
+            for name, value in told.items():
+                setattr(page, name, value)
+            s.commit()
+        assert authors(app, key) == (1, last)
+
+
+def test_an_operation_may_write_a_row_and_leave_its_author(app):
+    from users.model import authors_stay
+    key = create(app, ANN)
+    kitebase.context.replace(BOB)
+    with app.get_session() as s:
+        with authors_stay(s):
+            s.get(app.models['Page'], key).title = 'Numbered'
+            s.flush()
+        s.commit()
+    assert authors(app, key) == (1, 1)
