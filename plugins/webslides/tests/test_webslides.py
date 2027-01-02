@@ -2,7 +2,8 @@
 Presentations as pages of the site.
 
 What has to hold: a text is divided at its `---`, never inside a block of code; what follows
-`Note:` and the `notes:` of a slide are never in the page; `Detail:` marks a further look;
+`Note:` and the `notes:` of a slide are in the page only for the frames of the panel, and only
+where there is one; `Detail:` marks a further look;
 a chapter is a particle spliced in its place, and a `disabled` slide is not there; the frame
 has nothing of the site's; the margins a `deck` declares are on every slide but the covers and
 the ones in `full`, and the chosen words are escaped; each example draws. The printing, where there is a browser, gives
@@ -13,6 +14,7 @@ a page to each slide, without the details when they are not wanted.
 import io
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -23,20 +25,28 @@ sys.path.insert(0, str(PLUGIN.parent))
 
 from website.engine import Site, SiteError, load_widgets                 # noqa: E402
 
-from webslides import pdf                                                # noqa: E402
+from webslides import pdf, speaker                                       # noqa: E402
 from webslides.deck import split, webslides_split                        # noqa: E402
 
 WIDGETS = load_widgets([('website', WEBSITE / 'widgets'), ('webslides', PLUGIN / 'widgets')])
 
 
+PANEL = {'on': False}
+
+
 def ask(endpoint, params):
-    assert endpoint == 'webslides_split'
-    return webslides_split(params)
+    return {'webslides_split': webslides_split, 'webslides_speaker': lambda _: PANEL['on'],
+            'webslides_decks': lambda _: [{'title': 'A talk', 'href': '/talk'}] if PANEL['on'] else None}[endpoint](params)
+
+
+@pytest.fixture
+def panel(monkeypatch):
+    monkeypatch.setitem(PANEL, 'on', True)
 
 
 @pytest.fixture
 def draw(tmp_path):
-    def make(content, particles=None) -> str:
+    def make(content, particles=None, params=None, static=False) -> str:
         files = {'pages/index': {'title': 'A talk', 'frame': 'slides', 'content': content},
                  **{f'particles/{name}': data for name, data in (particles or {}).items()}}
         for name, data in files.items():
@@ -44,7 +54,7 @@ def draw(tmp_path):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(yaml.safe_dump(data), encoding='utf-8')
         return Site(tmp_path, WIDGETS, [PLUGIN / 'templates', WEBSITE / 'templates'], '',
-                    [WEBSITE / 'icons'], ask=ask).render('')
+                    [WEBSITE / 'icons'], ask=ask, static=static).render('', params)
     return make
 
 
@@ -70,10 +80,45 @@ def test_in_a_block_of_code_nothing_divides(fence):
     assert split(text + '\nNote: mine') == [{'text': text, 'notes': 'mine', 'detail': False}]
 
 
-def test_the_notes_are_never_in_the_page(draw):
-    html = draw([{'type': 'slide', 'title': 'One', 'notes': 'SECRET'},
-                 {'type': 'slides', 'text': '- two\nNote: SECRET\n\n---\n\nthree'}])
+NOTED = [{'type': 'slide', 'title': 'One', 'notes': 'SECRET'},
+         {'type': 'slides', 'text': '- two\nNote: SECRET\n\n---\n\nthree'}]
+
+
+def test_the_notes_are_not_in_the_page(draw):
+    html = draw(NOTED)
     assert 'SECRET' not in html and html.count('<section class="slide') == 3
+    assert 'SECRET' not in draw(NOTED, params={'speaker': '1'})
+
+
+def test_the_frames_of_the_panel_have_the_notes(draw, panel):
+    assert draw(NOTED, params={'speaker': '1'}).count('<template class="slide-notes"><p>SECRET') == 2
+    assert 'SECRET' not in draw(NOTED)
+
+
+def test_the_panel_is_only_where_it_is_said(draw, monkeypatch):
+    content = {'type': 'slides-panel'}
+    assert '<slides-panel' not in draw(content)
+    monkeypatch.setitem(PANEL, 'on', True)
+    assert '<slides-panel' in draw(content) and '<option value="/talk">A talk' in draw(content)
+    assert '<slides-panel' not in draw(content, static=True)
+
+
+@pytest.mark.parametrize('config, on', [({}, False), ({'webslides': None}, False), ({'webslides': {'panel': 'no'}}, False),
+                                        ({'webslides': {'panel': True}}, True)])
+def test_the_panel_is_off_unless_true(config, on):
+    assert speaker.panel_on(SimpleNamespace(plugins=SimpleNamespace(config=config))) is on
+
+
+def test_the_panel_offers_the_presentations(tmp_path):
+    pages = {'b': {'title': 'Second', 'frame': 'slides'}, 'a/one': {'title': 'First', 'frame': 'slides'},
+             'about': {'title': 'No slides'}, 'mine': {'frame': 'slides', 'access': 'Loan.read'}}
+    for name, data in pages.items():
+        path = tmp_path / 'pages' / f'{name}.yaml'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(yaml.safe_dump(data), encoding='utf-8')
+    (tmp_path / 'pages/broken.yaml').write_text('title: [', encoding='utf-8')
+    site = Site(tmp_path, WIDGETS, [WEBSITE / 'templates'], '/site', allowed=lambda access: False)
+    assert speaker.decks(site) == [{'title': 'First', 'href': '/site/a/one'}, {'title': 'Second', 'href': '/site/b'}]
 
 
 def test_a_chapter_is_a_particle_and_a_disabled_slide_is_not_there(draw):

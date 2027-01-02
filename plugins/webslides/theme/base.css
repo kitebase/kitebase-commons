@@ -71,3 +71,33 @@
   .slide::after { content: counter(slide); }
   .slide[data-detail]::after { content: counter(slide) "." counter(detail); }
 }
+
+/* A frame of the speaker's panel: the slide alone. */
+:root[data-speaker] .slides-bar { display: none; }
+
+/* The speaker's panel: what is shown and the notes on one side, what comes on the other. */
+slides-panel { display: flex; flex-direction: column; gap: 1rem; height: 100dvh; padding: 1rem; }
+.panel-top { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.panel-top select { padding: 0.5rem; border: 1px solid var(--color-border); background: var(--color-surface); @apply rounded-control; }
+.panel-start { padding: 0.5rem 1rem; cursor: pointer; }
+.panel-state { color: var(--color-muted); }
+.panel-state[data-live] { color: var(--color-link); font-weight: 700; }
+.panel-time { margin-left: auto; cursor: pointer; }
+.panel-time, .panel-clock { font-size: 1.75rem; font-variant-numeric: tabular-nums; }
+.panel-clock { color: var(--color-muted); }
+.panel-views { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; }
+.panel-views > div { display: flex; flex-direction: column; gap: 0.75rem; min-height: 0; }
+.panel-views iframe { aspect-ratio: 16 / 9; width: 100%; max-height: 55dvh; border: 1px solid var(--color-border); pointer-events: none; }
+.panel-next[data-end] { visibility: hidden; }
+.panel-bar { display: flex; justify-content: center; align-items: center; gap: 0.5rem; }
+.panel-bar button { padding: 0.5rem 1rem; border: 1px solid var(--color-border); cursor: pointer; @apply rounded-control; }
+.panel-bar button:disabled { opacity: 0.3; cursor: default; }
+.panel-bar svg { width: 1.5rem; height: 1.5rem; }
+.panel-bar output { min-width: 5rem; text-align: center; }
+.panel-notes { flex: 1; overflow-y: auto; font-size: 1.35rem; line-height: 1.5; }
+.panel-list { flex: 1; overflow-y: auto; }
+.panel-list li { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.5rem; @apply rounded-soft; }
+.panel-list li[data-detail] { padding-left: 2rem; }
+.panel-list li[data-current] { background: var(--color-surface-muted); font-weight: 700; }
+.panel-list li:has(input:not(:checked)) button { opacity: 0.45; text-decoration: line-through; }
+.panel-list button { flex: 1; padding: 0.35rem 0; text-align: left; cursor: pointer; }

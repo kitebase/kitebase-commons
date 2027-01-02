@@ -1,0 +1,35 @@
+{% if d is none %}
+<p class="p-8">{{ _('The panel is off. In config.yaml:') }} <code>webslides: {panel: true}</code></p>
+{% elif not d %}
+<p class="p-8">{{ _('There are no presentations yet: a page with') }} <code>frame: slides</code></p>
+{% else %}
+<slides-panel class="role-ui">
+  <div class="panel-top">
+    <select aria-label="{{ _('Presentation') }}">
+      {% for deck in d %}<option value="{{ deck.href }}">{{ deck.title }}</option>
+      {% endfor %}
+    </select>
+    <button type="button" data-do="start" class="panel-start rounded-control bg-primary text-on-primary">{{ _('Show on the screen') }}</button>
+    <span class="panel-state" data-on="{{ _('On the screen') }}" data-off="{{ _('Only here') }}"></span>
+    <button type="button" data-do="reset" class="panel-time" title="{{ _('Start the time again') }}">0:00</button>
+    <span class="panel-clock"></span>
+  </div>
+  <div class="panel-views">
+    <div>
+      <iframe class="panel-current" title="{{ _('The slide that is shown') }}" tabindex="-1"></iframe>
+      <div class="panel-bar">
+        <button type="button" data-go="left" aria-label="{{ _('Previous') }}">{{ icon('chevron-left') }}</button>
+        <output></output>
+        <button type="button" data-go="right" aria-label="{{ _('Next') }}">{{ icon('chevron-right') }}</button>
+        <button type="button" data-go="down" aria-label="{{ _('Learn more') }}">{{ icon('chevron-down') }}</button>
+        <button type="button" data-go="up" aria-label="{{ _('Back') }}">{{ icon('chevron-up') }}</button>
+      </div>
+      <div class="panel-notes site-richtext role-body"></div>
+    </div>
+    <div>
+      <iframe class="panel-next" title="{{ _('The next slide') }}" tabindex="-1"></iframe>
+      <ol class="panel-list"></ol>
+    </div>
+  </div>
+</slides-panel>
+{% endif %}

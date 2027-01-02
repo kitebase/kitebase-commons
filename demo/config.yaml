@@ -72,6 +72,11 @@ website:
     url: http://localhost:8301
     origins: [http://localhost:8000, http://127.0.0.1:8000]
 
+# The speaker's panel, at /slides-panel: whoever reaches it reads the notes of the
+# presentations, and those of the demo are for everybody.
+webslides:
+  panel: true
+
 schema:
   display_field_names: [name, title, description]
 

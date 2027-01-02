@@ -103,10 +103,28 @@ show if somebody asks.
 On a touch screen, swipe. The bar at the bottom goes when the mouse rests. The address says where you are, `#4` or `#4.1`, and a link may lead
 to a slide by its number or by its `id:`.
 
-## The notes
+## The speaker's panel
 
-`notes:`, or what follows a line `Note:` in Markdown, are for who speaks and **never in the
-page**, which anybody may read. For now they are read in the file.
+```yaml
+# config.yaml, on the computer you speak from
+webslides:
+  panel: true
+```
+
+`/slides-panel` shows the slide, the next one, the notes, the time and the list of the slides.
+**Show on the screen** opens the presentation in a window of its own: drag it to the projector
+and press F there. The two go together, whichever you move. The screen has to extend yours,
+not copy it, or everybody sees the panel.
+
+- **The ticks in the list** leave slides out for this time. They are kept in this browser; the
+  file does not change, and who has the address of the presentation still finds them.
+- **The menu at the top** takes the screen to another presentation, and back to where you were.
+- **The time** starts with the screen; a click starts it again.
+
+`notes:`, or what follows a line `Note:` in Markdown, are for the panel and **not in the page**,
+which anybody may read. But a site does not know its staff, so where the panel is on, whoever
+reaches the site can read the notes: turn it on where you speak, not on the public server. It
+is never in an export.
 
 ## On paper
 

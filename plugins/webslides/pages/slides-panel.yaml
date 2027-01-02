@@ -1,0 +1,5 @@
+# The speaker's panel, where `webslides: panel: true` (speaker.py).
+title: Slides
+frame: slides-panel
+search: false
+content: {type: slides-panel}

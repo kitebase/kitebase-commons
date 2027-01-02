@@ -3,6 +3,7 @@ category: slides
 description: >-
   One slide of a page with `frame: slides`: a title, a text and a grid whose cells fill
   the height that is left.
+endpoint: webslides_speaker
 properties:
   - {name: title, type: text}
   - {name: text, type: markdown, description: "The text; one that opens with a # title stands in the middle"}
@@ -18,7 +19,7 @@ properties:
   - {name: image, type: image, description: "A picture behind the slide, veiled"}
   - {name: full, type: boolean, default: false, description: "The grid to the edges of the screen, with no margins, header or footer"}
   - {name: detail, type: boolean, default: false, description: "A further look at the slide before it, reached going down and skipped going on"}
-  - {name: notes, type: markdown, description: What the speaker reads; never in the page}
+  - {name: notes, type: markdown, description: "What the speaker reads, in the panel; never in the page"}
 example:
   type: slide
   title: Two things side by side

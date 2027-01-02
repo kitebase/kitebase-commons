@@ -1,3 +1,3 @@
 {% for slide in d or [] %}
-{{ compose('slide', text=slide.text, detail=slide.detail, tone=w.tone) }}
+{{ compose('slide', text=slide.text, detail=slide.detail, tone=w.tone, notes=slide.notes) }}
 {% endfor %}

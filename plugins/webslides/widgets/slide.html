@@ -1,5 +1,6 @@
-{# `notes` is not drawn: the page is public, and the notes are the speaker's. Where the
-   comment `deck` is, the frame puts the header and the footer of the presentation. #}
+{# The page is public and `notes` are the speaker's: they are here only for the frames of the
+   panel, which ask with ?speaker, and where there is a panel, which is `d`. Where the comment
+   `deck` is, the frame puts the header and the footer of the presentation. #}
 {% set cover = not w.title and (w.text or '').lstrip().startswith('# ') %}
 {% set cols = 1 if (w['items'] or []) | length == 1 else w.columns | int %}
 <section class="slide {{ 'slide-cover ' if cover }}{{ 'site-image-veiled text-on-image' if w.image else v.tone }}"{% if w.detail %} data-detail{% endif %}{% if w.full %} data-full{% endif %}{% if w.get('id') %} id="{{ w.id }}"{% endif %}
@@ -16,4 +17,5 @@
   </div>
   {% endif %}
   {% if not cover and not w.full %}<!--deck-->{% endif %}
+  {% if w.notes and d and param('speaker') %}<template class="slide-notes">{{ md(w.notes) }}</template>{% endif %}
 </section>

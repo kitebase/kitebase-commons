@@ -1,0 +1,8 @@
+name: Speaker's panel
+category: slides
+description: >-
+  What who speaks has before them: the slide that is shown and the next, the notes, the time
+  and the slides to skip. It is the page `slides-panel` the plugin brings.
+endpoint: webslides_decks
+viewer: true
+properties: []
