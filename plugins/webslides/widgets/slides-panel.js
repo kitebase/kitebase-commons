@@ -8,6 +8,7 @@ class SlidesPanel extends HTMLElement {
     this.select = this.querySelector('select');
     this.frames = { current: this.querySelector('.panel-current'), next: this.querySelector('.panel-next') };
     this.list = this.querySelector('.panel-list');
+    this.through = this.querySelector('[data-do=through]');
     this.channel = new BroadcastChannel('webslides');
     this.left = {};             // where each presentation was left
     this.at = 0;
@@ -33,6 +34,7 @@ class SlidesPanel extends HTMLElement {
     this.deck = this.select.value = deck;
     this.at = this.left[deck] ?? 0;
     this.skipped = new Set(JSON.parse(localStorage.getItem(`webslides:${deck}`) ?? '[]'));
+    this.through.checked = !!localStorage.getItem(`webslides:${deck}:through`);
     this.show = null;
     for (const frame of Object.values(this.frames)) frame.contentWindow.location.replace(`${deck}?speaker=1`);
     if (tell && this.live) {
@@ -46,6 +48,7 @@ class SlidesPanel extends HTMLElement {
     const [current, next] = Object.values(this.frames).map((f) => f.contentWindow);
     if (![current, next].every((w) => w.webslides && w.location.pathname === this.deck)) return;
     [this.show, this.after] = [current.webslides, next.webslides];
+    this.toggleAttribute('data-classic', this.show.classic);
     this.titles = this.show.slides.map((slide) => {
       const title = slide.querySelector('h1, h2, h3')?.textContent
         ?? (slide.textContent.trim() || slide.querySelector('img')?.alt || '');
@@ -61,7 +64,7 @@ class SlidesPanel extends HTMLElement {
       item.append(check, jump);
       return item;
     }));
-    this.skip();
+    this.path();
     this.move(Math.min(this.at, this.titles.length - 1));
   }
 
@@ -69,10 +72,12 @@ class SlidesPanel extends HTMLElement {
     return this.titles.flatMap((title, i) => (this.skipped.has(title) ? [i] : []));
   }
 
-  skip() {
-    this.show.skip(this.skips());
-    this.after.skip(this.skips());
-    this.channel.postMessage({ skip: this.skips(), deck: this.deck });
+  // Which slides going on passes by, said to the frames and to the public's window.
+  path() {
+    const [skip, through] = [this.skips(), this.through.checked];
+    this.show.path(skip, through);
+    this.after.path(skip, through);
+    this.channel.postMessage({ skip, through, deck: this.deck });
   }
 
   move(index, tell = true) {
@@ -111,7 +116,7 @@ class SlidesPanel extends HTMLElement {
     if (sent) this.sent = null;
     else this.at = data.at;
     if (!this.show) return;
-    if (data.opened) this.skip();
+    if (data.opened) this.path();
     this.move(this.at, sent);
   }
 
@@ -126,7 +131,12 @@ class SlidesPanel extends HTMLElement {
       if (event.target.checked) this.skipped.delete(title);
       else this.skipped.add(title);
       localStorage.setItem(`webslides:${this.deck}`, JSON.stringify([...this.skipped]));
-      this.skip();
+      this.path();
+      this.move(this.at);
+    }
+    if (what === 'through' && this.show) {
+      localStorage.setItem(`webslides:${this.deck}:through`, event.target.checked ? '1' : '');
+      this.path();
       this.move(this.at);
     }
   }

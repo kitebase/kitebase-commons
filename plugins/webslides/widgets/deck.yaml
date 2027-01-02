@@ -9,3 +9,9 @@ properties:
   - {name: logo, type: image, description: At the top right}
   - {name: footer, type: text}
   - {name: number, type: boolean, default: true, description: "The number of the slide, at the bottom right"}
+  # Names, because YAML reads 4:3 without quotes as the number 243.
+  - name: format
+    type: select
+    description: "The shape of the slides: wide is 16:9, classic the 4:3 of older projectors, as wide and taller"
+    default: wide
+    options: [wide, classic]

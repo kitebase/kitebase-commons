@@ -1,13 +1,14 @@
 {% extends '_page.html' %}
 {# A page that is a presentation: no header and no footer, a bar to move with. The size of
    the paper is here because in the stylesheet it would be that of every page of the site. #}
+{% set deck = (page.content | selectattr('type', 'equalto', 'deck') | list + [none]) | first %}
+{% set classic = deck and deck.format == 'classic' %}
 {% block head %}
 {{ super() }}
-<style>@page { size: 13.333in 7.5in; margin: 0; }</style>
+<style>@page { size: 13.333in {{ '10in' if classic else '7.5in' }}; margin: 0; }</style>
 {% endblock %}
 {% block header %}{% endblock %}
 {% block main %}
-{% set deck = (page.content | selectattr('type', 'equalto', 'deck') | list + [none]) | first %}
 {% set margins %}
 {% if deck and (deck.header or deck.logo) %}
   <div class="slide-header role-ui">
@@ -17,7 +18,7 @@
 {% endif %}
 {% if deck and deck.footer %}<div class="slide-footer role-ui">{{ deck.footer }}</div>{% endif %}
 {% endset %}
-<main class="slides{{ ' slides-titled' if deck and deck.title }}{{ ' slides-unnumbered' if deck and not deck.number }}">
+<main class="slides{{ ' slides-classic' if classic }}{{ ' slides-titled' if deck and deck.title }}{{ ' slides-unnumbered' if deck and not deck.number }}">
   {{ body.replace('<!--deck-->', margins) }}
 </main>
 <nav class="slides-bar role-ui" hidden>

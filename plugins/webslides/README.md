@@ -47,7 +47,7 @@ content:
   edges of the screen, for a picture or a video with nothing around it.
 - Both take a `tone`; `slide` also an `image` behind it.
 
-A slide has a size, 60 by 33.75 rem, and the screen scales it: it looks the same on a laptop
+A slide has a size, 60 by 33.75 rem (45 in the `classic` format), and the screen scales it: it looks the same on a laptop
 and on a projector. So a text that is too long does not shrink. Divide it in two: the console
 of the browser says which slide holds more than it shows.
 
@@ -72,6 +72,10 @@ content:
 With `title: true` the title leaves the slide for the header, on one line, and the content has
 its room; in Markdown it is the `##` the slide opens with. `number: false` takes the number
 away. Covers and slides with `full` carry nothing.
+
+`format: classic` is for a projector of 4:3: the slides are as wide as before and taller, so
+what was written for the usual `wide`, 16:9, still fits. The other way round it may not: write
+in `wide`, and change when you find the old projector.
 
 ## Chapters, versions, slides put aside
 
@@ -118,6 +122,9 @@ not copy it, or everybody sees the panel.
 
 - **The ticks in the list** leave slides out for this time. They are kept in this browser; the
   file does not change, and who has the address of the presentation still finds them.
+- **Going on passes through the details**, above the list, is for a remote control, which has
+  no key to go down: 4, 4.1, 4.2, 5. The details without a tick are left out. Off, they wait
+  for the down arrow.
 - **The menu at the top** takes the screen to another presentation, and back to where you were.
 - **The time** starts with the screen; a click starts it again.
 

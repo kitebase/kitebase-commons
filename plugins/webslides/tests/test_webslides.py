@@ -147,6 +147,15 @@ def test_the_deck_is_on_every_slide_but_covers_and_full(draw):
     assert 'slide-footer' not in draw(slides)
 
 
+def test_the_format_is_of_the_screen_and_of_the_paper(draw):
+    one = {'type': 'slide', 'title': 'One'}
+    for content in ([one], [{'type': 'deck'}, one]):
+        html = draw(content)
+        assert '<main class="slides">' in html and 'size: 13.333in 7.5in' in html
+    html = draw([{'type': 'deck', 'format': 'classic'}, one])
+    assert '<main class="slides slides-classic">' in html and 'size: 13.333in 10in' in html
+
+
 def test_a_cell_alone_has_the_whole_grid(draw):
     html = draw([{'type': 'slide', 'items': [{'content': [{'type': 'richtext', 'text': 'All'}]}]}])
     assert '--cols: 1;' in html

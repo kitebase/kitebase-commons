@@ -21,6 +21,7 @@ if (slides.length && bar) {
   slides.forEach((slide, i) => { slide.dataset.number = label(places[i]); });
   let current = -1;
   let skipped = new Set();      // those the speaker leaves out this time
+  let through = false;          // whether going on passes through the details too
 
   const asked = () => {
     const hash = decodeURIComponent(location.hash.slice(1));
@@ -35,8 +36,15 @@ if (slides.length && bar) {
     while (skipped.has(index)) index = along ? find(main, detail += by) : find(main += by);
     return index;
   };
+  // The next slide in the order they are written; the details of one that is skipped go with it.
+  const walk = (by) => {
+    let index = current + by;
+    while (places[index] && (skipped.has(index) || skipped.has(find(places[index][0])))) index += by;
+    return places[index] ? index : -1;
+  };
   const target = (way) => {
     const [main, detail] = places[current];
+    if (through && (way === 'right' || way === 'left')) return walk(way === 'right' ? 1 : -1);
     if (way === 'right') return seek(main + 1, 0, 1);
     if (way === 'left') return detail ? find(main) : seek(main - 1, 0, -1);
     if (way === 'down') return seek(main, detail + 1, 1, true);
@@ -44,6 +52,11 @@ if (slides.length && bar) {
     return way === 'first' ? seek(1, 0, 1) : seek(total, 0, -1);
   };
 
+  const ways = () => {
+    for (const button of bar.querySelectorAll('button')) button.disabled = target(button.dataset.go) < 0;
+    const down = bar.querySelector('[data-go=down]');
+    down.hidden = down.disabled;
+  };
   const show = (index) => {
     if (index < 0 || index === current) return;
     slides[current]?.removeAttribute('data-current');
@@ -52,9 +65,7 @@ if (slides.length && bar) {
     slide.setAttribute('data-current', '');
     history.replaceState(null, '', `#${label(places[current])}`);
     bar.querySelector('output').textContent = `${label(places[current])} / ${total}`;
-    for (const button of bar.querySelectorAll('button')) button.disabled = target(button.dataset.go) < 0;
-    const down = bar.querySelector('[data-go=down]');
-    down.hidden = down.disabled;
+    ways();
     if (slide.scrollHeight > slide.clientHeight + 1) console.warn(`Slide ${label(places[current])} holds more than it shows`);
   };
   const screen = window.name === 'webslides' && window.self === window.top ? new BroadcastChannel('webslides') : null;
@@ -109,14 +120,19 @@ if (slides.length && bar) {
   show(Math.max(asked(), 0));
 
   if (new URLSearchParams(location.search).has('speaker')) root.setAttribute('data-speaker', '');
+  const path = (skip, all) => {
+    skipped = new Set(skip);
+    through = all;
+    ways();
+  };
   window.webslides = {
-    slides, total, show, target, keys: KEYS, skip: (indexes) => { skipped = new Set(indexes); },
+    slides, total, classic: !!document.querySelector('.slides-classic'), show, target, path, keys: KEYS,
   };
   screen?.addEventListener('message', ({ data }) => {
     if (data.hello) tell({ opened: true });
     if (data.open) location.assign(`${data.open}#${label([1, 0])}`);
     if (data.deck !== location.pathname) return;
-    if (data.skip) skipped = new Set(data.skip);
+    if (data.skip) path(data.skip, data.through);
     if (data.go !== undefined) show(data.go);
   });
   if (screen) addEventListener('pagehide', () => tell({ gone: true, deck: undefined }));

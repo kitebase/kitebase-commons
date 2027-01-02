@@ -25,6 +25,9 @@ words.add({
     'Start the time again': ('Fai ripartire il tempo', 'Zeit neu starten', 'Relancer le chronomètre', 'Reiniciar el tiempo'),
     'The slide that is shown': ('La diapositiva mostrata', 'Die gezeigte Folie', 'La diapositive affichée', 'La diapositiva mostrada'),
     'The next slide': ('La prossima diapositiva', 'Die nächste Folie', 'La diapositive suivante', 'La siguiente diapositiva'),
+    'Going on passes through the details': (
+        'Avanti passa dagli approfondimenti', 'Weiter führt auch durch die Details',
+        'Avancer passe aussi par les détails', 'Avanzar pasa también por los detalles'),
     'Back': ('Indietro', 'Zurück', 'Retour', 'Atrás'),
     'The panel is off. In config.yaml:': (
         'Il pannello è spento. In config.yaml:', 'Das Panel ist aus. In config.yaml:',
