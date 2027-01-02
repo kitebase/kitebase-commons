@@ -5,12 +5,12 @@ The English is the key. A language that is not here, or a word a site likes bett
 `words:` of its site.yaml, `{Next: Avanti}`; what nobody translates stays English. The
 texts of the pages are the site's and never pass from here.
 """
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 LANGS = ('it', 'de', 'fr', 'es')
 # A language as who reads it calls it
 LANGUAGES = {'en': 'English', 'it': 'Italiano', 'de': 'Deutsch', 'fr': 'Français', 'es': 'Español'}
-_WORDS = {
+_WORDS: Dict[str, Tuple[str, ...]] = {
     'Menu': ('Menu', 'Menü', 'Menu', 'Menú'),
     'Close': ('Chiudi', 'Schließen', 'Fermer', 'Cerrar'),
     'Log in': ('Accedi', 'Anmelden', 'Se connecter', 'Iniciar sesión'),
@@ -58,6 +58,14 @@ _WORDS = {
         "L'envoi a échoué. Veuillez réessayer plus tard.", 'No se ha podido enviar. Inténtalo más tarde.'),
     'Sending...': ('Invio in corso...', 'Wird gesendet...', 'Envoi en cours...', 'Enviando...'),
 }
+
+
+def add(words: Dict[str, Tuple[str, str, str, str]]) -> None:
+    """The words another plugin says in its widgets, in the languages of LANGS."""
+    for text, said in words.items():
+        if len(said) != len(LANGS):
+            raise ValueError(f"{text!r}: one word for each of {', '.join(LANGS)}")
+        _WORDS.setdefault(text, said)
 
 
 def say(text: str, lang: Any, own: Optional[Dict[str, Any]] = None) -> str:

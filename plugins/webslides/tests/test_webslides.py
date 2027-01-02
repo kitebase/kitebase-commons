@@ -3,7 +3,7 @@ Presentations as pages of the site.
 
 What has to hold: a text is divided at its `---`, never inside a block of code; what follows
 `Note:` and the `notes:` of a slide are in the page only for the frames of the panel, and only
-where there is one; `Detail:` marks a further look;
+where there is one, which speaks the language of the site; `Detail:` marks a further look;
 a chapter is a particle spliced in its place, and a `disabled` slide is not there; the frame
 has nothing of the site's; the margins a `deck` declares are on every slide but the covers and
 the ones in `full`, and the chosen words are escaped; each example draws. The printing, where there is a browser, gives
@@ -12,6 +12,7 @@ a page to each slide, without the details when they are not wanted.
     (cd commons/demo && uv run pytest -q ../plugins/webslides/tests)
 """
 import io
+import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -23,6 +24,7 @@ PLUGIN = Path(__file__).resolve().parents[1]
 WEBSITE = PLUGIN.parent / 'website'
 sys.path.insert(0, str(PLUGIN.parent))
 
+from website import words                                                # noqa: E402
 from website.engine import Site, SiteError, load_widgets                 # noqa: E402
 
 from webslides import pdf, speaker                                       # noqa: E402
@@ -172,3 +174,15 @@ def test_a_slide_to_a_page(draw, tmp_path):
     for details, pages in ((True, 3), (False, 2)):
         pdf.print_pdf(out, '', tmp_path / 'talk.pdf', details)
         assert len(pypdf.PdfReader(io.BytesIO((tmp_path / 'talk.pdf').read_bytes())).pages) == pages
+
+
+def test_the_panel_speaks_the_language_of_the_site(draw, panel, tmp_path):
+    (tmp_path / 'site.yaml').write_text('lang: it', encoding='utf-8')
+    html = draw({'type': 'slides-panel'})
+    assert 'Mostra sullo schermo' in html and 'Solo qui' in html and 'Show on' not in html
+
+
+def test_every_word_of_the_panel_is_translated():
+    source = (PLUGIN / 'widgets/slides-panel.html').read_text(encoding='utf-8')
+    found = re.findall(r"_\('([^']+)'\)", source)
+    assert found and [w for w in found if words.say(w, 'it') == w] == []

@@ -13,8 +13,26 @@ import kitebase.utils
 from kitebase import access
 from kitebase.endpoints import endpoint
 
+from website import words
 from website.engine import Site, SiteError
 from website.routes import site_of
+
+words.add({
+    'Presentation': ('Presentazione', 'Präsentation', 'Présentation', 'Presentación'),
+    'Show on the screen': ('Mostra sullo schermo', 'Auf dem Bildschirm zeigen', "Afficher à l'écran", 'Mostrar en la pantalla'),
+    'On the screen': ('Sullo schermo', 'Auf dem Bildschirm', "À l'écran", 'En la pantalla'),
+    'Only here': ('Solo qui', 'Nur hier', 'Seulement ici', 'Solo aquí'),
+    'Start the time again': ('Fai ripartire il tempo', 'Zeit neu starten', 'Relancer le chronomètre', 'Reiniciar el tiempo'),
+    'The slide that is shown': ('La diapositiva mostrata', 'Die gezeigte Folie', 'La diapositive affichée', 'La diapositiva mostrada'),
+    'The next slide': ('La prossima diapositiva', 'Die nächste Folie', 'La diapositive suivante', 'La siguiente diapositiva'),
+    'Back': ('Indietro', 'Zurück', 'Retour', 'Atrás'),
+    'The panel is off. In config.yaml:': (
+        'Il pannello è spento. In config.yaml:', 'Das Panel ist aus. In config.yaml:',
+        'Le panneau est désactivé. Dans config.yaml :', 'El panel está apagado. En config.yaml:'),
+    'There are no presentations yet: a page with': (
+        'Non ci sono ancora presentazioni: una pagina con', 'Es gibt noch keine Präsentationen: eine Seite mit',
+        "Il n'y a pas encore de présentations : une page avec", 'Todavía no hay presentaciones: una página con'),
+})
 
 
 def panel_on(app: Any) -> bool:
